@@ -1,5 +1,9 @@
 # 后端设计
 后端目录结构示意图：
+---
+
+### **核心目录结构示意图**
+```markdown
 travel_system_backend/
 ├── app/                     # 主应用模块
 │   ├── __init__.py         # 应用工厂函数
@@ -34,9 +38,14 @@ travel_system_backend/
 ├── tests/                 # 测试套件
 │   ├── test_auth.py       # 用户模块测试
 │   └── test_routes.py     # API接口测试
+│
 ├── instance/              # 实例文件夹（本地配置/数据库）
 ├── requirements.txt       # 依赖清单（含flask-sqlalchemy等）
 └── run.py                 # 启动入口（集成flask-cli）
+```
+
+---
+
 
 # 一：虚拟环境配置
 1. 安装虚拟环境    py -3 -m venv .venv
