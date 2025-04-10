@@ -1,0 +1,39 @@
+# Python虚拟环境（必须包含以下所有常见命名规则）
+venv/
+.venv/
+env/
+.env/
+ENV/
+
+# Python编译缓存与二进制文件
+__pycache__/
+*.py[cod]
+*.so
+*.egg-info/
+*.egg
+dist/
+build/
+*.pyc
+*.pyd
+
+# Flask相关本地配置与缓存
+instance/
+.webassets-cache
+*.log
+
+# IDE配置文件（按需保留）
+.idea/
+.vscode/
+*.iml
+*.code-workspace
+
+# 数据库与敏感文件
+*.sqlite
+*.db
+*.env
+config.py
+secrets.py
+
+# 其他系统文件
+.DS_Store
+Thumbs.db
