@@ -47,8 +47,14 @@ travel_system_backend/
 ---
 
 
-# 一：虚拟环境配置
-1. 安装虚拟环境    py -3 -m venv .venv
-2. 激活虚拟环境    .venv\Scripts\activate
+# 一：虚拟环境配置  
+1. 安装虚拟环境    py -3 -m venv .venv / python -m venv env
+2. 激活虚拟环境    .venv\Scripts\activate  / git bash：. env/Scripts/activate
 3. 安装flask      pip install Flask
 4. 运行flask文件  flask --app xxx run --debug
+5. 退出虚拟环境    deactivate
+
+
+
+
+
