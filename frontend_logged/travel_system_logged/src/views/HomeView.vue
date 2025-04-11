@@ -15,17 +15,19 @@
         </el-menu>
       </el-header>
   
-      <!-- 主体内容 -->
+       <!-- 主体内容 -->
+
       <main class="main-content">
-        <!-- 轮播图区域 -->
-        <div class="carousel">
+
+        <!-- 轮播图区域 -->  
+     <div class="carousel">  
           <el-carousel :interval="5000" arrow="always">
             <el-carousel-item v-for="(item, index) in carouselList" :key="index">
               <img :src="item.img" :alt="item.title" class="carousel-img" />
               <h3 class="carousel-title">{{ item.title }}</h3>
             </el-carousel-item>
           </el-carousel>
-        </div>
+        </div> 
   
         <!-- 功能卡片区域 -->
         <div class="features">
@@ -192,7 +194,7 @@
     z-index: 10;
   }
 
-  /deep/.el-carousel__container {
+  .el-carousel__container {
     height: 600px !important;
   }
 
