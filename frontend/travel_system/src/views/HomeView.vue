@@ -2,7 +2,7 @@
     <div class="app-container">
       <!-- 导航栏 -->
       <el-header class="header">
-        <div class="logo">🗺️ 旅行助手</div>
+        <div class="logo">旅行助手</div>
         <el-menu
           mode="horizontal"
           :default-active="activeMenu"
@@ -44,7 +44,7 @@
   
       <!-- 底部信息 -->
       <footer class="footer">
-        <p>© 2024 旅行助手. 保留所有权利</p>
+        <!-- <p>© 2024 旅行助手. 保留所有权利</p> -->
       </footer>
     </div>
   </template>
@@ -59,14 +59,19 @@
   
   const carouselList = ref([
     {
-      img: 'https://via.placeholder.com/1200x400',
       title: '热门景点推荐',
-      description: '发现全球热门旅游景点'
+      description: '发现全球热门旅游景点',
+      img: require('@/assets/forbidden_city.jpg'),
     },
     {
-      img: 'https://via.placeholder.com/1200x400',
+      img: require('@/assets/special_route.jpg'),
       title: '特色路线精选',
       description: '专家推荐的最佳旅行路线'
+    },
+    {
+      img: require('@/assets/map_example.jpg'),
+      title: '最优路径规划',
+      description: '智能导航为您规划最佳出行路线'
     }
   ]);
   
@@ -124,7 +129,7 @@
   </script>
   
   <style scoped>
-  .app-container {
+   .app-container {
     min-height: 100vh;
   }
   
@@ -135,16 +140,6 @@
     padding: 0 2rem;
     background-color: #f5f7fa;
     box-shadow: 0 2px 12px rgba(0,0,0,0.1);
-  }
-  
-  .main-content {
-    padding: 2rem;
-  }
-  
-  .carousel-img {
-    width: 100%;
-    height: 400px;
-    object-fit: cover;
   }
   
   .feature-card {
@@ -166,4 +161,81 @@
     padding: 1rem;
     margin-top: 2rem;
   }
-  </style>
+
+  .main-content {
+    padding: 2rem 2rem 0; 
+    position: relative; 
+    flex:1;
+  }
+
+  .carousel {
+    height: 50vh !important; 
+    min-height: 600px !important;
+    position: relative;
+    overflow: hidden;
+    flex:1;
+  }
+
+  .carousel-img {
+    width: 100%;
+    height: 100%;
+    object-fit: fill; 
+  }
+
+  .carousel-title {
+    position: absolute;
+    bottom: 2rem;
+    left: 2rem;
+    color: white;
+    text-shadow: 2px 2px 4px rgba(0,0,0,0.5);
+    font-size: 2rem;
+    z-index: 10;
+  }
+
+  /deep/.el-carousel__container {
+    height: 600px !important;
+  }
+
+  .el-carousel__item {
+    height: 100% !important;
+  }
+
+  .header-logo {
+  display: flex;
+  align-items: center;
+  gap: 1.2rem;
+}
+
+.logo {
+  font-size: 2rem;        /* 放大字体 */
+  font-weight: 800;         /* 加粗文字 */
+  color: #000000;           /* 深色文字 */
+  letter-spacing: 0.1em;    /* 字母间距 */
+  text-transform: uppercase;/* 大写字母 */
+}
+
+/* 响应式调整 */
+@media (max-width: 768px) {
+  .logo-text {
+    font-size: 2.4rem;
+  }
+}
+
+@media (max-width: 480px) {
+  .logo-text {
+    font-size: 2rem;
+  }
+}
+
+  /* @media (max-width: 768px) {
+  .carousel {
+    height: 35vh;
+  }
+  
+  .carousel-title {
+    font-size: 1.5rem;
+    bottom: 1rem;
+  } 
+  } */
+
+</style>

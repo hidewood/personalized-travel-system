@@ -5,6 +5,10 @@
       <div class="header-container">
         <!-- 图标与文字组合 -->
         <div class="header-title">
+          <img 
+            src="@/assets/logo.png" 
+            alt="系统图标" 
+            class="header-logo">
           <component :is="TravelIcon" class="header-icon" />
           <span class="header-text">旅行助手</span>
         </div>
@@ -109,6 +113,19 @@ const toggleTheme = () => {
 .main-wrapper {
   min-height: calc(100vh - 160px);
   padding: 2rem;
+}
+
+.header-logo {
+  width: 3.2rem;        /* 控制图片宽度 */
+  height: 3.2rem;       /* 保持宽高比 */
+  margin-right: 1rem;   /* 与文字间距 */
+  filter: brightness(0.8); /* 调整亮度 */
+}
+
+/* 悬停效果 */
+.header-title:hover .header-logo {
+  filter: brightness(1.2);
+  transform: scale(1.05);
 }
 
 /* 响应式调整 */
