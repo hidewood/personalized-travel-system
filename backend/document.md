@@ -79,6 +79,7 @@ travel_system_backend/
 4. 运行flask文件  flask --app xxx run --debug
 5. 退出虚拟环境    deactivate
 
+# 
 
 
 
