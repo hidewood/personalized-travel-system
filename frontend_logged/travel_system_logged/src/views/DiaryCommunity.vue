@@ -138,15 +138,15 @@
     {
       id: 1,
       title: '云南大理古城漫游',
-      content: '这次的大理之行让我深深着迷...（此处为示例内容）',
+      content: '这次的大理之行让我深深着迷...',
       author: {
         username: '旅行达人',
         avatar: require('@/assets/belog.jpg')
       },
       createTime: Date.now() - 86400000 * 2,
       images: [
-        'https://via.placeholder.com/800x600/FFD93D/000000?text=大理古城',
-        'https://via.placeholder.com/800x600/3D8BFF/FFFFFF?text=洱海风光'
+        require('@/assets/dali1.webp'),
+        require('@/assets/dali2.webp')
       ],
       commentsCount: 24,
       likes: 156
