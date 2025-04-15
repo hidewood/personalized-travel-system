@@ -69,3 +69,5 @@ ehthumbs.db
 *.komodoproject
 *.sublime-project
 
+# 开发文档
+/documents.md/
