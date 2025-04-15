@@ -1,110 +1,103 @@
-# 利用postman测试登录注册界面的功能
+以下是针对后端API的Postman测试样例集合，包含注册、登录和错误场景测试：
 
-### 1. 首先确保后端服务正在运行
-```bash
-python backend/app.py
+### 1. 用户注册测试
+**请求方法**: POST  
+**URL**: `http://localhost:5000/api/auth/register`  
+**Headers**:  
 ```
-服务应该运行在 `http://localhost:5000`
+Content-Type: application/json
+```
 
-### 2. Postman测试步骤
-
-#### 测试注册接口
-1. 新建一个POST请求
-2. URL填写: `http://localhost:5000/api/auth/register`
-3. 选择"Body" -> "raw" -> "JSON"
-4. 输入测试数据:
+**测试用例1 - 成功注册**:
 ```json
 {
-    "username": "testuser",
-    "email": "test@example.com",
-    "password": "test123"
+    "username": "testuser1",
+    "email": "test1@example.com",
+    "password": "Test123!",
+    "confirmPassword": "Test123!"
 }
 ```
-5. 点击"Send"按钮
+*预期响应*: 状态码201，包含用户信息
 
-预期响应 (状态码201):
+**测试用例2 - 密码不匹配**:
 ```json
 {
-    "message": "User registered successfully"
+    "username": "testuser2",
+    "email": "test2@example.com",
+    "password": "Test123!",
+    "confirmPassword": "Different123!"
 }
 ```
+*预期响应*: 状态码400，错误信息"Passwords do not match"
 
-#### 测试登录接口
-1. 新建一个POST请求
-2. URL填写: `http://localhost:5000/api/auth/login` 
-3. 选择"Body" -> "raw" -> "JSON"
-4. 输入刚才注册的账号:
+**测试用例3 - 邮箱已存在**:
 ```json
 {
-    "username": "testuser",
-    "password": "test123"
+    "username": "testuser3",
+    "email": "test1@example.com",  // 使用已注册邮箱
+    "password": "Test123!",
+    "confirmPassword": "Test123!"
 }
 ```
-5. 点击"Send"按钮
+*预期响应*: 状态码400，错误信息"Email already exists"
 
-预期响应 (状态码200):
+### 2. 用户登录测试
+**请求方法**: POST  
+**URL**: `http://localhost:5000/api/auth/login`  
+**Headers**:  
+```
+Content-Type: application/json
+```
+
+**测试用例1 - 成功登录**:
 ```json
 {
-    "message": "Login successful",
-    "user": {
-        "username": "testuser",
-        "email": "test@example.com"
-    }
+    "email": "test1@example.com",
+    "password": "Test123!"
 }
 ```
+*预期响应*: 状态码200，包含token和用户信息
 
-### 3. 常见测试用例
-
-#### 测试缺失字段
+**测试用例2 - 错误密码**:
 ```json
 {
-    "username": "testuser",
-    "email": "test@example.com"
-    // 缺少password字段
+    "email": "test1@example.com",
+    "password": "WrongPassword!"
 }
 ```
-预期响应 (状态码400):
+*预期响应*: 状态码401，错误信息"Invalid email or password"
+
+**测试用例3 - 不存在的邮箱**:
 ```json
 {
-    "error": "Missing required fields"
+    "email": "notexist@example.com",
+    "password": "Test123!"
 }
 ```
+*预期响应*: 状态码401，错误信息"Invalid email or password"
 
-#### 测试重复用户名
-用已存在的用户名注册:
-```json
-{
-    "username": "testuser",
-    "email": "new@example.com",
-    "password": "test123"
-}
+### 3. 用户信息获取测试
+**请求方法**: GET  
+**URL**: `http://localhost:5000/api/auth/me`  
+**Headers**:  
 ```
-预期响应 (状态码400):
-```json
-{
-    "error": "Username already exists"
-}
+Content-Type: application/json
+Authorization: Bearer {{token}}  // 使用登录返回的token
 ```
 
-#### 测试错误密码
-```json
-{
-    "username": "testuser",
-    "password": "wrongpassword"
-}
+**测试用例1 - 有效token**:
+*预期响应*: 状态码200，包含用户信息
+
+**测试用例2 - 无效token**:
 ```
-预期响应 (状态码401):
-```json
-{
-    "error": "Invalid username or password"
-}
+Authorization: Bearer invalidtoken123
 ```
+*预期响应*: 状态码401，错误信息"Invalid token"
 
-### 4. 创建Postman测试集合建议
+### 使用说明
+1. 在Postman中创建新集合"Travel System API Tests"
+2. 按照上述用例创建请求
+3. 使用环境变量保存token（登录成功后提取token保存到变量）
+4. 测试顺序建议：先注册 → 登录 → 获取信息
 
-1. 在Postman中创建一个新集合"Travel System API"
-2. 添加上述所有测试请求
-3. 可以为每个请求添加测试脚本，自动验证响应状态码和内容
-4. 可以设置环境变量存储token等信息(当你后续添加JWT认证时)
-
-这样你就可以方便地重复测试API接口了。如果有任何测试不通过的情况，可以根据错误信息检查后端代码。
+这些测试覆盖了主要业务场景和错误情况，可以根据需要添加更多边界测试用例。
