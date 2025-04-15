@@ -24,6 +24,7 @@ yarn-error.log*
 .pytest_cache/
 .coverage
 htmlcov/
+.env
 
 # 数据库文件
 *.sqlite
