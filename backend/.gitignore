@@ -17,13 +17,16 @@ yarn-error.log*
 /venv/
 /env/
 /.venv/
-*/__pycache__/
+# Python 缓存文件
+__pycache__/
 *.py[cod]
+*$py.class
 *.egg-info/
 *.egg
 .pytest_cache/
 .coverage
 htmlcov/
+.env
 
 # 数据库文件
 *.sqlite
