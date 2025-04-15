@@ -20,6 +20,11 @@ const routes = [
     meta: {
       requiresAuth: true // 需要登录才能访问
     }
+  },
+  {
+    path: '/diary',
+    name: 'DiaryCommunity',
+    component: () => import('@/views/DiaryCommunity.vue')
   }
 ]
 

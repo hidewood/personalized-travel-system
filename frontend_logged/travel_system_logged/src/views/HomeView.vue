@@ -194,7 +194,7 @@
     z-index: 10;
   }
 
-  .el-carousel__container {
+  /deep/.el-carousel__container {
     height: 600px !important;
   }
 

@@ -4,12 +4,14 @@
     <!-- 导航栏只在非登录页面显示 -->
     <el-header class="global-header" v-if="!isLoginPage">
       <div class="header-container">
-        <!-- 图标与文字组合 -->
-        <div class="header-title">
+        <!-- 添加点击事件的logo区域 -->
+        <div class="header-title" @click="goToHome">
           <img 
             src="@/assets/logo.png" 
             alt="系统图标" 
-            class="header-logo">
+            class="header-logo"
+            @click.stop="goToHome" 
+          >
           <component :is="TravelIcon" class="header-icon" />
           <span class="header-text">旅行助手</span>
         </div>
@@ -18,13 +20,12 @@
                 <img 
                     :src="userInfo.avatar"
                     alt="用户头像"
-                    class="right-image">
+                    class="right-image"
+                >
             </div>
             <div class="avatar-text" @click="handleTextClick">{{ avatarText }}</div>
         </div> 
-        <!-- 可选的右侧操作区 -->
         <div class="header-actions">
-          <!-- 示例：主题切换按钮 -->
           <el-button 
             type="text" 
             icon="el-icon-sun" 
@@ -34,10 +35,8 @@
       </div>
     </el-header>
 
-    <!-- 登录对话框组件 -->
     <LoginDialog ref="loginDialogRef" />
-
-    <!-- 头像上传对话框 -->
+    
     <el-dialog
       v-model="avatarDialogVisible"
       title="更换头像"
@@ -63,12 +62,10 @@
       </div>
     </el-dialog>
 
-    <!-- 路由出口 -->
     <main class="main-wrapper" :class="{ 'no-header': isLoginPage }">
       <router-view />
     </main>
 
-    <!-- 页脚只在非登录页面显示 -->
     <el-footer class="global-footer" v-if="!isLoginPage">
       <p>© 2025 旅行助手 版权所有 | 北京邮电大学 计算机学院（国家示范性软件学院）</p>
     </el-footer>
@@ -88,6 +85,10 @@ const isDarkTheme = ref(false)
 const loginDialogRef = ref(null)
 const avatarDialogVisible = ref(false)
 const avatarPreview = ref('')
+
+const goToHome = () => {
+  router.push('/home')
+}
 
 // 判断当前是否为登录页面
 const isLoginPage = computed(() => {
@@ -182,6 +183,25 @@ const saveAvatar = () => {
 </script>
 
 <style scoped>
+.header-title {
+  cursor: pointer;
+  transition: all 0.3s ease;
+}
+
+.header-title:hover {
+  color: #409EFF;
+}
+
+.header-logo {
+  cursor: pointer;
+  transition: transform 0.3s ease;
+}
+
+.header-logo:hover {
+  transform: scale(1.05);
+  filter: brightness(1.1);
+}
+
 .global-header {
   padding: 0 2rem;
   background: linear-gradient(135deg, #3971db 0%, #032d56 100%);
