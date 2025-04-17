@@ -1,4 +1,3 @@
-<<<<<<< HEAD
 # 基于大模型的个性化旅游系统
 # 一：问题描述
 #### （1）当前大家经常利用假期去各地旅游。个性化旅游系统可以帮助大家管理自己的旅游活动，具备旅游地点推荐、旅游路线规划、旅游场所查询、旅游日记交流等功能。
@@ -105,29 +104,3 @@
 
 
 
-=======
-# travel_system
-
-## Project setup
-```
-npm install
-```
-
-### Compiles and hot-reloads for development
-```
-npm run serve
-```
-
-### Compiles and minifies for production
-```
-npm run build
-```
-
-### Lints and fixes files
-```
-npm run lint
-```
-
-### Customize configuration
-See [Configuration Reference](https://cli.vuejs.org/config/).
->>>>>>> 588510b1 (添加README文件)
