@@ -4,6 +4,7 @@ from utils.database import db
 from werkzeug.security import generate_password_hash
 import time
 
+# 定义认证路由
 auth_bp = Blueprint('auth', __name__)
 
 @auth_bp.route('/register', methods=['POST'])
