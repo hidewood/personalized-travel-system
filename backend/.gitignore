@@ -1,0 +1,76 @@
+# === 通用忽略规则 ===
+*.log
+*.tmp
+*.bak
+*.swp
+*.swo
+.DS_Store
+.idea/
+.vscode/
+*.code-workspace
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# === Python 后端 (Flask) ===
+# 虚拟环境
+/venv/
+/env/
+/.venv/
+# Python 缓存文件
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+*.egg
+.pytest_cache/
+.coverage
+htmlcov/
+.env
+
+# 数据库文件
+*.sqlite
+*.db
+*.sql
+/migrations/
+
+# Flask 缓存和敏感配置
+instance/
+*.env
+*.secret
+.flaskenv
+
+# === Node.js 前端 (Vue) ===
+# 依赖目录
+/node_modules/
+/dist/
+/.quasar/
+/.nuxt/
+/.output/
+
+# 构建产物
+/build/
+/public/
+/static/
+*.js.map
+*.css.map
+
+# Vue CLI 缓存
+/.vuepress/dist/
+/.vite/
+/.cache/
+
+# === 开发工具 ===
+# 系统文件
+Thumbs.db
+ehthumbs.db
+
+# 编辑器临时文件
+*.sublime-*
+*.komodoproject
+*.sublime-workspace
+*.komodoproject
+*.sublime-project
+
+# 开发文档
+/documents

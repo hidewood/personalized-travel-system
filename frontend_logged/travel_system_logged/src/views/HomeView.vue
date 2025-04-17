@@ -193,7 +193,8 @@
     font-size: 2rem;
     z-index: 10;
   }
-/deep/.el-carousel__container {
+
+  /deep/.el-carousel__container {
     height: 600px !important;
   }
 
@@ -227,5 +228,16 @@
     font-size: 2rem;
   }
 }
+
+  /* @media (max-width: 768px) {
+  .carousel {
+    height: 35vh;
+  }
+  
+  .carousel-title {
+    font-size: 1.5rem;
+    bottom: 1rem;
+  } 
+  } */
 
 </style>
