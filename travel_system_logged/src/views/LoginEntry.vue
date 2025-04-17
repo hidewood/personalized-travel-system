@@ -23,7 +23,6 @@
         </el-button>
       </div>
     </div>
-
     <!-- 登录对话框组件 -->
     <LoginDialog ref="loginDialogRef" :initial-tab="activeTab" @login-success="handleLoginSuccess" />
   </div>
@@ -49,11 +48,9 @@ const showLoginDialog = (tab) => {
   loginDialogRef.value.activeTab = tab
 }
 
-const enterAsGuest = () => {
-  // 存储游客状态
-  localStorage.setItem('userType', 'guest')
-  // 跳转到主页
-  router.push('/home')
+const enterAsGuest = () => { 
+  localStorage.setItem('userType', 'guest') 
+  router.push('/home') 
 }
 
 const handleLoginSuccess = (user) => {
@@ -73,10 +70,9 @@ const handleLoginSuccess = (user) => {
   }
   
   localStorage.setItem('currentUser', JSON.stringify(userData))
-  console.log('登录成功，更新用户信息:', userData)
-  
+  console.log('登录成功，更新用户信息:', userData) 
   // 跳转到首页
-  router.push('/home')
+  //router.push('/home')
 }
 </script>
 

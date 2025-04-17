@@ -11,7 +11,8 @@ const routes = [
     path: '/home',
     name: 'Home',
     component: () => import('@/views/HomeView.vue'),
-    meta: { requiresAuth: true }
+    meta: { requiresAuth: true },
+    allowedRoles: ['user', 'guest']
   },
   {
     path: '/user-center',
@@ -34,15 +35,32 @@ const router = createRouter({
 })
 
 // 路由守卫
+// router.beforeEach((to, from, next) => {
+//   const userType = localStorage.getItem('userType')
+//   const token = localStorage.getItem('authToken')
+  
+//   if (to.meta.requiresAuth && (!userType || !token)) {
+//     // 如果需要认证但用户未登录，重定向到登录页
+//     next('/')
+//   } else {
+//     next()
+//   }
+// })
 router.beforeEach((to, from, next) => {
   const userType = localStorage.getItem('userType')
-  
-  if (to.meta.requiresAuth && !userType) {
-    // 如果需要认证但用户未登录，重定向到登录页
-    next('/')
-  } else {
-    next()
+  const token = localStorage.getItem('authToken')
+
+  if (to.meta.requiresAuth) {
+    if (!userType || (!token && userType !== 'guest')) {
+      return next('/')
+    }
+
+    if (to.meta.allowedRoles && !to.meta.allowedRoles.includes(userType)) {
+      return next('/403')
+    }
   }
+
+  next()
 })
 
 export default router
