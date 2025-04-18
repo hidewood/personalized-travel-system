@@ -21,11 +21,13 @@ def create_app():
     # 初始化数据库
     db.init_app(app)
     
+    
     with app.app_context():
         db.create_all()
     
     # 注册路由
     app.register_blueprint(auth_bp, url_prefix='/api/auth')
+    
     
     return app
 

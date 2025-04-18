@@ -1,6 +1,7 @@
 import os
 from dotenv import load_dotenv
 
+# 从.env加载环境变量
 load_dotenv()
 
 class Config:
