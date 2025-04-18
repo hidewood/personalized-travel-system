@@ -1,0 +1,17 @@
+from datetime import datetime
+from utils.database import db
+
+class TravelJournal(db.Model):
+    __tablename__ = 'travel_journals'
+    
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False)
+    title = db.Column(db.String(100), nullable=False)
+    location = db.Column(db.String(100), nullable=False)
+    content = db.Column(db.Text, nullable=False)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    images = db.Column(db.JSON)  # 存储图片路径数组
+    videos = db.Column(db.JSON)  # 存储视频路径数组
+    rating = db.Column(db.Float, default=0)
+    views = db.Column(db.Integer, default=0)
