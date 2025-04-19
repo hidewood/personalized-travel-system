@@ -1,6 +1,12 @@
 # ... 原有内容保持不变 ...
 
 # 添加以下内容
+# 忽略 backend 目录下的 generated 文件夹及其所有内容
+backend/generated/
+
+# 忽略上传文件目录
+/uploads/
+
 # Flask 敏感配置
 /backend/instance/
 *.env

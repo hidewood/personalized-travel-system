@@ -1,13 +1,21 @@
 from flask import Flask
 from flask_cors import CORS
-from config import Config        # 导入配置
-from utils.database import db    # 导入数据库实例
-from routes.auth import auth_bp  # 导入路由蓝图
+from config import Config
+from utils.database import db
+from routes.auth import auth_bp
+from routes.journal import journal_bp
+from flask_migrate import Migrate  
 
-# 创建Flask应用实例
+# 新增蓝图注册
+from routes.ai_generator import ai_bp
+
 def create_app():
     app = Flask(__name__)
     app.config.from_object(Config)
+    
+    # 文件上传配置
+    app.config['UPLOAD_FOLDER'] = 'uploads'
+    app.config['MAX_CONTENT_LENGTH'] = 50 * 1024 * 1024  # 50MB限制
     
     # 增强CORS配置
     CORS(app, resources={
@@ -20,12 +28,15 @@ def create_app():
     
     # 初始化数据库
     db.init_app(app)
+    migrate = Migrate(app, db)  # 初始化迁移
     
     with app.app_context():
         db.create_all()
     
-    # 注册路由
+    # 注册蓝图
     app.register_blueprint(auth_bp, url_prefix='/api/auth')
+    app.register_blueprint(journal_bp, url_prefix='/api/journals')  
+    app.register_blueprint(ai_bp, url_prefix='/api/ai')
     
     return app
 
