@@ -2,7 +2,7 @@ import axios from 'axios';
 
 // 创建axios实例
 const instance = axios.create({
-  baseURL: process.env.VUE_APP_API_URL || '/api', // 默认使用代理配置的/api
+  baseURL: 'http://localhost:5000/api',  
   timeout: 15000, // 请求超时时间
   headers: {
     'Content-Type': 'application/json'
@@ -15,7 +15,8 @@ instance.interceptors.request.use(
     // 从localStorage获取token
     const token = localStorage.getItem('authToken');
     if (token) {
-      config.headers['Authorization'] = `Bearer ${token}`;
+      config.headers['Authorization'] = `Bearer ${token}`; 
+
     }
     return config;
   },
@@ -35,7 +36,8 @@ instance.interceptors.response.use(
         case 401: // 未授权
           // 清除token并跳转到登录页
           localStorage.removeItem('authToken');
-          window.location.href = '/login';
+          console.log("问题在这里")
+         // window.location.href = '/login';
           break;
         case 403: // 权限不足
           console.error('权限不足');
