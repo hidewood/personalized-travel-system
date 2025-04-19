@@ -53,8 +53,9 @@
 <script setup>
 import { ref, onMounted, computed } from 'vue'
 import { useRouter } from 'vue-router'
-import { ElMessage } from 'element-plus'
-import { findUserByEmail } from '@/mock/userData'
+import { ElMessage } from 'element-plus' 
+// 替换 mock 导入为实际 API
+import { getCurrentUser, logout } from '@/api/auth'
 
 const router = useRouter()
 const userInfo = ref({
@@ -70,57 +71,39 @@ const avatarUrl = computed(() => {
   return userInfo.value.avatar || '/belog.jpg'
 })
 
-onMounted(() => {
-  // 从 localStorage 获取当前登录用户信息
-  const currentUser = localStorage.getItem('currentUser')
-  console.log('当前用户信息:', currentUser) // 添加调试日志
-  
-  if (currentUser) {
-    try {
-      const userData = JSON.parse(currentUser)
-      console.log('解析后的用户数据:', userData) // 添加调试日志
-      
-      if (userData && userData.email) {
-        const user = findUserByEmail(userData.email)
-        console.log('从 mock 数据中查找到的用户:', user) // 添加调试日志
-        
-        if (user) {
-          userInfo.value = {
-            username: user.username,
-            email: user.email,
-            avatar: user.avatar // 不需要额外处理，因为 findUserByEmail 已经处理了
-          }
-          console.log('设置用户信息:', userInfo.value) // 添加调试日志
-          return // 如果成功找到用户信息，直接返回
-        } else {
-          console.error('未找到用户数据:', userData.email)
-          ElMessage.error('用户数据不存在')
-        }
-      } else {
-        console.error('用户数据格式不正确:', userData)
-        ElMessage.error('用户数据格式不正确')
+onMounted(async () => {
+  try {
+    const response = await getCurrentUser()
+    if (response.status === 'success') {
+      userInfo.value = {
+        username: response.user.username,
+        email: response.user.email,
+        avatar: response.user.avatar
       }
-    } catch (error) {
-      console.error('解析用户数据失败:', error)
-      ElMessage.error('解析用户数据失败')
+    } else {
+      ElMessage.error('获取用户信息失败')
+      router.push('/')
     }
-  } else {
-    console.error('未找到登录信息')
-    ElMessage.error('未登录或登录已过期')
+  } catch (error) {
+    console.error('获取用户信息失败:', error)
+    ElMessage.error('获取用户信息失败')
+    router.push('/')
   }
-  
-  // 如果执行到这里，说明出现了错误，需要重定向到登录页面
-  router.push('/login')
 })
 
 const handleEditProfile = () => {
   ElMessage.info('编辑资料功能开发中')
 }
 
-const handleLogout = () => {
-  localStorage.removeItem('currentUser')
+const handleLogout = async () => {
+  try {
+    await logout()
   ElMessage.success('已退出登录')
-  router.push('/login')
+  router.push('/')
+  } catch (error) {
+    console.error('登出失败:', error)
+    ElMessage.error('登出失败')
+  }
 }
 </script>
 
