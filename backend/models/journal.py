@@ -13,5 +13,8 @@ class TravelJournal(db.Model):
     updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
     images = db.Column(db.JSON)  # 存储图片路径数组
     videos = db.Column(db.JSON)  # 存储视频路径数组
-    rating = db.Column(db.Float, default=0)
+    average_rating = db.Column(db.Float, default=0)
+    total_raters = db.Column(db.Integer, default=0)
     views = db.Column(db.Integer, default=0)
+    compressed_content = db.Column(db.LargeBinary)
+    comments = db.relationship('Comment', backref='journal', lazy='dynamic')

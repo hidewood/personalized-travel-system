@@ -6,6 +6,9 @@ from routes.auth import auth_bp
 from routes.journal import journal_bp
 from flask_migrate import Migrate  
 
+# 新增蓝图注册
+from routes.ai_generator import ai_bp
+
 def create_app():
     app = Flask(__name__)
     app.config.from_object(Config)
@@ -32,7 +35,8 @@ def create_app():
     
     # 注册蓝图
     app.register_blueprint(auth_bp, url_prefix='/api/auth')
-    app.register_blueprint(journal_bp, url_prefix='/api/journals')  # 新增注册
+    app.register_blueprint(journal_bp, url_prefix='/api/journals')  
+    app.register_blueprint(ai_bp, url_prefix='/api/ai')
     
     return app
 
