@@ -26,6 +26,12 @@ const routes = [
     path: '/diary',
     name: 'DiaryCommunity',
     component: () => import('@/views/DiaryCommunity.vue')
+  },
+  {
+    path: '/search',
+    name: 'PlaceSearch',
+    component: () => import('@/views/PlaceSearch.vue'),
+    props: (route) => ({ query: route.query.q })
   }
 ]
 
