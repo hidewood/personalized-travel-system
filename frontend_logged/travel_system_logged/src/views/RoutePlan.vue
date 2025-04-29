@@ -53,19 +53,54 @@
 </template>
 
 <script setup>
-// ...保持原有script部分不变...
+import { onMounted, onBeforeUnmount } from 'vue'
+import AMapLoader from '@amap/amap-jsapi-loader'
+
+onMounted(async () => {
+  try {
+    // 正确挂载到全局对象
+    window.AMap = await AMapLoader.load({
+      key: '9ac93278af733b48f3c31aacb870082f',
+      version: '2.0',
+      plugins: ['AMap.ToolBar', 'AMap.Scale']
+    })
+
+    // 使用全局 AMap 实例
+    new window.AMap.Map('map-container', {
+      center: [116.3608, 39.9842],
+      zoom: 16,
+      viewMode: '2D',
+      features: ['bg', 'road']
+    })
+  } catch (error) {
+    console.error('地图加载失败:', error)
+  }
+})
+
+onBeforeUnmount(() => {
+  window.AMap?.destroy()
+})
 </script>
+
+<style scoped>
+#map-container {
+  width: 100%;
+  height: 100vh;
+  touch-action: pan-y; /* 允许垂直滚动 */
+}
+</style>
 
 <style scoped>
 .route-planner {
   display: flex;
-  height: 90vh;
+  height: 100vh; /* 确保容器高度 */
   overflow: hidden;
 }
 
 .map-container {
   flex: 1;
-  height: 100%;
+  height: 100%; /* 必须设置有效高度 */
+  min-height: 600px; /* 最小高度保障 */
   border-radius: 10px;
   box-shadow: 0 4px 20px rgba(0,0,0,0.1);
 }
