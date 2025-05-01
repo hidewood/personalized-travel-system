@@ -27,7 +27,7 @@ def update_avatar():
     if not user:
         return jsonify({'error': 'User not found'}), 404
     
-    user.avatar = save_path
+    user.avatar = f'/static/avatars/{filename}'
     db.session.commit()
     
     return jsonify({
