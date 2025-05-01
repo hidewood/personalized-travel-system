@@ -1,6 +1,6 @@
 from flask import Flask
 from flask_cors import CORS
-from config import Config  # 修改为相对导入
+from config import Config  # 使用相对导入
 from utils.database import db
 from routes.auth import auth_bp
 from routes.journal import journal_bp
@@ -29,7 +29,7 @@ def create_app():
     
     # 初始化数据库
     db.init_app(app)
-    migrate = Migrate(app, db)  # 初始化迁移
+    migrate = Migrate(app, db)  # 确保这行在db.init_app(app)之后
     
     with app.app_context():
         db.create_all()

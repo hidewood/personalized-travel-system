@@ -15,6 +15,7 @@ class TravelJournal(db.Model):
     videos = db.Column(db.JSON)  # 存储视频路径数组
     average_rating = db.Column(db.Float, default=0)
     total_raters = db.Column(db.Integer, default=0)
+    raters = db.Column(db.JSON, default=list)  # 存储已评分用户ID列表
     views = db.Column(db.Integer, default=0)
     compressed_content = db.Column(db.LargeBinary)
     comments = db.relationship('Comment', backref='journal', lazy='dynamic')

@@ -148,8 +148,8 @@ def get_journal_detail(journal_id):
 def rate_journal(journal_id):
     try:
         data = request.get_json()
-        if 'score' not in data:
-            return jsonify({'error': 'Missing score parameter'}), 400
+        if 'score' not in data or 'user_id' not in data:
+            return jsonify({'error': 'Missing score or user_id parameter'}), 400
 
         # 验证评分范围
         new_rating = float(data['score'])
@@ -157,17 +157,33 @@ def rate_journal(journal_id):
             return jsonify({'error': 'Score must be between 0 and 5'}), 400
 
         journal = TravelJournal.query.get_or_404(journal_id)
+        user_id = data['user_id']
 
-        # 计算新评分
-        total_raters = journal.total_raters + 1
-        average = (journal.average_rating * journal.total_raters + new_rating) / total_raters
-
-        journal.average_rating = average
-        journal.total_raters = total_raters
+        # 确保raters字段已初始化
+        if journal.raters is None:
+            journal.raters = []
+            
+        # 检查用户是否已评分
+        existing_rating = next((r for r in journal.raters if r['user_id'] == user_id), None)
+        
+        if existing_rating:
+            # 更新已有评分
+            total_raters = journal.total_raters
+            old_rating = existing_rating['rating']
+            journal.average_rating = (journal.average_rating * total_raters - old_rating + new_rating) / total_raters
+            existing_rating['rating'] = new_rating
+        else:
+            # 添加新评分
+            journal.raters.append({'user_id': user_id, 'rating': new_rating})
+            total_raters = journal.total_raters + 1
+            average = (journal.average_rating * journal.total_raters + new_rating) / total_raters if journal.total_raters > 0 else new_rating
+            journal.average_rating = average
+            journal.total_raters = total_raters
+            
         db.session.commit()
 
         return jsonify({
-            'average_rating': round(average, 1),
+            'average_rating': round(journal.average_rating, 1),
             'total_raters': total_raters
         }), 200
     except Exception as e:
