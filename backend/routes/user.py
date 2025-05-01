@@ -1,5 +1,5 @@
 from flask import Blueprint, request, jsonify
-from models.user import User
+from models.user import User, user_favorites
 from utils.database import db
 from werkzeug.security import generate_password_hash
 import os
@@ -75,3 +75,74 @@ def get_user_info(user_id):
         'email': user.email,
         'avatar': user.avatar
     }), 200
+
+# 获取用户收藏的日志
+@user_bp.route('/<int:user_id>/favorites', methods=['GET'])
+def get_user_favorites(user_id):
+    user = User.query.get(user_id)
+    if not user:
+        return jsonify({'error': 'User not found'}), 404
+    
+    favorites = [{
+        'id': journal.id,
+        'title': journal.title,
+        'location': journal.location,
+        'created_at': journal.created_at.isoformat(),
+        'images': journal.images,
+        'average_rating': journal.average_rating
+    } for journal in user.favorite_journals]
+    
+    return jsonify(favorites), 200
+
+# 收藏日志
+@user_bp.route('/favorites', methods=['POST'])
+def add_favorite_journal():
+    data = request.get_json()
+    user_id = data.get('user_id')
+    journal_id = data.get('journal_id')
+    
+    if not user_id or not journal_id:
+        return jsonify({'error': 'Missing user_id or journal_id'}), 400
+    
+    user = User.query.get(user_id)
+    if not user:
+        return jsonify({'error': 'User not found'}), 404
+        
+    # 检查是否已收藏
+    if any(journal.id == journal_id for journal in user.favorite_journals):
+        return jsonify({'error': 'Journal already favorited'}), 400
+    
+    # 添加收藏关系
+    stmt = user_favorites.insert().values(user_id=user_id, journal_id=journal_id)
+    db.session.execute(stmt)
+    db.session.commit()
+    
+    return jsonify({'message': 'Journal added to favorites successfully'}), 201
+
+# 取消收藏日志
+@user_bp.route('/favorites', methods=['DELETE'])
+def remove_favorite_journal():
+    data = request.get_json()
+    user_id = data.get('user_id')
+    journal_id = data.get('journal_id')
+    
+    if not user_id or not journal_id:
+        return jsonify({'error': 'Missing user_id or journal_id'}), 400
+    
+    user = User.query.get(user_id)
+    if not user:
+        return jsonify({'error': 'User not found'}), 404
+        
+    # 检查是否已收藏
+    if not any(journal.id == journal_id for journal in user.favorite_journals):
+        return jsonify({'error': 'Journal not in favorites'}), 400
+    
+    # 删除收藏关系
+    stmt = user_favorites.delete().where(
+        user_favorites.c.user_id == user_id,
+        user_favorites.c.journal_id == journal_id
+    )
+    db.session.execute(stmt)
+    db.session.commit()
+    
+    return jsonify({'message': 'Journal removed from favorites successfully'}), 200

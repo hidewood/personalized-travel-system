@@ -101,6 +101,63 @@ Body :
     "password": "hide123456"
 }
 
+### 收藏功能
+#### 1. 获取收藏列表
+请求方法 : GET URL : http://localhost:5000/api/user/favorites
+Headers : Authorization: Bearer {{token}}
+
+响应：
+{
+    "favorites": [
+        {
+            "id": 1,
+            "type": "景点",
+            "name": "故宫",
+            "image_url": "/static/images/故宫.jpg"
+        },
+        {
+            "id": 2,
+            "type": "学校",
+            "name": "清华大学",
+            "image_url": "/static/images/清华大学.jpg"
+        }
+    ]
+}
+
+#### 2. 添加收藏
+请求方法 : POST URL : http://localhost:5000/api/user/favorites
+Headers : 
+  Content-Type: application/json
+  Authorization: Bearer {{token}}
+
+Body：
+{
+    "item_id": 1,
+    "item_type": "景点"
+}
+
+响应：
+{
+    "message": "收藏成功",
+    "favorite_id": 3
+}
+
+#### 3. 取消收藏
+请求方法 : DELETE URL : http://localhost:5000/api/user/favorites
+Headers : 
+  Content-Type: application/json
+  Authorization: Bearer {{token}}
+
+Body：
+{
+    "favorite_id": 3
+}
+
+响应：
+{
+    "message": "取消收藏成功"
+}
+
 ## 3. 日志模块
 ### 1. 创建日志
 #### 接口信息
