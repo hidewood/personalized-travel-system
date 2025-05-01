@@ -6,6 +6,7 @@ import time
 
 auth_bp = Blueprint('auth', __name__)
 
+# 注册新用户
 @auth_bp.route('/register', methods=['POST'])
 def register():
     data = request.get_json()
@@ -50,6 +51,7 @@ def register():
         print('注册错误:', str(e))  # 后端日志
         return jsonify({'error': str(e)}), 400
 
+# 登录
 @auth_bp.route('/login', methods=['POST'])
 def login():
     data = request.get_json()
@@ -72,3 +74,4 @@ def login():
         },
         'token': token
     }), 200
+
