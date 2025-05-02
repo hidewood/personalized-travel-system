@@ -17,3 +17,4 @@
    2. 接着将数据库迁移状态标记为最新版本，以解决之前迁移可能存在的不一致问题:Set-Location backend; $env:FLASK_APP="app.py"; python -m flask db stamp head
    3. 然后生成新的迁移脚本，用于添加新字段：Set-Location backend; $env:FLASK_APP="app.py"; python -m flask db migrate -m "Add tags field to User model"
    4. 最后，我应用了迁移，将变更应用到数据库:Set-Location backend; $env:FLASK_APP="app.py"; python -m flask db upgrade
+
