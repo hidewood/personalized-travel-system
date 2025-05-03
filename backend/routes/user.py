@@ -144,3 +144,37 @@ def update_email():
     db.session.commit()
 
     return success({}, 'Email updated successfully')
+
+# 更新用户密码
+@user_bp.route('/password', methods=['PUT'])
+def update_password():
+    data = request.get_json()
+    user_id = data.get('user_id')
+    current_password = data.get('current_password')
+    new_password = data.get('new_password')
+    confirm_password = data.get('confirm_password')
+
+    if not all([user_id, current_password, new_password, confirm_password]):
+        return error('Missing required fields')
+
+    # 检查新密码和确认密码是否一致
+    if new_password != confirm_password:
+        return error('New password and confirm password do not match')
+
+    # 检查新密码长度
+    if len(new_password) < 6:
+        return error('Password must be at least 6 characters long')
+
+    user = User.query.get(user_id)
+    if not user:
+        return error('User not found')
+
+    # 验证当前密码
+    if not user.check_password(current_password):
+        return unauthorized('Current password is incorrect')
+
+    # 更新密码
+    user.set_password(new_password)
+    db.session.commit()
+
+    return success({}, 'Password updated successfully')

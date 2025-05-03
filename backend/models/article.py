@@ -64,17 +64,36 @@ class ArticleScore(db.Model):
     article_id = db.Column(db.Integer, db.ForeignKey('articles.article_id'), primary_key=True)
     score = db.Column(db.Integer, nullable=False, default=0)  # Java版本使用Integer而不是Float
 
+    # 这些字段在数据库中可能不存在，所以我们不自动创建它们
+    # 但在代码中仍然可以引用它们
+    # created_at = db.Column(db.DateTime, default=get_utc_now)
+    # updated_at = db.Column(db.DateTime, default=get_utc_now, onupdate=get_utc_now)
+
     # Define relationships
     user = db.relationship('User', backref='article_scores')
     article = db.relationship('Article', backref='scores')
 
     def to_dict(self):
         """Convert article score to dictionary"""
-        return {
+        result = {
             'user_id': self.user_id,
             'article_id': self.article_id,
             'score': self.score
         }
+
+        # 如果存在created_at字段，添加到结果中
+        if hasattr(self, 'created_at') and self.created_at:
+            result['created_at'] = self.created_at.isoformat()
+        else:
+            result['created_at'] = None
+
+        # 如果存在updated_at字段，添加到结果中
+        if hasattr(self, 'updated_at') and self.updated_at:
+            result['updated_at'] = self.updated_at.isoformat()
+        else:
+            result['updated_at'] = None
+
+        return result
 
 
 class ArticleFavorite(db.Model):

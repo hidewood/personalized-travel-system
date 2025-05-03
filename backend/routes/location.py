@@ -4,7 +4,7 @@ from models.user import User
 from models.location_browse import LocationBrowseHistory
 from utils.database import db
 from utils.response import success, error
-from sqlalchemy import or_
+from sqlalchemy import text
 
 location_bp = Blueprint('location', __name__)
 
@@ -56,36 +56,129 @@ def query_locations():
     Equivalent to Java's LocationController.getQueryLocation()
     """
     try:
-        name = request.args.get('name')
-        type_val = request.args.get('type')
-        keyword = request.args.get('keyword')
-        sort_order = request.args.get('sortOrder')
+        # 获取查询参数
+        name = request.args.get('name', '')
+        type_val = request.args.get('type', '')
+        keyword = request.args.get('keyword', '')
+        sort_order = request.args.get('sortOrder', '0')
 
-        # Start with all locations
-        query = Location.query
+        print(f"Query parameters: name={name}, type={type_val}, keyword={keyword}, sortOrder={sort_order}")
 
-        # Apply filters
+        # 构建基本查询
+        locations = []
+
+        # 构建SQL查询字符串
+        params = {}
+        sql_parts = ["SELECT * FROM locations WHERE 1=1"]
+
+        # 添加名称过滤
         if name:
-            query = query.filter(Location.name.like(f'%{name}%'))
+            sql_parts.append("AND name LIKE :name")
+            params['name'] = f"%{name}%"
+            print(f"Added name filter: {name}")
 
+        # 添加类型过滤
         if type_val and type_val.isdigit():
-            query = query.filter(Location.type == int(type_val))
+            sql_parts.append("AND type = :type")
+            params['type'] = int(type_val)
+            print(f"Added type filter: {type_val}")
 
+        # 添加关键词过滤
         if keyword:
-            query = query.filter(Location.keyword.like(f'%{keyword}%'))
+            # 同时搜索名称和关键词字段
+            sql_parts.append("AND (name LIKE :keyword OR keyword LIKE :keyword)")
+            params['keyword'] = f"%{keyword}%"
+            print(f"Added keyword filter: {keyword}")
 
-        # Apply sorting
+        # 添加排序
         if sort_order and sort_order.isdigit():
-            sort_order = int(sort_order)
-            if sort_order == 0:  # Sort by popularity
-                query = query.order_by(Location.popularity.desc())
-            elif sort_order == 1:  # Sort by evaluation
-                query = query.order_by(Location.evaluation.desc())
+            sort_int = int(sort_order)
+            if sort_int == 0:  # 按人气排序
+                sql_parts.append("ORDER BY popularity DESC")
+                print("Added sorting: popularity (desc)")
+            elif sort_int == 1:  # 按评价排序
+                sql_parts.append("ORDER BY evaluation DESC")
+                print("Added sorting: evaluation (desc)")
+        else:
+            # 默认按人气排序
+            sql_parts.append("ORDER BY popularity DESC")
+            print("Added default sorting: popularity (desc)")
 
-        locations = query.all()
-        return jsonify([location.to_dict() for location in locations]), 200
+        # 组合SQL查询
+        sql_query = text(" ".join(sql_parts))
+
+        # 执行查询
+        print(f"Executing SQL: {sql_query} with params: {params}")
+        result = db.session.execute(sql_query, params)
+
+        # 处理结果
+        for row in result:
+            location = {
+                'location_id': row[0],
+                'name': row[1],
+                'type': row[2],
+                'keyword': row[3],
+                'popularity': row[4],
+                'evaluation': row[5]
+            }
+            locations.append(location)
+
+        print(f"Query returned {len(locations)} locations")
+
+        # 如果没有结果且有关键词，尝试更宽松的搜索
+        if not locations and keyword:
+            print("No results found, trying more relaxed search...")
+
+            # 拆分关键词
+            keywords = keyword.split()
+            if keywords:
+                # 构建OR条件
+                keyword_conditions = []
+                for i, kw in enumerate(keywords):
+                    if len(kw) >= 2:  # 只使用长度至少为2的关键词
+                        param_name = f"kw{i}"
+                        keyword_conditions.append(f"name LIKE :{param_name} OR keyword LIKE :{param_name}")
+                        params[param_name] = f"%{kw}%"
+
+                if keyword_conditions:
+                    # 重新构建查询
+                    sql_query = "SELECT * FROM locations WHERE " + " OR ".join(keyword_conditions)
+
+                    # 添加排序
+                    if sort_order and sort_order.isdigit():
+                        sort_int = int(sort_order)
+                        if sort_int == 0:
+                            sql_query += " ORDER BY popularity DESC"
+                        elif sort_int == 1:
+                            sql_query += " ORDER BY evaluation DESC"
+                    else:
+                        sql_query += " ORDER BY popularity DESC"
+
+                    print(f"Executing relaxed SQL: {sql_query} with params: {params}")
+                    result = db.session.execute(sql_query, params)
+
+                    # 清空之前的结果并添加新结果
+                    locations = []
+                    for row in result:
+                        location = {
+                            'location_id': row[0],
+                            'name': row[1],
+                            'type': row[2],
+                            'keyword': row[3],
+                            'popularity': row[4],
+                            'evaluation': row[5]
+                        }
+                        locations.append(location)
+
+                    print(f"Relaxed query returned {len(locations)} locations")
+
+        return jsonify(locations), 200
     except Exception as e:
-        return jsonify({'error': str(e)}), 500
+        import traceback
+        traceback.print_exc()
+        error_message = str(e)
+        print(f"Error in query_locations: {error_message}")
+        return jsonify({'error': error_message}), 500
 
 @location_bp.route('/browse/<int:location_id>', methods=['POST'])
 def update_browse_count(location_id):
@@ -159,17 +252,99 @@ def search_locations():
         if not keyword:
             return jsonify({'error': 'Missing keyword parameter'}), 400
 
-        # 搜索包含关键词的地点
-        locations = Location.query.filter(
-            or_(
-                Location.name.like(f'%{keyword}%'),
-                Location.keyword.like(f'%{keyword}%')
-            )
-        ).all()
+        print(f"Searching for keyword: {keyword}")
 
-        return jsonify([location.to_dict() for location in locations]), 200
+        # 使用原生SQL查询以避免SQLAlchemy的复杂条件构建
+        sql_query = text("SELECT * FROM locations WHERE name LIKE :keyword OR keyword LIKE :keyword ORDER BY popularity DESC")
+        params = {'keyword': f"%{keyword}%"}
+
+        print(f"Executing SQL: {sql_query} with params: {params}")
+        result = db.session.execute(sql_query, params)
+
+        # 处理结果
+        locations = []
+        for row in result:
+            location = {
+                'location_id': row[0],
+                'name': row[1],
+                'type': row[2],
+                'keyword': row[3],
+                'popularity': row[4],
+                'evaluation': row[5]
+            }
+            locations.append(location)
+
+        print(f"Search returned {len(locations)} locations")
+
+        # 如果没有结果，尝试更宽松的搜索
+        if not locations:
+            print("No results found, trying more relaxed search...")
+
+            # 拆分关键词
+            keywords = keyword.split()
+            if keywords:
+                # 构建OR条件
+                keyword_conditions = []
+                params = {}
+
+                for i, kw in enumerate(keywords):
+                    if len(kw) >= 2:  # 只使用长度至少为2的关键词
+                        param_name = f"kw{i}"
+                        keyword_conditions.append(f"name LIKE :{param_name} OR keyword LIKE :{param_name}")
+                        params[param_name] = f"%{kw}%"
+
+                if keyword_conditions:
+                    # 重新构建查询
+                    sql_parts = ["SELECT * FROM locations WHERE"]
+                    sql_parts.append(" OR ".join(keyword_conditions))
+                    sql_parts.append("ORDER BY popularity DESC")
+                    sql_query = text(" ".join(sql_parts))
+
+                    print(f"Executing relaxed SQL: {sql_query} with params: {params}")
+                    result = db.session.execute(sql_query, params)
+
+                    # 处理结果
+                    locations = []
+                    for row in result:
+                        location = {
+                            'location_id': row[0],
+                            'name': row[1],
+                            'type': row[2],
+                            'keyword': row[3],
+                            'popularity': row[4],
+                            'evaluation': row[5]
+                        }
+                        locations.append(location)
+
+                    print(f"Relaxed search returned {len(locations)} locations")
+
+            # 如果仍然没有结果，返回热门地点
+            if not locations:
+                print("Still no results, returning top 10 popular locations")
+                sql_query = text("SELECT * FROM locations ORDER BY popularity DESC LIMIT 10")
+                result = db.session.execute(sql_query)
+
+                locations = []
+                for row in result:
+                    location = {
+                        'location_id': row[0],
+                        'name': row[1],
+                        'type': row[2],
+                        'keyword': row[3],
+                        'popularity': row[4],
+                        'evaluation': row[5]
+                    }
+                    locations.append(location)
+
+                print(f"Returned {len(locations)} popular locations")
+
+        return jsonify(locations), 200
     except Exception as e:
-        return jsonify({'error': str(e)}), 500
+        import traceback
+        traceback.print_exc()
+        error_message = str(e)
+        print(f"Error in search_locations: {error_message}")
+        return jsonify({'error': error_message}), 500
 
 @location_bp.route('/browse', methods=['POST'])
 def update_browse_count_by_post():
