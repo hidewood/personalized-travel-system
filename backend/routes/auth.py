@@ -6,17 +6,21 @@ import time
 
 auth_bp = Blueprint('auth', __name__)
 
+# 注册新用户
 @auth_bp.route('/register', methods=['POST'])
 def register():
     data = request.get_json()
     try:
         # 修改为前端注册表单字段
+        # 缺少用户名或者邮箱
         if not data or not data.get('username') or not data.get('password') or not data.get('email'):
             return jsonify({'error': 'Missing required fields'}), 400
         
+        # 用户名已经存在
         if User.query.filter_by(username=data['username']).first():
             return jsonify({'error': 'Username already exists'}), 400
         
+        # 邮箱已经存在
         if User.query.filter_by(email=data['email']).first():
             return jsonify({'error': 'Email already exists'}), 400
         
@@ -24,6 +28,7 @@ def register():
         if data.get('password') != data.get('confirmPassword'):
             return jsonify({'error': 'Passwords do not match'}), 400
         
+        # 否则添加用户
         user = User(username=data['username'], email=data['email'])
         user.set_password(data['password'])
         
@@ -46,6 +51,7 @@ def register():
         print('注册错误:', str(e))  # 后端日志
         return jsonify({'error': str(e)}), 400
 
+# 登录
 @auth_bp.route('/login', methods=['POST'])
 def login():
     data = request.get_json()
@@ -68,3 +74,4 @@ def login():
         },
         'token': token
     }), 200
+

@@ -1,10 +1,11 @@
 from flask import Flask
 from flask_cors import CORS
-from config import Config
+from config import Config  # 修改为相对导入
 from utils.database import db
 from routes.auth import auth_bp
 from routes.journal import journal_bp
-from flask_migrate import Migrate  
+from routes.user import user_bp  # 新增
+from flask_migrate import Migrate
 
 # 新增蓝图注册
 from routes.ai_generator import ai_bp
@@ -35,7 +36,8 @@ def create_app():
     
     # 注册蓝图
     app.register_blueprint(auth_bp, url_prefix='/api/auth')
-    app.register_blueprint(journal_bp, url_prefix='/api/journals')  
+    app.register_blueprint(journal_bp, url_prefix='/api/journals')
+    app.register_blueprint(user_bp, url_prefix='/api/user')  # 新增
     app.register_blueprint(ai_bp, url_prefix='/api/ai')
     
     return app
