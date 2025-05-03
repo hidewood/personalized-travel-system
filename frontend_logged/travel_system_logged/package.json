@@ -23,6 +23,8 @@
   "devDependencies": {
     "@babel/core": "^7.12.16",
     "@babel/eslint-parser": "^7.12.16",
+    "@typescript-eslint/eslint-plugin": "^5.62.0",
+    "@typescript-eslint/parser": "^5.62.0",
     "@vue/cli-plugin-babel": "^5.0.8",
     "@vue/cli-plugin-eslint": "^5.0.8",
     "@vue/cli-service": "^5.0.8",
@@ -31,6 +33,7 @@
     "eslint-plugin-vue": "^8.0.3",
     "process": "^0.11.10",
     "resize-observer-polyfill": "^1.5.1",
+    "typescript": "^5.8.3",
     "vue-loader": "^16.8.3"
   },
   "eslintConfig": {
