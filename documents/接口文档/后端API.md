@@ -450,3 +450,376 @@ GET http://localhost:5000/api/journals/1
      ```
    - 状态码: 404
 
+
+
+# 新开发版本后端API
+## 1. 用户认证模块
+### 1.1 用户注册
+请求:
+    - 方法: POST
+    - URL: http://localhost:5000/api/auth/register
+    - Headers:
+        Content-Type: application/json
+    - Body (raw JSON):
+        {
+            "username": "testuser",
+            "password": "password123",
+            "confirmPassword": "password123"
+        }
+
+预期响应:
+{
+    "code": 0,
+    "data": {
+        "token": "user-2-1746183566",
+        "user": {
+            "user_id": 2,
+            "username": "testuser"
+        }
+    },
+    "message": "User registered successfully"
+}
+
+### 1.2 用户登录
+请求:
+
+    - 方法: POST
+    - URL: http://localhost:5000/api/auth/login
+    - Headers:
+        Content-Type: application/json
+    - Body (raw JSON):
+        {
+            "username": "testuser",
+            "password": "password123"
+        }
+
+预期响应:
+{
+    "code": 0,
+    "data": {
+        "token": "user-2-1746183820",
+        "user": {
+            "user_id": 2,
+            "username": "testuser"
+        }
+    },
+    "message": "Login successful"
+}
+
+## 2. 用户信息模块
+### 2.1 获取用户信息
+请求:
+    方法: GET
+    URL: http://localhost:5000/api/user/2
+    Headers:
+        Authorization: Bearer user-2-1746183820
+
+预期响应:
+{
+    "user_id": 2,
+    "username": "testuser"
+}
+
+### 2.2 更新用户名
+请求:
+    - 方法: PUT
+    - URL: http://localhost:5000/api/user/username
+    - Headers:
+        Content-Type: application/json
+        Authorization: Bearer user-1-1234567890
+    - Body (raw JSON):
+        {
+            "user_id": 2,
+            "new_username": "newusername",
+            "password": "password123"
+        }
+
+预期响应:
+{
+    "message": "Username updated successfully"
+}
+
+### 2.3 上传头像
+请求:
+
+    - 方法: POST
+    - URL: http://localhost:5000/api/user/avatar
+    - Headers:
+        Authorization: Bearer user-2-1746183820
+    - Body (form-data):
+        user_id: 1
+        avatar: [选择一个图片文件]
+预期响应:
+{
+    "avatar_url": "/static/avatars/avatar_1_20250502193250.jpg",
+    "message": "Avatar updated successfully"
+}
+
+## 3. 地点模块
+### 3.1 获取所有地点
+请求:
+
+    - 方法: GET
+    - URL: http://localhost:5000/api/locations
+
+预期响应:
+[
+    {
+        "location_id": 1,
+        "name": "北京大学",
+        "type": 0,
+        "keyword": "大学",
+        "popularity": 100,
+        "evaluation": 5
+    },
+    {
+        "location_id": 2,
+        "name": "故宫",
+        "type": 1,
+        "keyword": "景点",
+        "popularity": 200,
+        "evaluation": 4
+    }
+]
+
+### 3.2 搜索地点
+请求:
+
+    - 方法: GET
+    - URL: http://localhost:5000/api/locations/search?keyword=大学
+预期响应:
+[
+    {
+        "location_id": 1,
+        "name": "北京大学",
+        "type": 0,
+        "keyword": "大学",
+        "popularity": 100,
+        "evaluation": 5
+    }
+]
+
+### 3.3 更新地点浏览计数
+请求:
+
+    - 方法: POST
+    - URL: http://localhost:5000/api/locations/browse
+    - Headers:
+        Content-Type: application/json
+    - Body (raw JSON):
+        {
+            "user_id": 1,
+            "location_id": 1
+        }
+
+预期响应:
+{
+    "message": "Browse count updated successfully"
+}
+
+## 4. 文章模块
+### 4.1 添加文章
+请求:
+
+    - 方法: POST
+    - URL: http://localhost:5000/api/articles
+    - Headers:
+        Content-Type: application/json
+        Authorization: Bearer user-1-1234567890
+    - Body (raw JSON):
+        {
+            "user_id": 1,
+            "title": "北京大学游记",
+            "content": "这是一篇关于北京大学的游记，内容很丰富...",
+            "location_id": 1
+        }
+
+预期响应:
+{
+    "message": "Article added successfully"
+}
+
+### 4.2 获取文章
+请求:
+
+    - 方法: GET
+    - URL: http://localhost:5000/api/articles/1
+预期响应:
+{
+    "article_id": 1,
+    "content": "这是一篇关于北京大学的游记，内容很丰富...",
+    "evaluation": 0.0,
+    "location_id": 1,
+    "location_name": "清华大学",
+    "popularity": 5,
+    "title": "北京大学游记",
+    "user_id": 2,
+    "username": "newusername"
+}
+
+### 4.3 获取文章内容
+请求:
+
+    - 方法: GET
+    - URL: http://localhost:5000/api/articles/content/1
+预期响应:
+{
+    "content": "这是一篇关于北京大学的游记，内容很丰富..."
+}
+
+### 4.4 更新文章
+请求:
+
+    - 方法: PUT
+    - URL: http://localhost:5000/api/articles/1
+    - Headers:
+        Content-Type: application/json
+        Authorization: Bearer user-1-1234567890
+    - Body (raw JSON):
+        {
+            "user_id": 1,
+            "title": "北京大学游记（更新版）",
+            "content": "这是一篇关于北京大学的游记，内容更加丰富...",
+            "location_id": 1
+        }
+
+预期响应:
+{
+    "message": "Article updated successfully"
+}
+
+### 4.5 删除文章
+请求:
+
+    - 方法: DELETE
+    - URL: http://localhost:5000/api/articles/1
+    - Headers:
+        Content-Type: application/json
+        Authorization: Bearer user-1-1234567890
+    - Body (raw JSON):
+        {
+            "user_id": 2
+        }
+    
+预期响应:
+{
+    "message": "Article deleted successfully"
+}
+
+### 4.6 搜索文章
+请求:
+
+    - 方法: GET
+    - URL: http://localhost:5000/api/articles/search?title=北京
+预期响应:
+[
+    {
+        "article_id": 2,
+        "evaluation": 0.0,
+        "location_name": "清华大学",
+        "popularity": 0,
+        "title": "北京大学游记",
+        "username": "admin"
+    }
+]
+
+### 4.7 文章评分
+请求:
+
+    - 方法: POST
+    - URL: http://localhost:5000/api/article_score
+    - Headers:
+        Content-Type: application/json
+        Authorization: Bearer user-1-1234567890
+    - Body (raw JSON):
+        {
+            "user_id": 1,
+            "article_id": 3,
+            "score": 5
+        }
+
+预期响应:
+{
+    "message": "Score set successfully"
+}
+
+## 5. 路径规划模块
+### 5.1 获取所有顶点
+请求:
+
+    - 方法: GET
+    - URL: http://localhost:5000/api/path/vertexes
+预期响应:
+[
+    {
+        "label": "西门",
+        "type": 1,
+        "vertex_id": 0,
+        "x": 150,
+        "y": 648
+    },
+    {
+        "label": "青年公寓",
+        "type": 1,
+        "vertex_id": 1,
+        "x": 150,
+        "y": 258
+    },
+    {
+        "label": "学十三公寓",
+        "type": 1,
+        "vertex_id": 2,
+        "x": 150,
+        "y": 362
+    }
+]
+
+### 5.2 获取所有边
+请求:
+
+    - 方法: GET
+    - URL: http://localhost:5000/api/path/edges
+预期响应:
+[
+    {
+        "edge_id": 1,
+        "src_id": 1,
+        "dest_id": 2,
+        "weight": 500,
+        "crowding": 1.0,
+        "is_rideable": true
+    }
+]
+
+### 5.3 单目的地路径规划
+请求:
+
+    - 方法: POST
+    - URL: http://localhost:5000/api/path/plan
+    - Headers:
+        Content-Type: application/json
+    - Body (raw JSON):
+        {
+            "start_id": 1,
+            "end_id": 2,
+            "strategy": 0
+        }
+
+预期响应:
+
+### 5.4 多目的地路径规划
+请求:
+
+    - 方法: POST
+    - URL: http://localhost:5000/api/path/plan_multi
+    - Headers:
+        Content-Type: application/json
+    - Body (raw JSON):
+        {
+            "start_id": 1,
+            "destinations": [2, 3, 4],
+            "strategy": 0,
+            "algorithm": "held_karp"
+        }
+
+预期响应:

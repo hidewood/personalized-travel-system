@@ -1,23 +1,29 @@
-from flask import Flask
+from flask import Flask, jsonify
 from flask_cors import CORS
 from config import Config  # 使用相对导入
 from utils.database import db
 from routes.auth import auth_bp
-from routes.journal import journal_bp
-from routes.user import user_bp  # 新增
+from routes.user import user_bp
 from flask_migrate import Migrate
+from utils.response import server_error
 
-# 新增蓝图注册
+# 蓝图注册
 from routes.ai_generator import ai_bp
+from routes.location import location_bp
+from routes.path import path_bp
+from routes.article import article_bp
+from routes.article_score import article_score_bp
+from routes.upload import upload_bp
+from routes.favorites import favorites_bp
 
 def create_app():
     app = Flask(__name__)
     app.config.from_object(Config)
-    
+
     # 文件上传配置
     app.config['UPLOAD_FOLDER'] = 'uploads'
     app.config['MAX_CONTENT_LENGTH'] = 50 * 1024 * 1024  # 50MB限制
-    
+
     # 增强CORS配置
     CORS(app, resources={
         r"/api/*": {
@@ -26,20 +32,42 @@ def create_app():
             "allow_headers": ["Content-Type", "Authorization"]
         }
     })
-    
+
     # 初始化数据库
     db.init_app(app)
     migrate = Migrate(app, db)  # 确保这行在db.init_app(app)之后
-    
+
     with app.app_context():
         db.create_all()
-    
+
     # 注册蓝图
     app.register_blueprint(auth_bp, url_prefix='/api/auth')
-    app.register_blueprint(journal_bp, url_prefix='/api/journals')
-    app.register_blueprint(user_bp, url_prefix='/api/user')  # 新增
+    app.register_blueprint(user_bp, url_prefix='/api/user')
     app.register_blueprint(ai_bp, url_prefix='/api/ai')
-    
+    app.register_blueprint(location_bp, url_prefix='/api/locations')
+    app.register_blueprint(path_bp, url_prefix='/api/path')
+    app.register_blueprint(article_bp, url_prefix='/api/articles')
+    app.register_blueprint(article_score_bp, url_prefix='/api/article_score')
+    app.register_blueprint(upload_bp, url_prefix='/api/upload')
+    app.register_blueprint(favorites_bp, url_prefix='/api/favorites')
+
+    # 注册全局错误处理器
+    @app.errorhandler(404)
+    def not_found(error):
+        return jsonify({
+            'code': 404,
+            'message': 'Resource not found',
+            'data': None
+        }), 404
+
+    @app.errorhandler(500)
+    def internal_error(error):
+        return server_error('Internal server error')
+
+    @app.errorhandler(Exception)
+    def handle_exception(error):
+        return server_error(str(error))
+
     return app
 
 if __name__ == '__main__':
