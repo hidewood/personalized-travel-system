@@ -15,6 +15,7 @@ from routes.article import article_bp
 from routes.article_score import article_score_bp
 from routes.upload import upload_bp
 from routes.favorites import favorites_bp
+from routes.recommend import recommend_bp
 
 def create_app():
     app = Flask(__name__)
@@ -50,6 +51,7 @@ def create_app():
     app.register_blueprint(article_score_bp, url_prefix='/api/article_score')
     app.register_blueprint(upload_bp, url_prefix='/api/upload')
     app.register_blueprint(favorites_bp, url_prefix='/api/favorites')
+    app.register_blueprint(recommend_bp, url_prefix='/api/recommend')
 
     # 注册全局错误处理器
     @app.errorhandler(404)

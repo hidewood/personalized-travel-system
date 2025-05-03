@@ -1,4 +1,4 @@
-from flask import Blueprint, request, jsonify
+from flask import Blueprint, request, jsonify, current_app
 from models.article import Article, ArticleScore, ArticleFavorite
 from models.user import User
 from models.location import Location
@@ -6,6 +6,9 @@ from services.article_service import ArticleService
 from utils.database import db
 from utils.response import success, error, unauthorized
 import json
+import os
+import uuid
+from werkzeug.utils import secure_filename
 
 article_bp = Blueprint('article', __name__)
 
@@ -13,44 +16,123 @@ article_bp = Blueprint('article', __name__)
 def add_article():
     """
     Add a new article
+    支持JSON和表单两种提交方式
     """
     try:
-        data = request.get_json()
+        # 检查是否是表单提交
+        if request.content_type and 'multipart/form-data' in request.content_type:
+            # 表单提交
+            user_id = request.form.get('user_id')
+            title = request.form.get('title')
+            content = request.form.get('content')
+            location_id = request.form.get('location_id')
 
-        # Validate required fields
-        if not data:
-            return error('No data provided')
+            # 检查必填字段
+            if not user_id or not title or not content or not location_id:
+                return error('Missing required fields')
 
-        user_id = data.get('user_id')
-        title = data.get('title')
-        content = data.get('content')
-        location_id = data.get('location_id')
-        image_url = data.get('image_url')  # 新增图片URL字段
-        video_url = data.get('video_url')  # 新增视频URL字段
+            # 初始化服务
+            service = ArticleService()
 
-        if not user_id or not title or not content or not location_id:
-            return error('Missing required fields')
+            # 添加文章
+            article_id = service.add_article(int(user_id), title, content, int(location_id))
 
-        # Initialize service
-        service = ArticleService()
+            if not article_id:
+                return error('Failed to add article')
 
-        # Add article
-        article_id = service.add_article(user_id, title, content, location_id)
-
-        if not article_id:
-            return error('Failed to add article')
-
-        # 如果提供了图片或视频URL，更新文章
-        if image_url or video_url:
+            # 处理图片和视频
             article = Article.query.get(article_id)
-            if article:
-                if image_url:
-                    article.image_url = image_url
-                if video_url:
-                    article.video_url = video_url
-                db.session.commit()
 
-        return success({'article_id': article_id}, 'Article added successfully')
+            # 处理图片
+            if 'image' in request.files:
+                image_file = request.files['image']
+                if image_file and image_file.filename:
+                    # 检查文件类型
+                    allowed_extensions = {'png', 'jpg', 'jpeg', 'gif', 'webp'}
+                    if '.' in image_file.filename and \
+                       image_file.filename.rsplit('.', 1)[1].lower() in allowed_extensions:
+                        # 生成唯一文件名
+                        filename = f"image_{article_id}_{uuid.uuid4().hex}.{image_file.filename.rsplit('.', 1)[1].lower()}"
+
+                        # 确保上传目录存在
+                        upload_folder = os.path.join(current_app.config['UPLOAD_FOLDER'], 'images')
+                        os.makedirs(upload_folder, exist_ok=True)
+
+                        # 保存文件
+                        file_path = os.path.join(upload_folder, filename)
+                        image_file.save(file_path)
+
+                        # 更新文章
+                        article.image_url = f"/uploads/images/{filename}"
+
+            # 处理视频
+            if 'video' in request.files:
+                video_file = request.files['video']
+                if video_file and video_file.filename:
+                    # 检查文件类型
+                    allowed_extensions = {'mp4', 'webm', 'ogg', 'mov'}
+                    if '.' in video_file.filename and \
+                       video_file.filename.rsplit('.', 1)[1].lower() in allowed_extensions:
+                        # 生成唯一文件名
+                        filename = f"video_{article_id}_{uuid.uuid4().hex}.{video_file.filename.rsplit('.', 1)[1].lower()}"
+
+                        # 确保上传目录存在
+                        upload_folder = os.path.join(current_app.config['UPLOAD_FOLDER'], 'videos')
+                        os.makedirs(upload_folder, exist_ok=True)
+
+                        # 保存文件
+                        file_path = os.path.join(upload_folder, filename)
+                        video_file.save(file_path)
+
+                        # 更新文章
+                        article.video_url = f"/uploads/videos/{filename}"
+
+            # 保存更改
+            db.session.commit()
+
+            return success({
+                'article_id': article_id,
+                'image_url': article.image_url,
+                'video_url': article.video_url
+            }, 'Article added successfully')
+        else:
+            # JSON提交
+            data = request.get_json()
+
+            # 检查必填字段
+            if not data:
+                return error('No data provided')
+
+            user_id = data.get('user_id')
+            title = data.get('title')
+            content = data.get('content')
+            location_id = data.get('location_id')
+            image_url = data.get('image_url')  # 新增图片URL字段
+            video_url = data.get('video_url')  # 新增视频URL字段
+
+            if not user_id or not title or not content or not location_id:
+                return error('Missing required fields')
+
+            # 初始化服务
+            service = ArticleService()
+
+            # 添加文章
+            article_id = service.add_article(user_id, title, content, location_id)
+
+            if not article_id:
+                return error('Failed to add article')
+
+            # 如果提供了图片或视频URL，更新文章
+            if image_url or video_url:
+                article = Article.query.get(article_id)
+                if article:
+                    if image_url:
+                        article.image_url = image_url
+                    if video_url:
+                        article.video_url = video_url
+                    db.session.commit()
+
+            return success({'article_id': article_id}, 'Article added successfully')
 
     except Exception as e:
         db.session.rollback()

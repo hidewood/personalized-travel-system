@@ -3,6 +3,9 @@ import os
 import uuid
 from werkzeug.utils import secure_filename
 from utils.response import success, error
+from utils.database import db
+from models.user import User
+from models.article import Article
 
 upload_bp = Blueprint('upload', __name__)
 
@@ -31,92 +34,153 @@ def get_unique_filename(filename):
 @upload_bp.route('/avatar', methods=['POST'])
 def upload_avatar():
     """上传用户头像"""
-    if 'file' not in request.files:
-        return error('No file part')
-    
-    file = request.files['file']
-    
-    if file.filename == '':
-        return error('No selected file')
-    
-    if not allowed_image(file.filename):
-        return error('File type not allowed. Allowed types: ' + ', '.join(ALLOWED_IMAGE_EXTENSIONS))
-    
-    if request.content_length > MAX_FILE_SIZE:
-        return error(f'File too large. Maximum size: {MAX_FILE_SIZE / (1024 * 1024)}MB')
-    
-    filename = get_unique_filename(secure_filename(file.filename))
-    upload_folder = os.path.join(current_app.config['UPLOAD_FOLDER'], 'avatars')
-    
-    # 确保上传目录存在
-    os.makedirs(upload_folder, exist_ok=True)
-    
-    file_path = os.path.join(upload_folder, filename)
-    file.save(file_path)
-    
-    # 返回文件URL
-    file_url = f"/uploads/avatars/{filename}"
-    
-    return success({'url': file_url}, 'Avatar uploaded successfully')
+    try:
+        if 'file' not in request.files:
+            return error('No file part')
+
+        file = request.files['file']
+
+        if file.filename == '':
+            return error('No selected file')
+
+        # 检查是否指定了用户ID
+        user_id = request.form.get('user_id')
+        if not user_id:
+            return error('Missing user_id parameter')
+
+        # 检查用户是否存在
+        user = User.query.get(user_id)
+        if not user:
+            return error('User not found')
+
+        if not allowed_image(file.filename):
+            return error('File type not allowed. Allowed types: ' + ', '.join(ALLOWED_IMAGE_EXTENSIONS))
+
+        if request.content_length > MAX_FILE_SIZE:
+            return error(f'File too large. Maximum size: {MAX_FILE_SIZE / (1024 * 1024)}MB')
+
+        # 使用用户ID创建文件名
+        filename = f"avatar_{user_id}_{uuid.uuid4().hex}.{file.filename.rsplit('.', 1)[1].lower()}"
+        upload_folder = os.path.join(current_app.config['UPLOAD_FOLDER'], 'avatars')
+
+        # 确保上传目录存在
+        os.makedirs(upload_folder, exist_ok=True)
+
+        file_path = os.path.join(upload_folder, filename)
+        file.save(file_path)
+
+        # 返回文件URL
+        file_url = f"/uploads/avatars/{filename}"
+
+        # 更新用户头像
+        user.avatar = file_url
+        db.session.commit()
+
+        return success({'url': file_url}, 'Avatar uploaded successfully')
+    except Exception as e:
+        db.session.rollback()
+        return error(str(e))
 
 @upload_bp.route('/image', methods=['POST'])
 def upload_image():
     """上传文章图片"""
-    if 'file' not in request.files:
-        return error('No file part')
-    
-    file = request.files['file']
-    
-    if file.filename == '':
-        return error('No selected file')
-    
-    if not allowed_image(file.filename):
-        return error('File type not allowed. Allowed types: ' + ', '.join(ALLOWED_IMAGE_EXTENSIONS))
-    
-    if request.content_length > MAX_FILE_SIZE:
-        return error(f'File too large. Maximum size: {MAX_FILE_SIZE / (1024 * 1024)}MB')
-    
-    filename = get_unique_filename(secure_filename(file.filename))
-    upload_folder = os.path.join(current_app.config['UPLOAD_FOLDER'], 'images')
-    
-    # 确保上传目录存在
-    os.makedirs(upload_folder, exist_ok=True)
-    
-    file_path = os.path.join(upload_folder, filename)
-    file.save(file_path)
-    
-    # 返回文件URL
-    file_url = f"/uploads/images/{filename}"
-    
-    return success({'url': file_url}, 'Image uploaded successfully')
+    try:
+        if 'file' not in request.files:
+            return error('No file part')
+
+        file = request.files['file']
+
+        if file.filename == '':
+            return error('No selected file')
+
+        # 检查是否指定了文章ID（可选）
+        article_id = request.form.get('article_id')
+
+        if not allowed_image(file.filename):
+            return error('File type not allowed. Allowed types: ' + ', '.join(ALLOWED_IMAGE_EXTENSIONS))
+
+        if request.content_length > MAX_FILE_SIZE:
+            return error(f'File too large. Maximum size: {MAX_FILE_SIZE / (1024 * 1024)}MB')
+
+        # 生成文件名，如果有文章ID则包含在文件名中
+        if article_id:
+            filename = f"image_{article_id}_{uuid.uuid4().hex}.{file.filename.rsplit('.', 1)[1].lower()}"
+        else:
+            filename = f"image_{uuid.uuid4().hex}.{file.filename.rsplit('.', 1)[1].lower()}"
+
+        upload_folder = os.path.join(current_app.config['UPLOAD_FOLDER'], 'images')
+
+        # 确保上传目录存在
+        os.makedirs(upload_folder, exist_ok=True)
+
+        file_path = os.path.join(upload_folder, filename)
+        file.save(file_path)
+
+        # 返回文件URL
+        file_url = f"/uploads/images/{filename}"
+
+        # 如果指定了文章ID，更新文章的图片URL
+        if article_id:
+            article = Article.query.get(article_id)
+            if article:
+                article.image_url = file_url
+                db.session.commit()
+            else:
+                return error('Article not found')
+
+        return success({'url': file_url}, 'Image uploaded successfully')
+    except Exception as e:
+        db.session.rollback()
+        return error(str(e))
 
 @upload_bp.route('/video', methods=['POST'])
 def upload_video():
     """上传文章视频"""
-    if 'file' not in request.files:
-        return error('No file part')
-    
-    file = request.files['file']
-    
-    if file.filename == '':
-        return error('No selected file')
-    
-    if not allowed_video(file.filename):
-        return error('File type not allowed. Allowed types: ' + ', '.join(ALLOWED_VIDEO_EXTENSIONS))
-    
-    if request.content_length > MAX_FILE_SIZE:
-        return error(f'File too large. Maximum size: {MAX_FILE_SIZE / (1024 * 1024)}MB')
-    
-    filename = get_unique_filename(secure_filename(file.filename))
-    upload_folder = os.path.join(current_app.config['UPLOAD_FOLDER'], 'videos')
-    
-    # 确保上传目录存在
-    os.makedirs(upload_folder, exist_ok=True)
-    
-    file_path = os.path.join(upload_folder, filename)
-    file.save(file_path)
-    
-    # 返回文件URL
-    file_url = f"/uploads/videos/{filename}"
-    
-    return success({'url': file_url}, 'Video uploaded successfully')
+    try:
+        if 'file' not in request.files:
+            return error('No file part')
+
+        file = request.files['file']
+
+        if file.filename == '':
+            return error('No selected file')
+
+        # 检查是否指定了文章ID（可选）
+        article_id = request.form.get('article_id')
+
+        if not allowed_video(file.filename):
+            return error('File type not allowed. Allowed types: ' + ', '.join(ALLOWED_VIDEO_EXTENSIONS))
+
+        if request.content_length > MAX_FILE_SIZE:
+            return error(f'File too large. Maximum size: {MAX_FILE_SIZE / (1024 * 1024)}MB')
+
+        # 生成文件名，如果有文章ID则包含在文件名中
+        if article_id:
+            filename = f"video_{article_id}_{uuid.uuid4().hex}.{file.filename.rsplit('.', 1)[1].lower()}"
+        else:
+            filename = f"video_{uuid.uuid4().hex}.{file.filename.rsplit('.', 1)[1].lower()}"
+
+        upload_folder = os.path.join(current_app.config['UPLOAD_FOLDER'], 'videos')
+
+        # 确保上传目录存在
+        os.makedirs(upload_folder, exist_ok=True)
+
+        file_path = os.path.join(upload_folder, filename)
+        file.save(file_path)
+
+        # 返回文件URL
+        file_url = f"/uploads/videos/{filename}"
+
+        # 如果指定了文章ID，更新文章的视频URL
+        if article_id:
+            article = Article.query.get(article_id)
+            if article:
+                article.video_url = file_url
+                db.session.commit()
+            else:
+                return error('Article not found')
+
+        return success({'url': file_url}, 'Video uploaded successfully')
+    except Exception as e:
+        db.session.rollback()
+        return error(str(e))

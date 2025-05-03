@@ -1,7 +1,9 @@
 from flask import Blueprint, request, jsonify
 from models.location import Location, LocationBrowseCount
 from models.user import User
+from models.location_browse import LocationBrowseHistory
 from utils.database import db
+from utils.response import success, error
 from sqlalchemy import or_
 
 location_bp = Blueprint('location', __name__)
@@ -116,12 +118,19 @@ def update_browse_count(location_id):
             )
             db.session.add(browse_count)
 
+        # Add browse history record
+        browse_history = LocationBrowseHistory(
+            user_id=user_id,
+            location_id=location_id
+        )
+        db.session.add(browse_history)
+
         # Update location popularity
         location.popularity += 1
 
         db.session.commit()
 
-        return jsonify({'message': 'Browse count updated successfully'}), 200
+        return success({}, 'Browse count updated successfully')
     except Exception as e:
         db.session.rollback()
         return jsonify({'error': str(e)}), 500
@@ -202,12 +211,19 @@ def update_browse_count_by_post():
             )
             db.session.add(browse_count)
 
+        # 添加浏览历史记录
+        browse_history = LocationBrowseHistory(
+            user_id=user_id,
+            location_id=location_id
+        )
+        db.session.add(browse_history)
+
         # 更新地点人气
         location.popularity += 1
 
         db.session.commit()
 
-        return jsonify({'message': 'Browse count updated successfully'}), 200
+        return success({}, 'Browse count updated successfully')
     except Exception as e:
         db.session.rollback()
         return jsonify({'error': str(e)}), 500
