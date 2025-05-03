@@ -2,6 +2,10 @@
 import time
 from flask import Blueprint, request, jsonify
 import os
+from utils.response import success, error
+from models.location import Location
+from models.article import Article
+from utils.database import db
 
 ai_bp = Blueprint('ai', __name__)
 # 不在启动时加载模型
@@ -43,3 +47,145 @@ def generate_animation():
 
     except Exception as e:
         return jsonify({"error": str(e)}), 500
+
+@ai_bp.route('/generate_plan', methods=['POST'])
+def generate_travel_plan():
+    """
+    生成旅行计划
+    根据提供的地点和天数生成旅行计划
+    """
+    try:
+        data = request.get_json()
+
+        if not data:
+            return error('No data provided')
+
+        locations = data.get('locations', [])
+        days = data.get('days', 1)
+
+        if not locations:
+            return error('No locations provided')
+
+        if not isinstance(locations, list):
+            return error('Locations must be a list')
+
+        if not isinstance(days, int) or days < 1:
+            return error('Days must be a positive integer')
+
+        # 获取地点信息
+        location_objects = []
+        for location_id in locations:
+            location = Location.query.get(location_id)
+            if location:
+                location_objects.append(location)
+
+        if not location_objects:
+            return error('No valid locations found')
+
+        # 生成旅行计划
+        plan = {
+            'title': f'旅行计划 ({days}天)',
+            'days': []
+        }
+
+        # 每天安排地点
+        locations_per_day = max(1, len(location_objects) // days)
+        for day in range(1, days + 1):
+            day_plan = {
+                'day': day,
+                'locations': []
+            }
+
+            # 获取当天的地点
+            start_idx = (day - 1) * locations_per_day
+            end_idx = min(start_idx + locations_per_day, len(location_objects))
+
+            # 如果是最后一天，把剩余的地点都安排上
+            if day == days:
+                end_idx = len(location_objects)
+
+            for i in range(start_idx, end_idx):
+                location = location_objects[i]
+
+                # 根据地点类型生成不同的描述
+                description = '参观这个地点，了解当地文化。'
+                if location.type == 0:  # 教育类
+                    description = f'参观{location.name}，感受学术氛围。'
+                elif location.type == 1:  # 文化类
+                    description = f'参观{location.name}，了解历史文化。'
+                elif location.type == 2:  # 自然类
+                    description = f'游览{location.name}，欣赏自然风光。'
+                elif location.type == 3:  # 娱乐类
+                    description = f'前往{location.name}，享受休闲时光。'
+
+                # 生成时间安排
+                if i == start_idx:
+                    time_slot = '上午9:00-12:00'
+                elif i == end_idx - 1:
+                    time_slot = '下午16:00-18:00'
+                else:
+                    time_slot = '下午13:00-16:00'
+
+                day_plan['locations'].append({
+                    'location_id': location.location_id,
+                    'name': location.name,
+                    'description': description,
+                    'time': time_slot
+                })
+
+            plan['days'].append(day_plan)
+
+        return success({'plan': plan}, 'Travel plan generated successfully')
+
+    except Exception as e:
+        return error(f'Error generating travel plan: {str(e)}')
+
+@ai_bp.route('/generate_summary', methods=['POST'])
+def generate_article_summary():
+    """
+    生成文章摘要
+    根据文章ID生成摘要
+    """
+    try:
+        data = request.get_json()
+
+        if not data:
+            return error('No data provided')
+
+        article_id = data.get('article_id')
+
+        if not article_id:
+            return error('No article_id provided')
+
+        # 获取文章
+        article = Article.query.get(article_id)
+
+        if not article:
+            return error('Article not found')
+
+        # 获取文章内容
+        content = article.content
+
+        # 如果文章内容是压缩的，需要解压
+        if article.huffman_codes:
+            from services.article_service import ArticleService
+            import json
+            service = ArticleService()
+            # 将JSON字符串解析为字典
+            huffman_codes = json.loads(article.huffman_codes)
+            content = service.decompress_text(article.content, huffman_codes)
+
+        # 确保content是字符串
+        if isinstance(content, bytes):
+            content = content.decode('utf-8')
+
+        # 生成摘要（简单实现：取前100个字符）
+        if len(content) > 100:
+            summary = content[:100] + '...'
+        else:
+            summary = content
+
+        return success({'summary': summary}, 'Article summary generated successfully')
+
+    except Exception as e:
+        return error(f'Error generating article summary: {str(e)}')

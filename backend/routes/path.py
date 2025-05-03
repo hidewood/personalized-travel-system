@@ -136,9 +136,15 @@ def get_spots():
         # Query vertices that are spots (type between 2 and 11)
         query = Vertex.query
 
-        if type_val and type_val.isdigit():
-            type_val = int(type_val)
-            query = query.filter(Vertex.type == type_val)
+        if type_val is not None:
+            # 如果type_val是字符串，尝试转换为整数
+            if isinstance(type_val, str) and type_val.isdigit():
+                type_val = int(type_val)
+            # 如果type_val是整数，直接使用
+            if isinstance(type_val, int):
+                query = query.filter(Vertex.type == type_val)
+            else:
+                query = query.filter(Vertex.type >= 2, Vertex.type <= 11)
         else:
             query = query.filter(Vertex.type >= 2, Vertex.type <= 11)
 
