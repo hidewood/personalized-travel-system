@@ -1,6 +1,10 @@
 # ... 原有内容保持不变 ...
 
 # 添加以下内容
+# 忽略 src 文件夹及其所有内容
+/src/
+src/
+
 # 忽略 backend 目录下的 generated 文件夹及其所有内容
 backend/generated/
 

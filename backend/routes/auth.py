@@ -1,8 +1,8 @@
 from flask import Blueprint, request, jsonify
 from models.user import User
 from utils.database import db
-from werkzeug.security import generate_password_hash
 import time
+from utils.response import success, error, unauthorized
 
 auth_bp = Blueprint('auth', __name__)
 
@@ -11,67 +11,70 @@ auth_bp = Blueprint('auth', __name__)
 def register():
     data = request.get_json()
     try:
-        # 修改为前端注册表单字段
-        # 缺少用户名或者邮箱
+        # 检查必填字段
         if not data or not data.get('username') or not data.get('password') or not data.get('email'):
-            return jsonify({'error': 'Missing required fields'}), 400
-        
+            return error('Missing required fields')
+
         # 用户名已经存在
         if User.query.filter_by(username=data['username']).first():
-            return jsonify({'error': 'Username already exists'}), 400
-        
+            return error('Username already exists')
+
         # 邮箱已经存在
         if User.query.filter_by(email=data['email']).first():
-            return jsonify({'error': 'Email already exists'}), 400
-        
+            return error('Email already exists')
+
         # 添加密码确认逻辑
         if data.get('password') != data.get('confirmPassword'):
-            return jsonify({'error': 'Passwords do not match'}), 400
-        
-        # 否则添加用户
-        user = User(username=data['username'], email=data['email'])
+            return error('Passwords do not match')
+
+        # 创建新用户
+        user = User(
+            username=data['username'],
+            email=data['email'],
+            avatar=data.get('avatar', 'default_avatar.jpg')  # 使用默认头像
+        )
         user.set_password(data['password'])
-        
+
         db.session.add(user)
         db.session.commit()
-        
+
         # 返回包含token的响应
-        token = f"user-{user.id}-{int(time.time())}"
-        return jsonify({
-            'message': 'User registered successfully',
+        token = f"user-{user.user_id}-{int(time.time())}"
+        return success({
             'user': {
-                'id': user.id,
+                'user_id': user.user_id,
                 'username': user.username,
-                'email': user.email
+                'email': user.email,
+                'avatar': user.avatar
             },
             'token': token
-        }), 201
-        
+        }, 'User registered successfully')
+
     except Exception as e:
         print('注册错误:', str(e))  # 后端日志
-        return jsonify({'error': str(e)}), 400
+        return error(str(e))
 
 # 登录
 @auth_bp.route('/login', methods=['POST'])
 def login():
     data = request.get_json()
-    if not data or not data.get('email') or not data.get('password'):
-        return jsonify({'error': 'Missing email or password'}), 400
-    
-    user = User.query.filter_by(email=data['email']).first()
+    if not data or not data.get('username') or not data.get('password'):
+        return error('Missing username or password')
+
+    user = User.query.filter_by(username=data['username']).first()
     if not user or not user.check_password(data['password']):
-        return jsonify({'error': 'Invalid email or password'}), 401
-    
+        return unauthorized('Invalid username or password')
+
     # 生成简单token (实际项目应使用JWT)
-    token = f"user-{user.id}-{int(time.time())}"
-    
-    return jsonify({
-        'message': 'Login successful',
+    token = f"user-{user.user_id}-{int(time.time())}"
+
+    return success({
         'user': {
-            'id': user.id,
+            'user_id': user.user_id,
             'username': user.username,
-            'email': user.email
+            'email': user.email,
+            'avatar': user.avatar
         },
         'token': token
-    }), 200
+    }, 'Login successful')
 
