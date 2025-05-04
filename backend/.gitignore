@@ -72,27 +72,74 @@ ehthumbs.db
 *.komodoproject
 *.sublime-project
 
-# 开发文档
-/documents
+# 开发文档（如果需要共享文档，请移除此行）
+# /documents
 
-# ... 原有内容保持不变 ...
-
-# 添加以下内容
 # 忽略上传文件目录
 /uploads/
+/media/
+/static/user_uploads/
 
 # Flask 敏感配置
 /backend/instance/
+/instance/
 *.env
 *.secret
 .env.local
 .env.*.local
+config.py
 
 # 开发环境文件
 .venv/
 venv/
+ENV/
+env/
+env.bak/
+venv.bak/
+pythonenv*
 
 # 数据库文件
 *.sqlite
+*.sqlite3
 *.db
-/migrations/
+*.sql
+
+# 日志文件
+/logs/
+*.log.*
+
+# 缓存文件
+.webassets-cache/
+.sass-cache/
+
+# Jupyter Notebook
+.ipynb_checkpoints
+
+# Pytest
+.pytest_cache/
+.coverage
+htmlcov/
+coverage.xml
+*.cover
+
+# mypy
+.mypy_cache/
+.dmypy.json
+dmypy.json
+
+# Celery
+celerybeat-schedule
+celerybeat.pid
+
+# 本地开发配置
+local_settings.py
+
+# 临时文件
+.temp/
+.tmp/
+tmp/
+temp/
+
+# 忽略src文件夹（如果需要提交src文件夹，请移除这些行）
+/src/
+src/

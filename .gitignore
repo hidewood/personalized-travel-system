@@ -1,38 +1,154 @@
-# ... 原有内容保持不变 ...
+# 项目根目录 .gitignore
 
-# 添加以下内容
-# 忽略 src 文件夹及其所有内容
-/src/
-src/
+# ===== 通用忽略规则 =====
+# 系统文件
+.DS_Store
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+*.cab
+*.msi
+*.msm
+*.msp
+*.lnk
 
-# 忽略 backend 目录下的 generated 文件夹及其所有内容
-backend/generated/
+# 编辑器和IDE文件
+.idea/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+.project
+.classpath
+.c9/
+*.launch
+.settings/
+*.sublime-workspace
+*.sublime-project
+*.komodoproject
 
-# 忽略上传文件目录
-/uploads/
+# 日志文件
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
 
-# Flask 敏感配置
-/backend/instance/
-*.env
-*.secret
-.env.local
-.env.*.local
+# 临时文件
+*.tmp
+*.temp
+.temp/
+.tmp/
+tmp/
+temp/
 
-# 开发环境文件
-.venv/
-venv/
+# ===== 前端忽略规则 =====
+# 依赖目录
+**/node_modules/
+**/dist/
+**/.pnp
+**/.pnp.js
+
+# 构建输出
+**/build/
+**/coverage/
+
+# 缓存目录
+**/.npm
+**/.eslintcache
+**/.stylelintcache
+**/.node_repl_history
+**/.yarn-integrity
+**/.cache
+**/.parcel-cache
+**/.next
+**/.nuxt
+**/.vuepress/dist
+**/.serverless/
+**/.fusebox/
+**/.dynamodb/
+**/.tern-port
+**/.webpack/
+**/.grunt
+**/bower_components
+
+# Vue CLI生成的文件
+**/.vue-cli-service/
+
+# ===== 后端忽略规则 =====
+# Python虚拟环境
+**/.venv/
+**/venv/
+**/ENV/
+**/env/
+**/env.bak/
+**/venv.bak/
+**/pythonenv*/
+
+# Python缓存文件
+**/__pycache__/
+**/*.py[cod]
+**/*$py.class
+**/*.egg-info/
+**/*.egg
+**/.pytest_cache/
+**/.coverage
+**/htmlcov/
+**/coverage.xml
+**/*.cover
+**/.mypy_cache/
+**/.dmypy.json
+**/dmypy.json
+
+# Flask相关
+**/instance/
+**/backend/instance/
+**/.webassets-cache/
+**/migrations/
 
 # 数据库文件
-*.sqlite
-*.db
-/migrations/
+**/*.sqlite
+**/*.sqlite3
+**/*.db
+**/*.sql
 
-# 忽略所有 __pycache__ 目录
-__pycache__/
+# 上传文件目录
+**/uploads/
+**/media/
+**/static/user_uploads/
 
-# 忽略所有 .pyc、.pyo、.pyd 文件（Python 编译缓存）
-*.py[cod]
+# 敏感配置文件
+**/*.env
+**/*.secret
+**/.env.local
+**/.env.*.local
+**/config.py
+**/local_settings.py
 
-# 忽略 src 文件夹及其所有内容
+# Celery
+**/celerybeat-schedule
+**/celerybeat.pid
+
+# Jupyter Notebook
+**/.ipynb_checkpoints
+
+# ===== 项目特定忽略规则 =====
+# 忽略backend目录下的generated文件夹
+backend/generated/
+
+# 忽略文档（如果需要共享文档，请移除此行）
+# /documents/
+
+# 忽略src文件夹及其所有内容
 /src/
 src/
+**/src/

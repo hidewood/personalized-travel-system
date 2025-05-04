@@ -23,17 +23,5 @@ module.exports = {
       // 关闭严格模式检查
       'no-undef': 'off'
     },
-    // 为不同文件类型设置不同的解析器和规则
-    overrides: [
-      {
-        files: ['*.ts', '*.tsx'],
-        extends: ['plugin:@typescript-eslint/recommended'],
-        parser: '@typescript-eslint/parser',
-        plugins: ['@typescript-eslint'],
-        rules: {
-          '@typescript-eslint/no-undef': 'off',
-          '@typescript-eslint/no-empty-function': 'warn'
-        }
-      }
-    ]
+    // TypeScript配置已移除
   }

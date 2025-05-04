@@ -9,10 +9,17 @@ export const useAuthStore = defineStore('auth', {
   }),
   actions: {
     async login(credentials) {
-      const { token, user } = await login(credentials);
-      this.token = token;
-      this.user = user;
-      localStorage.setItem('authToken', token);
+      try {
+        const result = await login(credentials);
+        const { token, user } = result;
+        this.token = token;
+        this.user = user;
+        localStorage.setItem('authToken', token);
+        return { success: true };
+      } catch (error) {
+        console.error('登录失败:', error);
+        return { success: false, error: error.message };
+      }
     },
     async loadUser() {
       if (this.token) {

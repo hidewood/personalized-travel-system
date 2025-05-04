@@ -21,7 +21,26 @@ apiClient.interceptors.request.use(config => {
 
 // 认证相关API
 export const authAPI = {
-  login: (credentials) => apiClient.post('/auth/login', credentials),
+  login: async (credentials) => {
+    const response = await apiClient.post('/auth/login', credentials);
+    // 处理Flask后端的响应格式
+    if (response.data.code === 0) {
+      return {
+        data: {
+          token: response.data.data.token,
+          user: response.data.data.user
+        }
+      };
+    } else {
+      throw {
+        response: {
+          data: {
+            error: response.data.message || '登录失败'
+          }
+        }
+      };
+    }
+  },
   register: (userData) => apiClient.post('/auth/register', userData)
 };
 

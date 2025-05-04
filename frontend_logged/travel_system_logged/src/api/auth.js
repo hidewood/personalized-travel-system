@@ -12,7 +12,7 @@ export const testConnection = async () => {
    console.error('➡️ config:', error.config)
    console.error('➡️ response:', error.response)
    console.error('➡️ request:', error.request)
-   
+
     throw error;
   }
 };
@@ -23,7 +23,7 @@ export const register = async (userData) => {
     console.log('发送注册请求:', userData);
     const response = await axios.post('/auth/register', userData);
     console.log('注册响应:', response.data);
-    
+
     if (response.data.status === 'success') {
       console.log("响应了")
       return {
@@ -46,19 +46,23 @@ export const login = async (credentials) => {
     console.log('发送登录请求:', credentials);
     const response = await axios.post('/auth/login', credentials);
     console.log('登录响应:', response.data);
-    
-    if (response.data.status === 'success') {
+
+    // 适配Flask后端的响应格式
+    if (response.data.code === 0) {
       return {
         status: 'success',
-        user: response.data.user,
-        token: response.data.token
+        user: response.data.data.user,
+        token: response.data.data.token
       };
     } else {
-      throw new Error(response.data.error || '登录失败');
+      throw new Error(response.data.message || '登录失败');
     }
   } catch (error) {
     console.error('登录错误:', error);
-    throw error; 
+    if (error.response && error.response.data) {
+      throw new Error(error.response.data.message || '登录失败');
+    }
+    throw error;
   }
 };
 

@@ -175,15 +175,18 @@ const handleLogin = async () => {
   if (!isLoginFormValid.value) return
 
   try {
+    console.log('开始登录请求');
     const response = await authAPI.login({
       username: loginForm.value.username,
       password: loginForm.value.password
     });
 
+    console.log('登录响应:', response);
     const { token, user } = response.data;
 
     // 保存token
     localStorage.setItem('token', token);
+    localStorage.setItem('authToken', token); // 同时保存为authToken，确保兼容性
 
     ElMessage.success('登录成功');
     dialogVisible.value = false;
@@ -194,8 +197,8 @@ const handleLogin = async () => {
     // 跳转到首页
     router.push('/home');
   } catch (error) {
-    ElMessage.error(error.response?.data?.error || '登录失败');
-    console.error('登录错误:', error);
+    console.error('登录错误详情:', error);
+    ElMessage.error(error.response?.data?.error || '登录失败，请检查用户名和密码');
   }
 }
 
