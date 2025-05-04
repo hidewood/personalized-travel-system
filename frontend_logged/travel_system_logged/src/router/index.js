@@ -49,6 +49,11 @@ const routes = [
     path: '/route',
     name: 'RoutePlan',
     component: () => import('@/views/RoutePlan.vue'),
+  },
+  {
+    path: '/flight',
+    name: 'FlightBooking',
+    component: () => import('@/views/FlightBooking.vue'),
   }
 ]
 
