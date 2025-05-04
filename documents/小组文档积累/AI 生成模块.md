@@ -1,6 +1,6 @@
 # AI 生成模块 API 文档
 
-本文档详细描述了 Flask 版本后端的 AI 生成模块 API 接口及其在 Postman 中的测试用例。
+本文档详细描述了 Flask 版本后端的 AI 生成模块 API 接口及其在 Postman 中的测试用例。AI 生成模块使用 DeepSeek API 实现各种生成功能，并提供本地回退机制确保服务可靠性。
 
 ## 目录
 
@@ -9,6 +9,7 @@
 3. [生成地点描述](#生成地点描述)
 4. [生成旅游建议](#生成旅游建议)
 5. [生成场景描述](#生成场景描述)
+6. [AI 生成技术说明](#ai-生成技术说明)
 
 ## 生成旅游计划
 
@@ -409,13 +410,14 @@
 - **URL**: `/api/ai/generate`
 - **方法**: `POST`
 - **描述**: 根据提供的场景描述生成详细的视觉描述，可用于图像或动画生成
-- **请求体**: JSON
+- **请求体**: form-data（支持文件上传）
 
 ### 请求参数
 
-| 参数名 | 类型   | 必填 | 描述                       |
-| ------ | ------ | ---- | -------------------------- |
-| prompt | string | 是   | 场景描述，如"北京长城日落" |
+| 参数名 | 类型   | 必填 | 描述                                 |
+| ------ | ------ | ---- | ------------------------------------ |
+| prompt | string | 是   | 场景描述，如"北京长城日落"           |
+| images | file   | 否   | 参考图片文件，可用于辅助生成场景描述 |
 
 ### 响应
 
@@ -426,6 +428,19 @@
     "status": "generated",
     "description": "这是一幅壮丽的北京长城日落场景。夕阳西下，金色的阳光洒在蜿蜒于山脊的长城上，将其染成了橙红色。长城的砖石结构清晰可见，显示出其古老而坚固的特性。远处的山峦层层叠叠，在夕阳的映照下呈现出紫蓝色的剪影。天空被染成了橙红色、粉色和紫色的渐变，几朵薄云点缀其中，增添了画面的层次感。整个场景色彩温暖而丰富，营造出一种宁静而壮观的氛围，完美捕捉了中国这一标志性文化遗产的宏伟与历史感。",
     "url": "/generated/scene_20250503_123456.txt"
+}
+```
+
+#### 使用本地回退方案的响应 (200 OK)
+
+当AI服务调用失败时，系统会使用本地生成方案：
+
+```json
+{
+    "status": "generated_fallback",
+    "description": "北京长城日落场景：长城蜿蜒于起伏的山脉之上，夕阳西下，金色的阳光洒在古老的砖石上，整个长城被染成了金红色。远处的山峦在夕阳的映照下形成了深蓝色的剪影，天空呈现出橙红色到深蓝色的渐变。几朵薄云被夕阳染成金色和粉色，为画面增添了层次感。整个场景宁静而壮观，展现了这一世界文化遗产的宏伟与历史感。",
+    "url": "/generated/animation_1714726543.txt",
+    "note": "Generated using fallback method due to AI service error"
 }
 ```
 
@@ -441,21 +456,33 @@
 }
 ```
 
+- **文件上传错误** (400 Bad Request)
+
+```json
+{
+    "error": "No images uploaded"
+}
+```
+
+### 实现细节
+
+- 接口支持文本提示词和图片输入
+- 使用DeepSeek API生成详细的场景描述
+- 生成的描述保存在服务器的`generated`目录中
+- 文件名格式为`animation_{timestamp}.txt`
+- 当AI服务调用失败时，使用本地生成方案作为回退机制
+- 本地生成方案基于模板和规则，确保服务的可靠性
+
 ### Postman 测试
 
 1. 打开 Postman
 2. 创建新请求
 3. 设置请求方法为 `POST`
 4. 输入 URL: `http://localhost:5000/api/ai/generate`
-5. 选择 Body 选项卡，选择 raw，设置类型为 JSON
-6. 输入请求体:
-
-```json
-{
-    "prompt": "北京长城日落"
-}
-```
-
+5. 选择 Body 选项卡，选择 form-data
+6. 添加键值对:
+   - Key: `prompt`, Value: `北京长城日落`, Type: Text
+   - Key: `images`, Value: [选择图片文件], Type: File (可选)
 7. 点击 Send 按钮发送请求
 
 ## AI 生成技术说明
@@ -466,9 +493,83 @@ AI 生成模块使用以下技术和方法：
 
 系统通过调用 DeepSeek API 实现 AI 生成功能。DeepSeek 是一个强大的大语言模型，能够根据提示词生成高质量的文本内容。系统使用 `deepseek-chat` 模型，该模型经过了大量文本数据的训练，具有强大的自然语言理解和生成能力。
 
+```python
+def _call_deepseek(self, prompt: str, max_tokens: int = None, temperature: float = None) -> str:
+    """调用DeepSeek API"""
+    try:
+        url = f"{DEEPSEEK_API_BASE}/chat/completions"
+
+        headers = {
+            "Content-Type": "application/json",
+            "Authorization": f"Bearer {DEEPSEEK_API_KEY}"
+        }
+
+        # 根据DeepSeek API文档构建请求
+        payload = {
+            "model": DEEPSEEK_MODEL,
+            "messages": [
+                {"role": "system", "content": "You are a helpful assistant specialized in travel planning and content generation."},
+                {"role": "user", "content": prompt}
+            ],
+            "max_tokens": max_tokens or DEEPSEEK_MAX_TOKENS,
+            "temperature": temperature or DEEPSEEK_TEMPERATURE,
+            "stream": False
+        }
+
+        # 发送请求
+        response = requests.post(url, headers=headers, json=payload)
+
+        # 处理响应
+        if response.status_code == 200:
+            result = response.json()
+            content = result.get("choices", [{}])[0].get("message", {}).get("content", "").strip()
+            return content
+        else:
+            # 处理错误
+            return json.dumps({"error": {"message": f"API错误: {response.status_code}"}})
+    except Exception as e:
+        return json.dumps({"error": {"message": f"API调用异常: {str(e)}"}})
+```
+
 ### 2. 提示词工程
 
 系统为每个生成任务设计了详细的提示词模板，通过精心设计的提示词引导 AI 模型生成符合要求的内容。提示词包含任务描述、输入数据、输出格式要求等信息，确保生成的内容结构化且符合预期。
+
+例如，生成旅游计划的提示词模板：
+
+```
+请为一个{days}天的旅行生成详细的旅行计划。旅行将包括以下地点：
+
+{json.dumps(location_info, ensure_ascii=False, indent=2)}
+
+用户偏好: {preferences}
+
+请根据地点类型和特点，合理安排每天的行程，包括：
+1. 每天游览的地点（平均分配所有地点，最后一天可以安排剩余地点）
+2. 每个地点的游览时间（上午、下午或晚上）
+3. 每个地点的详细游览建议和活动推荐
+4. 考虑地点之间的合理顺序
+
+请以JSON格式返回，格式如下：
+{
+    "title": "旅行计划标题",
+    "days": [
+        {
+            "day": 1,
+            "locations": [
+                {
+                    "location_id": 地点ID,
+                    "name": "地点名称",
+                    "description": "详细的游览建议",
+                    "time": "游览时间段"
+                }
+            ]
+        }
+    ]
+}
+
+只返回JSON格式，不要有其他说明文字。
+```
 
 ### 3. 本地回退机制
 
@@ -478,13 +579,101 @@ AI 生成模块使用以下技术和方法：
 - **抽取式摘要**：从原文中选择最重要的句子组成摘要。
 - **规则引擎**：根据目的地、季节、用户偏好和预算等因素，应用一系列预定义的规则，生成相应的建议。
 
+例如，当AI服务调用失败时的场景描述生成回退方案：
+
+```python
+def generate_scene_description(prompt: str) -> str:
+    """
+    生成场景描述的本地回退方案
+    """
+    # 提取关键词
+    keywords = prompt.split()
+
+    # 场景模板
+    templates = [
+        "{location}场景：{location}在{time}时分，{weather}，{feature}。周围的{surroundings}，整体氛围{atmosphere}，给人一种{feeling}的感觉。",
+        "这是一幅{location}的场景。{time}，{weather}，{location}的{feature}清晰可见。{surroundings}，整个场景{atmosphere}，展现了{location}的{characteristic}。",
+        "{location}：在{time}的映照下，{location}呈现出{characteristic}的一面。{feature}，{surroundings}。整个场景{atmosphere}，令人感到{feeling}。"
+    ]
+
+    # 根据关键词选择合适的描述
+    # 实际实现中会有更复杂的逻辑
+
+    # 简单示例
+    if "长城" in prompt:
+        return f"{prompt}场景：长城蜿蜒于起伏的山脉之上，夕阳西下，金色的阳光洒在古老的砖石上，整个长城被染成了金红色。远处的山峦在夕阳的映照下形成了深蓝色的剪影，天空呈现出橙红色到深蓝色的渐变。几朵薄云被夕阳染成金色和粉色，为画面增添了层次感。整个场景宁静而壮观，展现了这一世界文化遗产的宏伟与历史感。"
+    elif "故宫" in prompt:
+        return f"{prompt}场景：故宫的红墙金瓦在阳光下熠熠生辉，古老的宫殿建筑排列有序，展现出中国古代建筑的对称美和宏伟气势。游客们在宽阔的广场和庭院中漫步，欣赏着精美的建筑细节和历史文物。远处的角楼轮廓分明，衬托着蓝天白云，整个场景庄严肃穆又不失生机，完美展现了这座紫禁城的皇家气派和历史底蕴。"
+    else:
+        return f"{prompt}的美丽景色：在这个场景中，{prompt}展现出独特的魅力。自然光线为整个场景增添了温暖的氛围，突出了主体的轮廓和细节。周围环境与主体形成和谐的构图，色彩丰富而平衡。整个场景给人一种宁静而又充满活力的感觉，完美捕捉了这一地点的特色和精髓。"
+```
+
 ### 4. 缓存机制
 
 系统实现了 AI 响应缓存机制，相同的请求会直接从缓存中获取结果，减少 API 调用次数，提高响应速度，降低成本。缓存有过期时间设置，确保数据的时效性。
 
+```python
+class AICache(db.Model):
+    """AI请求缓存模型"""
+    __tablename__ = 'ai_cache'
+
+    id = db.Column(db.Integer, primary_key=True)
+    request_hash = db.Column(db.String(64), unique=True, nullable=False)
+    response = db.Column(db.Text, nullable=False)
+    created_at = db.Column(db.DateTime, default=datetime.now)
+    expires_at = db.Column(db.DateTime, nullable=False)
+
+def _get_cache(self, request_data):
+    """从缓存获取响应"""
+    if not ENABLE_CACHE:
+        return None
+
+    # 计算请求的哈希值
+    request_hash = hashlib.md5(json.dumps(request_data, sort_keys=True).encode()).hexdigest()
+
+    # 查询缓存
+    cache_entry = AICache.query.filter_by(request_hash=request_hash).first()
+
+    # 如果缓存存在且未过期，返回缓存的响应
+    if cache_entry and cache_entry.expires_at > datetime.now():
+        return cache_entry.response
+
+    return None
+```
+
 ### 5. JSON 处理
 
 系统能够处理 AI 返回的 JSON 格式数据，包括解析、验证和错误处理。对于非标准 JSON 响应，系统会尝试提取有效的 JSON 部分，确保数据的可用性。
+
+```python
+# 尝试解析JSON响应
+try:
+    # 尝试解析JSON响应
+    tips = json.loads(ai_response)
+
+    # 检查是否包含错误信息
+    if "error" in tips:
+        # 如果是API错误，使用本地生成方案
+        print(f"AI服务返回错误: {tips['error']}")
+        raise Exception("API error")
+
+    return success({'tips': tips}, 'Travel tips generated successfully')
+except json.JSONDecodeError:
+    # 如果AI返回的不是有效JSON，尝试提取JSON部分
+    import re
+    json_match = re.search(r'({[\s\S]*})', ai_response)
+    if json_match:
+        try:
+            json_str = json_match.group(1)
+            tips = json.loads(json_str)
+            return success({'tips': tips}, 'Travel tips generated successfully')
+        except:
+            pass
+
+    # 如果仍然无法解析，回退到传统方法
+    print("AI返回的不是有效JSON，回退到传统方法")
+    return generate_fallback_tips(locations, season, preferences, budget)
+```
 
 ## 完整的 Postman 测试流程
 
