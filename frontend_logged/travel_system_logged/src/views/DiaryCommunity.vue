@@ -269,11 +269,12 @@
 </template>
 
 <script setup>
-import { ref, reactive, computed } from 'vue'
+import { ref, reactive, computed, onMounted } from 'vue'
 import { Plus, Message, Star, View, Hot, CaretTop, Search, Delete, InfoFilled, Location } from '@element-plus/icons-vue'
 import { format } from 'date-fns'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { useRouter } from 'vue-router'
+import { article as articleApi, location as locationApi, upload as uploadApi } from '@/api'
 
 const router = useRouter()
 
@@ -281,82 +282,163 @@ const router = useRouter()
 const searchQuery = ref('')
 const sortOption = ref('latest') // 默认按最新发布排序
 
-// 模拟数据
-const diaryList = ref([
-  {
-    id: 1,
-    title: '云南大理古城漫游',
-    content: '这次的大理之行让我深深着迷。大理古城位于云南省大理白族自治州大理市，是中国历史文化名城，也是著名的旅游胜地。古城始建于明洪武十五年（公元1382年），距今已有600多年历史。古城呈方形，东西宽约2公里，南北长约2公里，城墙高7.5米，厚6米，周长约6公里。古城内街道呈"棋盘式"格局，青石板铺就的街道纵横交错，形成了"一街三市四段八廓"的格局。古城内有许多历史遗迹和文化景观，如五华楼、大理文庙、大理古城博物馆等。此外，古城内还有许多特色小店、咖啡馆和酒吧，可以品尝到当地的特色美食和饮品。大理古城的夜景也非常美丽，灯光璀璨，古色古香的建筑在灯光的映衬下更显韵味。',
-    author: {
-      username: '旅行达人',
-      avatar: require('@/assets/belog.jpg')
-    },
-    createTime: Date.now() - 86400000 * 2,
-    images: [
-      require('@/assets/dali1.webp'),
-      require('@/assets/dali2.webp')
-    ],
-    commentsCount: 24,
-    likes: 156,
-    favorites: 78,
-    views: 1245,
-    heat: 85,
-    isLiked: false,
-    isFavorited: false,
-    userRating: 0,
-    avgRating: 4.5,
-    location: '大理',
-    tags: ['风景', '文化', '古城']
-  },
-  {
-    id: 2,
-    title: '北京故宫一日游',
-    content: '故宫，又名紫禁城，位于北京市中心，是明清两代的皇宫，也是世界上现存规模最大、保存最为完整的木质结构古建筑之一。故宫始建于明成祖永乐四年（1406年），永乐十八年（1420年）建成，占地面积约72万平方米，建筑面积约15万平方米，有大小宫殿七十多座，房屋九千余间。故宫分为外朝和内廷两部分，外朝以太和殿、中和殿、保和殿三大殿为中心，是皇帝举行大典和处理朝政的地方；内廷以乾清宫、交泰殿、坤宁宫后三宫为中心，是皇帝和后妃居住的地方。故宫的建筑布局严谨，体现了中国古代建筑的精髓，是中国古代宫廷建筑的典范。',
-    author: {
-      username: '历史爱好者',
-      avatar: require('@/assets/belog.jpg')
-    },
-    createTime: Date.now() - 86400000 * 5,
-    images: [
-      require('@/assets/dali1.webp')
-    ],
-    commentsCount: 36,
-    likes: 210,
-    favorites: 95,
-    views: 2300,
-    heat: 92,
-    isLiked: true,
-    isFavorited: false,
-    userRating: 4,
-    avgRating: 4.7,
-    location: '北京',
-    tags: ['历史', '文化', '建筑']
-  },
-  {
-    id: 3,
-    title: '杭州西湖之旅',
-    content: '西湖，位于浙江省杭州市西面，是中国大陆首批国家重点风景名胜区和中国十大风景名胜之一。西湖三面环山，面积约6.39平方千米，东西宽约2.8千米，南北长约3.2千米，绕湖一周近15千米。湖中被孤山、白堤、苏堤、杨公堤分隔，按面积大小分别为外西湖、西里湖、北里湖、小南湖及岳湖等五片水面，苏堤、白堤越过湖面，小瀛洲、湖心亭、阮公墩三个小岛鼎立于外西湖湖心，夕照山的雷峰塔与宝石山的保俶塔隔湖相映，由此形成了"一山、二塔、三岛、三堤、五湖"的基本格局。',
-    author: {
-      username: '自然风光控',
-      avatar: require('@/assets/belog.jpg')
-    },
-    createTime: Date.now() - 86400000 * 10,
-    images: [
-      require('@/assets/dali2.webp')
-    ],
-    commentsCount: 18,
-    likes: 98,
-    favorites: 45,
-    views: 876,
-    heat: 65,
-    isLiked: false,
-    isFavorited: true,
-    userRating: 5,
-    avgRating: 4.2,
-    location: '杭州',
-    tags: ['风景', '摄影', '自然']
+// 文章列表数据
+const diaryList = ref([])
+const loading = ref(false)
+const currentPage = ref(1)
+const pageSize = ref(10)
+const total = ref(0)
+
+// 获取文章列表
+const fetchArticles = async () => {
+  loading.value = true;
+  try {
+    const params = {
+      page: currentPage.value,
+      size: pageSize.value,
+      sort: sortOption.value === 'latest' ? 'created_at' :
+            sortOption.value === 'heat' ? 'popularity' : 'evaluation',
+      direction: 'desc'
+    };
+
+    if (searchQuery.value) {
+      // 如果有搜索关键词，使用搜索API
+      const res = await articleApi.searchArticlesByTitle(searchQuery.value);
+      if (res.data.code === 0) {
+        processArticles(res.data.data);
+      } else {
+        ElMessage.error(res.data.message || '获取文章列表失败');
+      }
+    } else {
+      // 否则获取所有文章
+      const res = await articleApi.getArticles(params);
+      if (res.data.code === 0) {
+        processArticles(res.data.data);
+      } else {
+        ElMessage.error(res.data.message || '获取文章列表失败');
+      }
+    }
+  } catch (error) {
+    console.error('获取文章列表失败:', error);
+    ElMessage.error('获取文章列表失败，请稍后重试');
+
+    // 如果API调用失败，使用模拟数据（仅用于开发测试）
+    diaryList.value = [
+      {
+        id: 1,
+        title: '云南大理古城漫游',
+        content: '这次的大理之行让我深深着迷。大理古城位于云南省大理白族自治州大理市，是中国历史文化名城，也是著名的旅游胜地。古城始建于明洪武十五年（公元1382年），距今已有600多年历史。古城呈方形，东西宽约2公里，南北长约2公里，城墙高7.5米，厚6米，周长约6公里。古城内街道呈"棋盘式"格局，青石板铺就的街道纵横交错，形成了"一街三市四段八廓"的格局。古城内有许多历史遗迹和文化景观，如五华楼、大理文庙、大理古城博物馆等。此外，古城内还有许多特色小店、咖啡馆和酒吧，可以品尝到当地的特色美食和饮品。大理古城的夜景也非常美丽，灯光璀璨，古色古香的建筑在灯光的映衬下更显韵味。',
+        author: {
+          username: '旅行达人',
+          avatar: require('@/assets/belog.jpg')
+        },
+        createTime: Date.now() - 86400000 * 2,
+        images: [
+          require('@/assets/dali1.webp'),
+          require('@/assets/dali2.webp')
+        ],
+        commentsCount: 24,
+        likes: 156,
+        favorites: 78,
+        views: 1245,
+        heat: 85,
+        isLiked: false,
+        isFavorited: false,
+        userRating: 0,
+        avgRating: 4.5,
+        location: '大理',
+        tags: ['风景', '文化', '古城']
+      },
+      {
+        id: 2,
+        title: '北京故宫一日游',
+        content: '故宫，又名紫禁城，位于北京市中心，是明清两代的皇宫，也是世界上现存规模最大、保存最为完整的木质结构古建筑之一。故宫始建于明成祖永乐四年（1406年），永乐十八年（1420年）建成，占地面积约72万平方米，建筑面积约15万平方米，有大小宫殿七十多座，房屋九千余间。故宫分为外朝和内廷两部分，外朝以太和殿、中和殿、保和殿三大殿为中心，是皇帝举行大典和处理朝政的地方；内廷以乾清宫、交泰殿、坤宁宫后三宫为中心，是皇帝和后妃居住的地方。故宫的建筑布局严谨，体现了中国古代建筑的精髓，是中国古代宫廷建筑的典范。',
+        author: {
+          username: '历史爱好者',
+          avatar: require('@/assets/belog.jpg')
+        },
+        createTime: Date.now() - 86400000 * 5,
+        images: [
+          require('@/assets/dali1.webp')
+        ],
+        commentsCount: 36,
+        likes: 210,
+        favorites: 95,
+        views: 2300,
+        heat: 92,
+        isLiked: true,
+        isFavorited: false,
+        userRating: 4,
+        avgRating: 4.7,
+        location: '北京',
+        tags: ['历史', '文化', '建筑']
+      },
+      {
+        id: 3,
+        title: '杭州西湖之旅',
+        content: '西湖，位于浙江省杭州市西面，是中国大陆首批国家重点风景名胜区和中国十大风景名胜之一。西湖三面环山，面积约6.39平方千米，东西宽约2.8千米，南北长约3.2千米，绕湖一周近15千米。湖中被孤山、白堤、苏堤、杨公堤分隔，按面积大小分别为外西湖、西里湖、北里湖、小南湖及岳湖等五片水面，苏堤、白堤越过湖面，小瀛洲、湖心亭、阮公墩三个小岛鼎立于外西湖湖心，夕照山的雷峰塔与宝石山的保俶塔隔湖相映，由此形成了"一山、二塔、三岛、三堤、五湖"的基本格局。',
+        author: {
+          username: '自然风光控',
+          avatar: require('@/assets/belog.jpg')
+        },
+        createTime: Date.now() - 86400000 * 10,
+        images: [
+          require('@/assets/dali2.webp')
+        ],
+        commentsCount: 18,
+        likes: 98,
+        favorites: 45,
+        views: 876,
+        heat: 65,
+        isLiked: false,
+        isFavorited: true,
+        userRating: 5,
+        avgRating: 4.2,
+        location: '杭州',
+        tags: ['风景', '摄影', '自然']
+      }
+    ];
+  } finally {
+    loading.value = false;
   }
-])
+};
+
+// 处理从API获取的文章数据
+const processArticles = (data) => {
+  if (!data || !data.articles) {
+    diaryList.value = [];
+    total.value = 0;
+    return;
+  }
+
+  total.value = data.total || data.articles.length;
+
+  // 将API返回的文章数据转换为前端需要的格式
+  diaryList.value = data.articles.map(article => {
+    return {
+      id: article.article_id,
+      title: article.title,
+      content: article.content || '',
+      author: {
+        username: article.username || '未知用户',
+        avatar: article.user_avatar || require('@/assets/belog.jpg')
+      },
+      createTime: article.created_at ? new Date(article.created_at).getTime() : Date.now(),
+      images: article.image_url ? [article.image_url] : [],
+      commentsCount: 0, // 后端暂无评论功能
+      likes: article.popularity || 0,
+      favorites: 0, // 需要单独获取
+      views: article.popularity || 0,
+      heat: article.popularity || 0,
+      isLiked: false, // 需要单独获取
+      isFavorited: false, // 需要单独获取
+      userRating: 0, // 需要单独获取
+      avgRating: article.evaluation || 0,
+      location: article.location_name || '',
+      tags: [] // 后端暂无标签功能
+    };
+  });
+};
 
 // 表单引用
 const diaryFormRef = ref(null)
@@ -389,18 +471,18 @@ const diaryRules = {
 }
 
 // 地点选项
-const locationOptions = [
-  { value: '北京', label: '北京' },
-  { value: '上海', label: '上海' },
-  { value: '广州', label: '广州' },
-  { value: '深圳', label: '深圳' },
-  { value: '杭州', label: '杭州' },
-  { value: '成都', label: '成都' },
-  { value: '西安', label: '西安' },
-  { value: '三亚', label: '三亚' },
-  { value: '丽江', label: '丽江' },
-  { value: '大理', label: '大理' }
-]
+const locationOptions = ref([
+  { value: 1, label: '北京' },
+  { value: 2, label: '上海' },
+  { value: 3, label: '广州' },
+  { value: 4, label: '深圳' },
+  { value: 5, label: '杭州' },
+  { value: 6, label: '成都' },
+  { value: 7, label: '西安' },
+  { value: 8, label: '三亚' },
+  { value: 9, label: '丽江' },
+  { value: 10, label: '大理' }
+])
 
 // 标签选项
 const tagOptions = [
@@ -502,7 +584,7 @@ const resetForm = () => {
 const handlePostSubmit = () => {
   if (!diaryFormRef.value) return
 
-  diaryFormRef.value.validate((valid) => {
+  diaryFormRef.value.validate(async (valid) => {
     if (!valid) {
       ElMessage.error('请完善表单信息')
       return
@@ -511,113 +593,187 @@ const handlePostSubmit = () => {
     // 开始提交
     submitting.value = true
 
-    // 模拟API调用延迟
-    setTimeout(() => {
-      // 在实际应用中，这里应该调用API提交数据
-      console.log('提交的游记数据：', newDiary)
-      console.log('图片数量：', newDiary.images.length)
+    try {
+      // 获取当前用户ID（实际应用中应从登录状态获取）
+      const userId = localStorage.getItem('userId') || 1;
 
-      // 显示调试信息
-      ElMessage({
-        message: `正在发布游记，包含 ${newDiary.images.length} 张图片`,
-        type: 'info',
-        duration: 1500
-      })
-
-      // 创建新游记对象
-      const newDiaryObj = {
-        id: diaryList.value.length + 1,
+      // 准备文章数据
+      const articleData = {
+        user_id: userId,
         title: newDiary.title,
         content: newDiary.content,
-        author: {
-          username: '当前用户',
-          avatar: require('@/assets/belog.jpg')
-        },
-        createTime: Date.now(),
-        images: newDiary.images.length > 0
-          ? newDiary.images // 使用用户上传的图片
-          : [],
-        commentsCount: 0,
-        likes: 0,
-        favorites: 0,
-        views: 1,
-        heat: 10, // 初始热度
-        isLiked: false,
-        isFavorited: false,
-        userRating: 0,
-        avgRating: 0,
-        location: newDiary.location,
-        tags: newDiary.tags,
-        privacy: newDiary.privacy
+        location_id: newDiary.location
+      };
+
+      // 如果有图片，先上传图片
+      let imageUrl = null;
+      if (newDiary.images.length > 0) {
+        // 这里我们只处理第一张图片，实际应用可能需要处理多张
+        try {
+          // 将base64转换为Blob对象
+          const base64Data = newDiary.images[0];
+          const byteString = atob(base64Data.split(',')[1]);
+          const mimeString = base64Data.split(',')[0].split(':')[1].split(';')[0];
+          const ab = new ArrayBuffer(byteString.length);
+          const ia = new Uint8Array(ab);
+          for (let i = 0; i < byteString.length; i++) {
+            ia[i] = byteString.charCodeAt(i);
+          }
+          const blob = new Blob([ab], { type: mimeString });
+          const file = new File([blob], `image_${Date.now()}.jpg`, { type: mimeString });
+
+          // 上传图片
+          const uploadRes = await uploadApi.uploadArticleImage(file);
+          if (uploadRes.data.code === 0) {
+            imageUrl = uploadRes.data.data.url;
+          }
+        } catch (error) {
+          console.error('图片上传失败:', error);
+          ElMessage.warning('图片上传失败，将只保存文字内容');
+        }
       }
 
-      // 添加到列表开头
-      diaryList.value.unshift(newDiaryObj)
+      // 如果成功上传了图片，添加到文章数据中
+      if (imageUrl) {
+        articleData.image_url = imageUrl;
+      }
 
-      // 关闭对话框
-      postDialogVisible.value = false
+      // 提交文章数据
+      const res = await articleApi.addArticle(articleData);
 
-      // 重置表单
-      resetForm()
+      if (res.data.code === 0) {
+        // 创建新游记对象（用于前端显示）
+        const newDiaryObj = {
+          id: res.data.data.article_id,
+          title: newDiary.title,
+          content: newDiary.content,
+          author: {
+            username: '当前用户',
+            avatar: require('@/assets/belog.jpg')
+          },
+          createTime: Date.now(),
+          images: imageUrl ? [imageUrl] : [],
+          commentsCount: 0,
+          likes: 0,
+          favorites: 0,
+          views: 1,
+          heat: 10, // 初始热度
+          isLiked: false,
+          isFavorited: false,
+          userRating: 0,
+          avgRating: 0,
+          location: locationOptions.value.find(item => item.value === newDiary.location)?.label || '',
+          tags: newDiary.tags,
+          privacy: newDiary.privacy
+        };
 
-      // 显示成功消息
-      ElMessage.success('游记发布成功')
+        // 添加到列表开头
+        diaryList.value.unshift(newDiaryObj);
 
+        // 关闭对话框
+        postDialogVisible.value = false;
+
+        // 重置表单
+        resetForm();
+
+        // 显示成功消息
+        ElMessage.success('游记发布成功');
+      } else {
+        ElMessage.error(res.data.message || '游记发布失败');
+      }
+    } catch (error) {
+      console.error('游记发布失败:', error);
+      ElMessage.error('游记发布失败，请稍后重试');
+    } finally {
       // 结束提交状态
-      submitting.value = false
-    }, 1000)
-  })
+      submitting.value = false;
+    }
+  });
 }
 
 // 处理点赞
-const handleLike = (diary) => {
-  // 在实际应用中，这里应该调用API
-  const oldHeat = diary.heat
-  diary.isLiked = !diary.isLiked
-  diary.likes += diary.isLiked ? 1 : -1
+const handleLike = async (diary) => {
+  try {
+    // 记录原始热度值
+    const oldHeat = diary.heat;
 
-  // 更新热度
-  updateHeat(diary)
+    // 更新前端状态
+    diary.isLiked = !diary.isLiked;
+    diary.likes += diary.isLiked ? 1 : -1;
 
-  // 计算热度变化
-  const heatChange = diary.heat - oldHeat
+    // 更新热度
+    updateHeat(diary);
 
-  // 显示提示
-  ElMessage({
-    message: diary.isLiked
-      ? `点赞成功${heatChange > 0 ? `，热度 +${heatChange}` : ''}`
-      : `已取消点赞${heatChange < 0 ? `，热度 ${heatChange}` : ''}`,
-    type: diary.isLiked ? 'success' : 'info',
-    duration: 1500
-  })
+    // 计算热度变化
+    const heatChange = diary.heat - oldHeat;
+
+    // 调用API更新文章人气
+    await articleApi.updateArticlePopularity(diary.id);
+
+    // 显示提示
+    ElMessage({
+      message: diary.isLiked
+        ? `点赞成功${heatChange > 0 ? `，热度 +${heatChange}` : ''}`
+        : `已取消点赞${heatChange < 0 ? `，热度 ${heatChange}` : ''}`,
+      type: diary.isLiked ? 'success' : 'info',
+      duration: 1500
+    });
+  } catch (error) {
+    console.error('点赞操作失败:', error);
+    // 恢复原状态
+    diary.isLiked = !diary.isLiked;
+    diary.likes -= diary.isLiked ? 1 : -1;
+    updateHeat(diary);
+    ElMessage.error('操作失败，请稍后重试');
+  }
 }
 
 // 处理收藏
-const handleFavorite = (diary) => {
-  // 在实际应用中，这里应该调用API
-  const oldHeat = diary.heat
-  diary.isFavorited = !diary.isFavorited
-  diary.favorites += diary.isFavorited ? 1 : -1
+const handleFavorite = async (diary) => {
+  try {
+    // 获取当前用户ID（实际应用中应从登录状态获取）
+    const userId = localStorage.getItem('userId') || 1;
 
-  // 更新热度
-  updateHeat(diary)
+    // 记录原始热度值
+    const oldHeat = diary.heat;
 
-  // 计算热度变化
-  const heatChange = diary.heat - oldHeat
+    // 更新前端状态
+    diary.isFavorited = !diary.isFavorited;
+    diary.favorites += diary.isFavorited ? 1 : -1;
 
-  // 显示提示
-  ElMessage({
-    message: diary.isFavorited
-      ? `收藏成功${heatChange > 0 ? `，热度 +${heatChange}` : ''}`
-      : `已取消收藏${heatChange < 0 ? `，热度 ${heatChange}` : ''}`,
-    type: diary.isFavorited ? 'success' : 'info',
-    duration: 1500
-  })
+    // 更新热度
+    updateHeat(diary);
+
+    // 计算热度变化
+    const heatChange = diary.heat - oldHeat;
+
+    // 调用API添加或移除收藏
+    if (diary.isFavorited) {
+      await articleApi.addArticleFavorite(userId, diary.id);
+    } else {
+      await articleApi.removeArticleFavorite(userId, diary.id);
+    }
+
+    // 显示提示
+    ElMessage({
+      message: diary.isFavorited
+        ? `收藏成功${heatChange > 0 ? `，热度 +${heatChange}` : ''}`
+        : `已取消收藏${heatChange < 0 ? `，热度 ${heatChange}` : ''}`,
+      type: diary.isFavorited ? 'success' : 'info',
+      duration: 1500
+    });
+  } catch (error) {
+    console.error('收藏操作失败:', error);
+    // 恢复原状态
+    diary.isFavorited = !diary.isFavorited;
+    diary.favorites -= diary.isFavorited ? 1 : -1;
+    updateHeat(diary);
+    ElMessage.error('操作失败，请稍后重试');
+  }
 }
 
 // 处理评分
 const handleRate = (diary) => {
-  // 在实际应用中，这里应该调用API
   ElMessageBox.confirm(
     `您确定要给《${diary.title}》评分 ${diary.userRating} 星吗？`,
     '评分确认',
@@ -626,26 +782,43 @@ const handleRate = (diary) => {
       cancelButtonText: '取消',
       type: 'info'
     }
-  ).then(() => {
-    // 保存原热度
-    const oldHeat = diary.heat
+  ).then(async () => {
+    try {
+      // 获取当前用户ID（实际应用中应从登录状态获取）
+      const userId = localStorage.getItem('userId') || 1;
 
-    // 更新热度
-    updateHeat(diary)
+      // 保存原热度
+      const oldHeat = diary.heat;
 
-    // 计算热度变化
-    const heatChange = diary.heat - oldHeat
+      // 更新热度
+      updateHeat(diary);
 
-    // 显示提示
-    ElMessage({
-      message: `评分成功，感谢您的反馈！${heatChange > 0 ? ` 热度 +${heatChange}` : ''}`,
-      type: 'success',
-      duration: 1500
-    })
+      // 计算热度变化
+      const heatChange = diary.heat - oldHeat;
+
+      // 调用API设置评分
+      await articleApi.setArticleScore(userId, diary.id, diary.userRating);
+
+      // 获取更新后的平均评分
+      const res = await articleApi.getArticleAverageScore(diary.id);
+      if (res.data.code === 0) {
+        diary.avgRating = res.data.data.average_score;
+      }
+
+      // 显示提示
+      ElMessage({
+        message: `评分成功，感谢您的反馈！${heatChange > 0 ? ` 热度 +${heatChange}` : ''}`,
+        type: 'success',
+        duration: 1500
+      });
+    } catch (error) {
+      console.error('评分操作失败:', error);
+      ElMessage.error('评分失败，请稍后重试');
+    }
   }).catch(() => {
     // 用户取消评分，恢复原值
-    diary.userRating = 0
-  })
+    diary.userRating = 0;
+  });
 }
 
 // 更新热度
@@ -718,19 +891,39 @@ const getHeatColor = (heat) => {
 
 // 搜索处理
 const handleSearch = () => {
-  // 搜索逻辑在计算属性中实现
-  console.log('搜索:', searchQuery.value)
+  fetchArticles();
 }
 
 // 清除搜索
 const clearSearch = () => {
-  searchQuery.value = ''
+  searchQuery.value = '';
+  fetchArticles();
 }
 
 // 排序处理
 const handleSort = () => {
-  console.log('排序方式:', sortOption.value)
+  fetchArticles();
 }
+
+// 页面加载时获取文章列表
+onMounted(() => {
+  fetchArticles();
+
+  // 获取地点列表
+  locationApi.getAllLocations()
+    .then(res => {
+      if (res.data.code === 0 && res.data.data) {
+        // 更新地点选项
+        locationOptions.value = res.data.data.map(location => ({
+          value: location.location_id,
+          label: location.name
+        }));
+      }
+    })
+    .catch(err => {
+      console.error('获取地点列表失败:', err);
+    });
+});
 
 // 计算属性：根据搜索和排序条件过滤和排序日志列表
 const displayedDiaryList = computed(() => {
@@ -762,15 +955,24 @@ const displayedDiaryList = computed(() => {
 })
 
 // 查看详情
-const handleViewClick = (diary) => {
-  // 增加浏览量
-  diary.views += 1
+const handleViewClick = async (diary) => {
+  try {
+    // 增加浏览量
+    diary.views += 1
 
-  // 更新热度
-  updateHeat(diary)
+    // 更新热度
+    updateHeat(diary)
 
-  // 跳转到详情页
-  router.push(`/diary/detail/${diary.id}`)
+    // 调用API更新文章人气
+    await articleApi.updateArticlePopularity(diary.id)
+
+    // 跳转到详情页
+    router.push(`/diary/detail/${diary.id}`)
+  } catch (error) {
+    console.error('更新浏览量失败:', error)
+    // 仍然跳转到详情页
+    router.push(`/diary/detail/${diary.id}`)
+  }
 }
 </script>
 

@@ -132,6 +132,7 @@ temp/
 **/.env.local
 **/.env.*.local
 **/config.py
+**/app.py
 **/local_settings.py
 
 # Celery
