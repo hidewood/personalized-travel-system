@@ -1,6 +1,6 @@
-# 数据库迁移指南
+# 后端脚本工具集
 
-本指南将帮助您将Java版本的数据库迁移到Flask版本的数据库。
+本文档包含后端脚本工具的使用说明，包括数据库迁移工具和地点图片更新工具。
 
 ## 前提条件
 
@@ -39,7 +39,7 @@ FLASK_DB_NAME=travel_system
    ```
    # Windows
    venv\Scripts\activate
-   
+
    # macOS/Linux
    source venv/bin/activate
    ```
@@ -93,3 +93,101 @@ FLASK_DB_NAME=travel_system
 2. **表不存在**：确保您已经运行了Flask应用程序至少一次，以创建所有必要的表。
 
 3. **数据类型错误**：检查Java和Flask数据库之间的数据类型差异，并在必要时修改迁移脚本。
+
+# 地点图片更新工具
+
+这个工具用于将`uploads/locations`文件夹中的景点图片替换为真实的景点图片。
+
+## 功能特点
+
+1. **多种图片来源**：
+   - Unsplash API - 提供高质量的免费图片
+   - Pexels API - 提供高质量的免费图片
+   - DeepSeek API - 使用AI生成图片
+   - 备用方案 - 如果所有API都失败，创建简单的带有地点名称的图片
+
+2. **智能搜索**：
+   - 根据地点名称和关键词构建搜索查询
+   - 根据地点类型（教育类或景点类）优化搜索
+
+3. **错误处理**：
+   - 验证下载的图片是否有效
+   - 提供备用方案，确保每个地点都有图片
+
+## 使用方法
+
+### 1. 配置API密钥
+
+在`.env`文件中配置以下API密钥：
+
+```
+UNSPLASH_API_KEY=your_unsplash_api_key
+PEXELS_API_KEY=your_pexels_api_key
+DEEPSEEK_API_KEY=your_deepseek_api_key
+```
+
+您可以从以下网站获取API密钥：
+- Unsplash API: https://unsplash.com/developers
+- Pexels API: https://www.pexels.com/api/
+- DeepSeek API: https://platform.deepseek.com/
+
+### 2. 测试API
+
+运行测试脚本，检查API是否正常工作：
+
+```bash
+cd backend
+python scripts/test_image_api.py
+```
+
+### 3. 更新地点图片
+
+运行更新脚本，为所有地点获取图片：
+
+```bash
+cd backend
+python scripts/update_location_images.py
+```
+
+## 工作原理
+
+1. 从SQL文件中提取所有地点信息（ID、名称、类型、关键词）
+2. 对于每个地点：
+   - 首先尝试使用Unsplash API搜索图片
+   - 如果失败，尝试使用Pexels API搜索图片
+   - 如果仍然失败，尝试使用DeepSeek API生成图片
+   - 如果所有API都失败，创建一个简单的备用图片
+3. 将图片保存为`{location_id}_{name}.jpg`格式
+4. 所有图片都保存在`backend/uploads/locations`目录中
+
+## 注意事项
+
+1. **API限制**：
+   - Unsplash API: 每小时50次请求
+   - Pexels API: 每小时200次请求
+   - DeepSeek API: 根据您的订阅计划而定
+
+2. **图片质量**：
+   - Unsplash和Pexels提供的是真实照片，质量通常较高
+   - DeepSeek生成的是AI图片，质量可能不稳定
+   - 备用图片是简单的带有地点名称的图片
+
+3. **版权问题**：
+   - Unsplash和Pexels的图片可以免费使用，但建议查看其使用条款
+   - DeepSeek生成的图片版权归您所有
+   - 如果您的项目是商业用途，请确保遵守相关的使用条款
+
+## 故障排除
+
+1. **API密钥问题**：
+   - 确保您的API密钥正确无误
+   - 使用`test_image_api.py`脚本测试API是否正常工作
+
+2. **图片下载失败**：
+   - 检查网络连接
+   - 检查API限制是否已达到
+   - 尝试使用备用API
+
+3. **图片质量问题**：
+   - 如果图片质量不满意，可以尝试修改搜索查询
+   - 对于DeepSeek API，可以尝试修改提示词以获得更好的结果

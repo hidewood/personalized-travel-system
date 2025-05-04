@@ -1,4 +1,5 @@
-from flask import Flask, jsonify
+import os
+from flask import Flask, jsonify, send_from_directory
 from flask_cors import CORS
 from config import Config  # 使用相对导入
 from utils.database import db
@@ -69,6 +70,16 @@ def create_app():
     @app.errorhandler(Exception)
     def handle_exception(error):
         return server_error(str(error))
+
+    # 添加静态文件路由
+    @app.route('/static/<path:filename>')
+    def serve_static(filename):
+        return send_from_directory(os.path.join(app.root_path, 'static'), filename)
+
+    # 添加上传文件路由
+    @app.route('/uploads/<path:filename>')
+    def serve_uploads(filename):
+        return send_from_directory(os.path.join(app.root_path, 'uploads'), filename)
 
     return app
 

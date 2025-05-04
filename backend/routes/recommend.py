@@ -1,10 +1,12 @@
-from flask import Blueprint, request
+from flask import Blueprint, request, current_app
 from models.location import Location
 from models.user import User
+from models.article import Article, ArticleScore
 from utils.database import db
 from utils.response import success, error
-from sqlalchemy import text
+from sqlalchemy import text, desc, func
 from collections import defaultdict
+import os
 
 recommend_bp = Blueprint('recommend', __name__)
 
@@ -46,6 +48,44 @@ def get_popular_locations():
         import traceback
         traceback.print_exc()
         return error(f'Error retrieving popular locations: {str(e)}')
+
+@recommend_bp.route('/rating', methods=['GET'])
+def get_top_rated_locations():
+    """
+    获取评分最高的地点推荐
+    根据地点的评分（evaluation）排序，返回评分最高的地点
+    """
+    try:
+        # 获取请求参数
+        limit = request.args.get('limit', 10, type=int)
+        type_val = request.args.get('type')
+
+        # 构建查询
+        query = Location.query
+
+        # 如果指定了类型，添加类型过滤
+        if type_val is not None:
+            if isinstance(type_val, str) and type_val.isdigit():
+                type_val = int(type_val)
+            query = query.filter(Location.type == type_val)
+
+        # 按评分排序并限制结果数量
+        top_rated_locations = query.order_by(
+            desc(Location.evaluation)
+        ).limit(limit).all()
+
+        # 如果没有找到地点，返回空列表
+        if not top_rated_locations:
+            return success({'recommendations': []}, 'No top rated locations found')
+
+        # 将地点转换为字典列表
+        locations = [location.to_dict() for location in top_rated_locations]
+
+        return success({'recommendations': locations}, 'Top rated locations retrieved successfully')
+    except Exception as e:
+        import traceback
+        traceback.print_exc()
+        return error(f'Error retrieving top rated locations: {str(e)}')
 
 @recommend_bp.route('/collaborative', methods=['POST'])
 def get_collaborative_recommendations():
@@ -147,6 +187,125 @@ def get_collaborative_recommendations():
         import traceback
         traceback.print_exc()
         return error(f'Error retrieving collaborative recommendations: {str(e)}')
+
+@recommend_bp.route('/all-locations', methods=['POST'])
+def get_all_locations_with_collaborative():
+    """
+    获取所有地点，但按照协同过滤进行排序
+    显示全部景点信息，但基于用户的浏览历史和协同过滤进行排序
+    """
+    try:
+        data = request.get_json()
+
+        if not data or 'user_id' not in data:
+            return error('Missing user_id parameter')
+
+        user_id = data['user_id']
+        limit = data.get('limit', 100)  # 默认返回100个地点
+
+        # 检查用户是否存在
+        user = User.query.get(user_id)
+        if not user:
+            return error('User not found')
+
+        # 获取用户浏览过的地点
+        browse_history = db.session.execute(
+            text("""
+            SELECT location_id, COUNT(*) as count
+            FROM location_browse_history
+            WHERE user_id = :user_id
+            GROUP BY location_id
+            """),
+            {'user_id': user_id}
+        ).fetchall()
+
+        # 如果用户没有浏览历史，返回按人气排序的所有地点
+        if not browse_history:
+            all_locations = Location.query.order_by(desc(Location.popularity)).limit(limit).all()
+            locations = [location.to_dict() for location in all_locations]
+            return success({'recommendations': locations}, 'All locations retrieved successfully (sorted by popularity)')
+
+        # 获取与当前用户有相似浏览历史的用户
+        similar_users = db.session.execute(
+            text("""
+            SELECT DISTINCT user_id
+            FROM location_browse_history
+            WHERE location_id IN (
+                SELECT location_id
+                FROM location_browse_history
+                WHERE user_id = :user_id
+            ) AND user_id != :user_id
+            """),
+            {'user_id': user_id}
+        ).fetchall()
+
+        # 如果没有相似用户，返回按人气排序的所有地点
+        if not similar_users:
+            all_locations = Location.query.order_by(desc(Location.popularity)).limit(limit).all()
+            locations = [location.to_dict() for location in all_locations]
+            return success({'recommendations': locations}, 'All locations retrieved successfully (sorted by popularity)')
+
+        # 获取用户浏览过的地点ID列表
+        user_location_ids = [location[0] for location in browse_history]
+
+        # 获取相似用户ID列表
+        similar_user_ids = [user[0] for user in similar_users]
+
+        # 确保similar_user_ids不为空
+        if not similar_user_ids:
+            similar_user_ids = [-1]  # 使用一个不存在的用户ID
+
+        # 获取所有地点，并计算协同过滤分数
+        # 对于用户已浏览过的地点，分数为浏览次数
+        # 对于用户未浏览过但相似用户浏览过的地点，分数为相似用户浏览次数
+        # 对于其他地点，分数为0
+        all_locations_with_score = db.session.execute(
+            text("""
+            SELECT l.*,
+                CASE
+                    WHEN l.location_id IN :user_locations THEN
+                        (SELECT COUNT(*) FROM location_browse_history WHERE user_id = :user_id AND location_id = l.location_id)
+                    WHEN l.location_id IN (
+                        SELECT DISTINCT location_id
+                        FROM location_browse_history
+                        WHERE user_id IN :similar_users
+                    ) THEN
+                        (SELECT COUNT(*) FROM location_browse_history WHERE user_id IN :similar_users AND location_id = l.location_id)
+                    ELSE 0
+                END as collaborative_score
+            FROM locations l
+            ORDER BY collaborative_score DESC, popularity DESC
+            LIMIT :limit
+            """),
+            {
+                'user_id': user_id,
+                'user_locations': tuple(user_location_ids) if user_location_ids else (-1,),
+                'similar_users': tuple(similar_user_ids),
+                'limit': limit
+            }
+        ).fetchall()
+
+        # 将地点转换为字典列表
+        locations = []
+        for location in all_locations_with_score:
+            location_dict = {
+                'location_id': location[0],
+                'name': location[1],
+                'type': location[2],
+                'keyword': location[3],
+                'popularity': location[4],
+                'evaluation': location[5],
+                'image_url': location[6],
+                'description': location[7],
+                'collaborative_score': location[8]
+            }
+            locations.append(location_dict)
+
+        return success({'recommendations': locations}, 'All locations retrieved successfully (sorted by collaborative filtering)')
+    except Exception as e:
+        import traceback
+        traceback.print_exc()
+        return error(f'Error retrieving all locations with collaborative filtering: {str(e)}')
 
 @recommend_bp.route('/content', methods=['POST'])
 def get_content_recommendations():
@@ -539,6 +698,264 @@ def get_hybrid_recommendations():
         import traceback
         traceback.print_exc()
         return error(f'Error retrieving hybrid recommendations: {str(e)}')
+
+# 文章推荐相关路由
+
+@recommend_bp.route('/articles/popular', methods=['GET'])
+def get_popular_articles():
+    """
+    获取热门文章推荐
+    根据文章的人气（popularity）排序，返回前10个热门文章
+    """
+    try:
+        # 获取请求参数
+        limit = request.args.get('limit', 10, type=int)
+
+        # 构建查询
+        query = Article.query
+
+        # 按人气排序并限制结果数量
+        popular_articles = query.order_by(
+            desc(Article.popularity)
+        ).limit(limit).all()
+
+        # 如果没有找到文章，返回空列表
+        if not popular_articles:
+            return success({'recommendations': []}, 'No popular articles found')
+
+        # 将文章转换为字典列表
+        articles = []
+        for article in popular_articles:
+            # 获取用户和地点信息
+            user = User.query.get(article.user_id)
+            location = Location.query.get(article.location_id) if article.location_id else None
+
+            article_dict = {
+                'article_id': article.article_id,
+                'title': article.title,
+                'user_id': article.user_id,
+                'username': user.username if user else None,
+                'location_id': article.location_id,
+                'location_name': location.name if location else None,
+                'popularity': article.popularity,
+                'evaluation': article.evaluation,
+                'image_url': article.image_url,
+                'created_at': article.created_at.isoformat() if article.created_at else None
+            }
+            articles.append(article_dict)
+
+        return success({'recommendations': articles}, 'Popular articles retrieved successfully')
+    except Exception as e:
+        import traceback
+        traceback.print_exc()
+        return error(f'Error retrieving popular articles: {str(e)}')
+
+@recommend_bp.route('/articles/rating', methods=['GET'])
+def get_top_rated_articles():
+    """
+    获取评分最高的文章推荐
+    根据文章的评分（evaluation）排序，返回评分最高的文章
+    """
+    try:
+        # 获取请求参数
+        limit = request.args.get('limit', 10, type=int)
+
+        # 构建查询
+        query = Article.query
+
+        # 按评分排序并限制结果数量
+        top_rated_articles = query.order_by(
+            desc(Article.evaluation)
+        ).limit(limit).all()
+
+        # 如果没有找到文章，返回空列表
+        if not top_rated_articles:
+            return success({'recommendations': []}, 'No top rated articles found')
+
+        # 将文章转换为字典列表
+        articles = []
+        for article in top_rated_articles:
+            # 获取用户和地点信息
+            user = User.query.get(article.user_id)
+            location = Location.query.get(article.location_id) if article.location_id else None
+
+            article_dict = {
+                'article_id': article.article_id,
+                'title': article.title,
+                'user_id': article.user_id,
+                'username': user.username if user else None,
+                'location_id': article.location_id,
+                'location_name': location.name if location else None,
+                'popularity': article.popularity,
+                'evaluation': article.evaluation,
+                'image_url': article.image_url,
+                'created_at': article.created_at.isoformat() if article.created_at else None
+            }
+            articles.append(article_dict)
+
+        return success({'recommendations': articles}, 'Top rated articles retrieved successfully')
+    except Exception as e:
+        import traceback
+        traceback.print_exc()
+        return error(f'Error retrieving top rated articles: {str(e)}')
+
+@recommend_bp.route('/articles/all', methods=['POST'])
+def get_all_articles_with_collaborative():
+    """
+    获取所有文章，但按照协同过滤进行排序
+    显示全部文章，但基于用户的阅读历史和协同过滤进行排序
+    """
+    try:
+        data = request.get_json()
+
+        if not data or 'user_id' not in data:
+            return error('Missing user_id parameter')
+
+        user_id = data['user_id']
+        limit = data.get('limit', 100)  # 默认返回100篇文章
+
+        # 检查用户是否存在
+        user = User.query.get(user_id)
+        if not user:
+            return error('User not found')
+
+        # 获取用户评分过的文章
+        user_scores = ArticleScore.query.filter_by(user_id=user_id).all()
+
+        # 如果用户没有评分历史，返回按人气排序的所有文章
+        if not user_scores:
+            all_articles = Article.query.order_by(desc(Article.popularity)).limit(limit).all()
+            articles = []
+            for article in all_articles:
+                # 获取用户和地点信息
+                author = User.query.get(article.user_id)
+                location = Location.query.get(article.location_id) if article.location_id else None
+
+                article_dict = {
+                    'article_id': article.article_id,
+                    'title': article.title,
+                    'user_id': article.user_id,
+                    'username': author.username if author else None,
+                    'location_id': article.location_id,
+                    'location_name': location.name if location else None,
+                    'popularity': article.popularity,
+                    'evaluation': article.evaluation,
+                    'image_url': article.image_url,
+                    'created_at': article.created_at.isoformat() if article.created_at else None,
+                    'collaborative_score': 0
+                }
+                articles.append(article_dict)
+
+            return success({'recommendations': articles}, 'All articles retrieved successfully (sorted by popularity)')
+
+        # 获取用户评分过的文章ID列表
+        user_article_ids = [score.article_id for score in user_scores]
+
+        # 获取与当前用户有相似评分历史的用户
+        # 即评分过相同文章的用户
+        similar_users = db.session.execute(
+            text("""
+            SELECT DISTINCT user_id
+            FROM article_scores
+            WHERE article_id IN :article_ids
+            AND user_id != :user_id
+            """),
+            {
+                'article_ids': tuple(user_article_ids) if user_article_ids else (-1,),
+                'user_id': user_id
+            }
+        ).fetchall()
+
+        # 如果没有相似用户，返回按人气排序的所有文章
+        if not similar_users:
+            all_articles = Article.query.order_by(desc(Article.popularity)).limit(limit).all()
+            articles = []
+            for article in all_articles:
+                # 获取用户和地点信息
+                author = User.query.get(article.user_id)
+                location = Location.query.get(article.location_id) if article.location_id else None
+
+                article_dict = {
+                    'article_id': article.article_id,
+                    'title': article.title,
+                    'user_id': article.user_id,
+                    'username': author.username if author else None,
+                    'location_id': article.location_id,
+                    'location_name': location.name if location else None,
+                    'popularity': article.popularity,
+                    'evaluation': article.evaluation,
+                    'image_url': article.image_url,
+                    'created_at': article.created_at.isoformat() if article.created_at else None,
+                    'collaborative_score': 0
+                }
+                articles.append(article_dict)
+
+            return success({'recommendations': articles}, 'All articles retrieved successfully (sorted by popularity)')
+
+        # 获取相似用户ID列表
+        similar_user_ids = [user[0] for user in similar_users]
+
+        # 确保similar_user_ids不为空
+        if not similar_user_ids:
+            similar_user_ids = [-1]  # 使用一个不存在的用户ID
+
+        # 获取所有文章，并计算协同过滤分数
+        # 对于用户已评分过的文章，分数为用户评分
+        # 对于用户未评分过但相似用户评分过的文章，分数为相似用户评分的平均值
+        # 对于其他文章，分数为0
+        all_articles_with_score = db.session.execute(
+            text("""
+            SELECT a.*,
+                CASE
+                    WHEN a.article_id IN :user_articles THEN
+                        (SELECT score FROM article_scores WHERE user_id = :user_id AND article_id = a.article_id)
+                    WHEN a.article_id IN (
+                        SELECT DISTINCT article_id
+                        FROM article_scores
+                        WHERE user_id IN :similar_users
+                    ) THEN
+                        (SELECT AVG(score) FROM article_scores WHERE user_id IN :similar_users AND article_id = a.article_id)
+                    ELSE 0
+                END as collaborative_score
+            FROM articles a
+            ORDER BY collaborative_score DESC, popularity DESC
+            LIMIT :limit
+            """),
+            {
+                'user_id': user_id,
+                'user_articles': tuple(user_article_ids) if user_article_ids else (-1,),
+                'similar_users': tuple(similar_user_ids),
+                'limit': limit
+            }
+        ).fetchall()
+
+        # 将文章转换为字典列表
+        articles = []
+        for article in all_articles_with_score:
+            # 获取用户和地点信息
+            author = User.query.get(article[1])  # user_id
+            location = Location.query.get(article[3]) if article[3] else None  # location_id
+
+            article_dict = {
+                'article_id': article[0],  # article_id
+                'user_id': article[1],     # user_id
+                'title': article[2],       # title
+                'username': author.username if author else None,
+                'location_id': article[3], # location_id
+                'location_name': location.name if location else None,
+                'popularity': article[4],  # popularity
+                'evaluation': article[5],  # evaluation
+                'image_url': article[8],   # image_url
+                'created_at': article[10].isoformat() if article[10] else None,  # created_at
+                'collaborative_score': float(article[12]) if article[12] else 0  # collaborative_score
+            }
+            articles.append(article_dict)
+
+        return success({'recommendations': articles}, 'All articles retrieved successfully (sorted by collaborative filtering)')
+    except Exception as e:
+        import traceback
+        traceback.print_exc()
+        return error(f'Error retrieving all articles with collaborative filtering: {str(e)}')
 
 @recommend_bp.route('/similar_users', methods=['POST'])
 def get_similar_users():
