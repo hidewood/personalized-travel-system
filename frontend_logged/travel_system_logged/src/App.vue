@@ -13,7 +13,7 @@
             @click.stop="goToHome" 
           >
           <component :is="TravelIcon" class="header-icon" />
-          <span class="header-text">旅行助手</span>
+          <span class="header-text">鸿雁智游</span>
         </div>
         <div class="header-right">
            <div class="avatar-container" @click="handleAvatarClick">
