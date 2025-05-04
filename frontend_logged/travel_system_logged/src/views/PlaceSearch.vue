@@ -43,9 +43,9 @@
       </div>
 
       <div v-else class="place-grid">
-        <div 
-          v-for="place in filteredPlaces" 
-          :key="place.id" 
+        <div
+          v-for="place in filteredPlaces"
+          :key="place.id"
           class="place-card"
           @click="showPlaceDetail(place)"
         >
@@ -58,9 +58,9 @@
               <span class="rating-count">({{ place.reviews }})</span>
             </div>
             <div class="tags">
-              <span 
-                v-for="(tag, index) in place.tags" 
-                :key="index" 
+              <span
+                v-for="(tag, index) in place.tags"
+                :key="index"
                 class="tag"
               >
                 {{ tag }}
@@ -88,7 +88,7 @@ const places = ref([
     region: '北京',
     rating: 4.8,
     reviews: 1250,
-    tags: ['历史', '免费', '室内'],
+    tags: ['历史', '宫殿', '古迹'],
     Img: require('@/assets/forbidden_city.jpg')
   },
   {
@@ -102,7 +102,28 @@ const places = ref([
     tags: ['夜景', '网红打卡', '江景'],
     Img: require('@/assets/waitan.jpg')
   },
-  // 更多模拟数据...
+  {
+    id: 3,
+    name: '颐和园',
+    address: '北京市海淀区新建宫门路19号',
+    category: 'culture',
+    region: '北京',
+    rating: 4.9,
+    reviews: 1560,
+    tags: ['园林', '湖景', '历史'],
+    Img: require('@/assets/Summer_Palace2.jpg') 
+  },
+  {
+    id: 4,
+    name: '上海迪士尼乐园',
+    address: '上海市浦东新区申迪西路753号',
+    category: 'sightseeing',
+    region: '上海',
+    rating: 4.6,
+    reviews: 2100,
+    tags: ['主题乐园', '亲子', '游乐设施'],
+    Img: require('@/assets/Disney_Shanghai.jpg') 
+  }
 ])
 
 // 响应式状态
@@ -129,7 +150,7 @@ const filteredPlaces = computed(() => {
 
 // 防抖搜索函数
 const debouncedSearch = _.debounce(() => {
-  router.push({ 
+  router.push({
     path: '/search',
     query: { q: searchQuery.value }
   })
