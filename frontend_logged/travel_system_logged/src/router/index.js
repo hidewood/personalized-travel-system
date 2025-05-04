@@ -28,6 +28,12 @@ const routes = [
     component: () => import('@/views/DiaryCommunity.vue')
   },
   {
+    path: '/diary/detail/:id',
+    name: 'DiaryDetail',
+    component: () => import('@/views/DiaryDetail.vue'),
+    props: true
+  },
+  {
     path: '/search',
     name: 'PlaceSearch',
     component: () => import('@/views/PlaceSearch.vue'),
@@ -49,7 +55,7 @@ const router = createRouter({
 // router.beforeEach((to, from, next) => {
 //   const userType = localStorage.getItem('userType')
 //   const token = localStorage.getItem('authToken')
-  
+
 //   if (to.meta.requiresAuth && (!userType || !token)) {
 //     // 如果需要认证但用户未登录，重定向到登录页
 //     next('/')
