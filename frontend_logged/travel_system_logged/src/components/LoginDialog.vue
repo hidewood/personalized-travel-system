@@ -14,8 +14,8 @@
           label-width="80px"
           class="login-form"
         >
-          <el-form-item label="邮箱" prop="email">
-            <el-input v-model="loginForm.email" placeholder="请输入邮箱"></el-input>
+          <el-form-item label="用户名" prop="username">
+            <el-input v-model="loginForm.username" placeholder="请输入用户名"></el-input>
           </el-form-item>
           <el-form-item label="密码" prop="password">
             <el-input
@@ -99,7 +99,7 @@ const registerFormRef = ref(null)
 
 // 登录表单数据
 const loginForm = ref({
-  email: '',
+  username: '',
   password: ''
 })
 
@@ -113,9 +113,9 @@ const registerForm = ref({
 
 // 登录表单验证规则
 const loginRules = {
-  email: [
-    { required: true, message: '请输入邮箱', trigger: 'blur' },
-    { type: 'email', message: '请输入正确的邮箱格式', trigger: 'blur' }
+  username: [
+    { required: true, message: '请输入用户名', trigger: 'blur' },
+    { min: 3, message: '用户名长度不能小于3个字符', trigger: 'blur' }
   ],
   password: [
     { required: true, message: '请输入密码', trigger: 'blur' },
@@ -154,7 +154,8 @@ const registerRules = {
 
 // 计算属性：登录表单是否有效
 const isLoginFormValid = computed(() => {
-  return loginForm.value.email && loginForm.value.password && loginForm.value.password.length >= 6
+  return loginForm.value.username && loginForm.value.username.length >= 3 &&
+         loginForm.value.password && loginForm.value.password.length >= 6
 })
 
 // 计算属性：注册表单是否有效
@@ -175,7 +176,7 @@ const handleLogin = async () => {
 
   try {
     const response = await authAPI.login({
-      email: loginForm.value.email,
+      username: loginForm.value.username,
       password: loginForm.value.password
     });
 
@@ -214,7 +215,7 @@ const handleRegister = async () => {
     // 切换到登录标签
     activeTab.value = 'login';
     // 预填充登录表单
-    loginForm.value.email = registerForm.value.email;
+    loginForm.value.username = registerForm.value.username;
     // 清空注册表单
     registerForm.value = {
       username: '',
