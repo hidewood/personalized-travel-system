@@ -12,6 +12,76 @@ from werkzeug.utils import secure_filename
 
 article_bp = Blueprint('article', __name__)
 
+@article_bp.route('', methods=['GET'])
+def get_articles():
+    """
+    Get all articles with pagination and sorting
+    """
+    try:
+        # Get query parameters
+        page = request.args.get('page', 1, type=int)
+        size = request.args.get('size', 10, type=int)
+        sort = request.args.get('sort', 'created_at')
+        direction = request.args.get('direction', 'desc')
+
+        # Validate sort field
+        valid_sort_fields = ['created_at', 'popularity', 'evaluation']
+        if sort not in valid_sort_fields:
+            sort = 'created_at'
+
+        # Validate direction
+        if direction not in ['asc', 'desc']:
+            direction = 'desc'
+
+        # Build query
+        query = Article.query
+
+        # Apply sorting
+        if direction == 'desc':
+            query = query.order_by(getattr(Article, sort).desc())
+        else:
+            query = query.order_by(getattr(Article, sort).asc())
+
+        # Apply pagination
+        pagination = query.paginate(page=page, per_page=size, error_out=False)
+        articles = pagination.items
+
+        # Get user and location information
+        user_ids = [article.user_id for article in articles]
+        location_ids = [article.location_id for article in articles if article.location_id]
+
+        users = {user.user_id: user for user in User.query.filter(User.user_id.in_(user_ids)).all()}
+        locations = {loc.location_id: loc for loc in Location.query.filter(Location.location_id.in_(location_ids)).all()}
+
+        # Build response
+        result = []
+        for article in articles:
+            result.append({
+                'article_id': article.article_id,
+                'user_id': article.user_id,
+                'username': users[article.user_id].username if article.user_id in users else None,
+                'title': article.title,
+                'location_id': article.location_id,
+                'location_name': locations[article.location_id].name if article.location_id and article.location_id in locations else None,
+                'popularity': article.popularity,
+                'evaluation': article.evaluation,
+                'image_url': article.image_url,
+                'video_url': article.video_url,
+                'created_at': article.created_at.isoformat() if article.created_at else None,
+                'updated_at': article.updated_at.isoformat() if article.updated_at else None
+            })
+
+        return success({
+            'articles': result,
+            'total': pagination.total,
+            'page': page,
+            'size': size,
+            'pages': pagination.pages
+        }, 'Articles retrieved successfully')
+
+    except Exception as e:
+        return error(str(e))
+
 @article_bp.route('', methods=['POST'])
 def add_article():
     """
@@ -152,12 +222,12 @@ def get_article(article_id):
         article = service.get_article(article_id)
 
         if not article:
-            return jsonify({'error': 'Article not found'}), 404
+            return error('Article not found', 404)
 
-        return jsonify(article), 200
+        return success(article, 'Article retrieved successfully')
 
     except Exception as e:
-        return jsonify({'error': str(e)}), 500
+        return error(str(e))
 
 @article_bp.route('/content/<int:article_id>', methods=['GET'])
 def get_article_content(article_id):
@@ -173,13 +243,13 @@ def get_article_content(article_id):
         article = service.get_article(article_id)
 
         if not article:
-            return jsonify({'error': 'Article not found'}), 404
+            return error('Article not found', 404)
 
         # Return only the content
-        return jsonify({'content': article['content']}), 200
+        return success({'content': article['content']}, 'Article content retrieved successfully')
 
     except Exception as e:
-        return jsonify({'error': str(e)}), 500
+        return error(str(e))
 
 @article_bp.route('/<int:article_id>', methods=['DELETE'])
 def delete_article(article_id):
@@ -192,32 +262,32 @@ def delete_article(article_id):
 
         # Validate required fields
         if not data:
-            return jsonify({'error': 'No data provided'}), 400
+            return error('No data provided', 400)
 
         user_id = data.get('user_id')
 
         if not user_id:
-            return jsonify({'error': 'Missing user_id parameter'}), 400
+            return error('Missing user_id parameter', 400)
 
         # Get article
         article = Article.query.get(article_id)
 
         if not article:
-            return jsonify({'error': 'Article not found'}), 404
+            return error('Article not found', 404)
 
         # Check if user is the owner
         if article.user_id != user_id:
-            return jsonify({'error': 'Unauthorized'}), 403
+            return error('Unauthorized', 403)
 
         # Delete article
         db.session.delete(article)
         db.session.commit()
 
-        return jsonify({'message': 'Article deleted successfully'}), 200
+        return success({}, 'Article deleted successfully')
 
     except Exception as e:
         db.session.rollback()
-        return jsonify({'error': str(e)}), 500
+        return error(str(e))
 
 @article_bp.route('/<int:article_id>', methods=['PUT'])
 def update_article(article_id):
@@ -230,25 +300,27 @@ def update_article(article_id):
 
         # Validate required fields
         if not data:
-            return jsonify({'error': 'No data provided'}), 400
+            return error('No data provided', 400)
 
         user_id = data.get('user_id')
         title = data.get('title')
         content = data.get('content')
         location_id = data.get('location_id')
+        image_url = data.get('image_url')
+        video_url = data.get('video_url')
 
         if not user_id or not title or not content or not location_id:
-            return jsonify({'error': 'Missing required fields'}), 400
+            return error('Missing required fields', 400)
 
         # Get article
         article = Article.query.get(article_id)
 
         if not article:
-            return jsonify({'error': 'Article not found'}), 404
+            return error('Article not found', 404)
 
         # Check if user is the owner
         if article.user_id != user_id:
-            return jsonify({'error': 'Unauthorized'}), 403
+            return error('Unauthorized', 403)
 
         # Initialize service
         service = ArticleService()
@@ -268,13 +340,19 @@ def update_article(article_id):
         article.huffman_codes = huffman_codes_json
         article.location_id = location_id
 
+        # Update image and video URLs if provided
+        if image_url:
+            article.image_url = image_url
+        if video_url:
+            article.video_url = video_url
+
         db.session.commit()
 
-        return jsonify({'message': 'Article updated successfully'}), 200
+        return success({}, 'Article updated successfully')
 
     except Exception as e:
         db.session.rollback()
-        return jsonify({'error': str(e)}), 500
+        return error(str(e))
 
 @article_bp.route('/recommend/<int:user_id>', methods=['GET'])
 def recommend_articles(user_id):
@@ -372,7 +450,7 @@ def search_articles():
         location_name = request.args.get('location')
 
         if not title and not location_name:
-            return jsonify({'error': 'Missing search parameters'}), 400
+            return error('Missing search parameters', 400)
 
         # Search by title
         if title:
@@ -399,13 +477,15 @@ def search_articles():
                 'title': article.title,
                 'location_name': locations[article.location_id].name if article.location_id in locations else None,
                 'popularity': article.popularity,
-                'evaluation': article.evaluation
+                'evaluation': article.evaluation,
+                'image_url': article.image_url,
+                'created_at': article.created_at.isoformat() if article.created_at else None
             })
 
-        return jsonify(result), 200
+        return success({'articles': result}, 'Articles retrieved successfully')
 
     except Exception as e:
-        return jsonify({'error': str(e)}), 500
+        return error(str(e))
 
 @article_bp.route('/getArticleByTitle', methods=['GET'])
 def get_article_by_title():
