@@ -149,7 +149,70 @@ backend/generated/
 # 忽略文档（如果需要共享文档，请移除此行）
 # /documents/
 
-# 忽略src文件夹及其所有内容
-/src/
-src/
+# 忽略刚刚修改的文件
+frontend_logged/travel_system_logged/src/views/DiaryDetail.vue
+backend/wsgi.py
+
+# 忽略非核心代码文件
+**/test/
+**/tests/
+**/__tests__/
+**/examples/
+**/demo/
+**/samples/
+**/docs/
+**/doc/
+
+# 忽略配置文件
+**/.babelrc
+**/.browserslistrc
+**/.editorconfig
+**/.eslintrc*
+**/.prettierrc*
+**/.stylelintrc*
+**/babel.config.js
+**/postcss.config.js
+**/vue.config.js
+**/webpack.config.js
+**/tsconfig.json
+**/jsconfig.json
+**/package-lock.json
+**/yarn.lock
+**/pnpm-lock.yaml
+
+# 忽略本地开发配置
+**/.env.development
+**/.env.local
+**/.env.development.local
+**/.env.test.local
+**/.env.production.local
+
+# 忽略数据库脚本和测试数据
+backend/scripts/generate_cf_test_data.py
+backend/scripts/recreate_database.py
+
+# 忽略临时文件和备份文件
+**/*.bak
+**/*.swp
+**/*.swo
+**/*~
+**/*.backup
+**/*.old
+
+# 忽略编译后的二进制文件
+**/*.pyc
+**/*.pyo
+**/*.pyd
+**/*.so
+**/*.dll
+**/*.exe
+
+# 忽略日志和报告
+**/reports/
+**/report/
+**/logs/
+**/log/
+
+# 忽略src文件夹
 **/src/
+src/

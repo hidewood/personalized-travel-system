@@ -10,11 +10,15 @@ class Location(db.Model):
 
     location_id = db.Column(db.Integer, primary_key=True)
     name = db.Column(db.String(255), nullable=False)
-    # 0 is school, 1 is scenic spot 
+    # 0 is school, 1 is scenic spot
     type = db.Column(db.Integer, nullable=False)
     keyword = db.Column(db.String(255))
     popularity = db.Column(db.Integer, default=0)
-    evaluation = db.Column(db.Integer, default=0)  
+    evaluation = db.Column(db.Integer, default=0)
+    # 新增图片字段
+    image_url = db.Column(db.String(255), nullable=True, default='/uploads/images/default_location.jpg')
+    description = db.Column(db.Text, nullable=True)
+    address = db.Column(db.String(255), nullable=True)
 
     def to_dict(self):
         """Convert location to dictionary"""
@@ -24,7 +28,10 @@ class Location(db.Model):
             'type': self.type,
             'keyword': self.keyword,
             'popularity': self.popularity,
-            'evaluation': self.evaluation
+            'evaluation': self.evaluation,
+            'image_url': self.image_url,
+            'description': self.description,
+            'address': self.address
         }
 
 class LocationBrowseCount(db.Model):

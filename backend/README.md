@@ -33,39 +33,8 @@
 - Flask-Migrate：数据库迁移
 - Flask-CORS：跨域资源共享
 
-## 项目结构
-
-```
-backend/
-├── models/             # 数据模型
-│   ├── article.py      # 文章模型
-│   ├── location.py     # 地点模型
-│   ├── path_planning.py # 路径规划模型
-│   └── user.py         # 用户模型
-├── routes/             # API路由
-│   ├── article.py      # 文章路由
-│   ├── location.py     # 地点路由
-│   ├── path.py         # 路径规划路由
-│   └── user.py         # 用户路由
-├── services/           # 业务逻辑
-│   ├── article_service.py      # 文章服务
-│   ├── article_score_service.py # 文章评分服务
-│   └── path_planning_service.py # 路径规划服务
-├── utils/              # 工具函数
-│   ├── boyer_moore_chinese.py  # 中文Boyer-Moore算法
-│   ├── held_karp.py            # Held-Karp算法
-│   ├── location_based_recommend.py # 基于位置的推荐
-│   ├── priority_queue.py       # 优先队列
-│   ├── simulated_annealing.py  # 模拟退火算法
-│   ├── sorting.py              # 排序算法
-│   └── user_based_cf.py        # 基于用户的协同过滤
-├── scripts/            # 脚本
-│   └── db_migration.py # 数据库迁移脚本
-├── app.py              # 应用入口
-└── config.py           # 配置文件
-```
-
 ## 安装和运行
+
 
 1. 配置环境
    - 安装 Python 3.10 及以上版本。
@@ -78,50 +47,51 @@ backend/
    - 执行命令 pip install -r requirements.txt 安装项目依赖。(需要在虚拟环境下执行)
 
 3. 配置数据库
-   - 创建MySQL数据库：
+   - 方法一：使用SQL文件直接导入（推荐）
      ```
+     # 创建数据库
      mysql -u root -p -e "CREATE DATABASE travel_system CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
-     ```
-   - 创建`.env`文件，添加以下内容：
-     ```
-     DATABASE_URL=mysql+pymysql://username:password@localhost/travel_system
-     SECRET_KEY=your-secret-key
+
+     # 导入SQL文件
+     mysql -u root -p travel_system < backend/database/study_tour_system.sql
      ```
 
-4. 初始化数据库
-   - 初始化迁移：
+   - 方法二：使用Flask迁移工具
      ```
+     # 创建数据库
+     mysql -u root -p -e "CREATE DATABASE travel_system CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
+
+     # 初始化迁移
      flask db init
-     ```
-   - 创建迁移脚本：
-     ```
+
+     # 创建迁移脚本
      flask db migrate -m "Initial migration"
-     ```
-   - 应用迁移：
-     ```
+
+     # 应用迁移
      flask db upgrade
      ```
 
-5. 从Java版本导入数据（可选）
-   - 配置Java数据库连接信息：
-     ```
-     # 在.env文件中添加
-     JAVA_DB_HOST=localhost
-     JAVA_DB_USER=root
-     JAVA_DB_PASSWORD=123456
-     JAVA_DB_NAME=study_tour_system
-     ```
-   - 运行迁移脚本：
-     ```
-     python scripts/db_migration.py
-     ```
+4. 创建`.env`文件，添加以下内容：
+   ```
+   DATABASE_URL=mysql+pymysql://username:password@localhost/travel_system
+   SECRET_KEY=your-secret-key
+   ```
+
+   注意：将username和password替换为你的MySQL用户名和密码。
+
+5. 创建上传目录（如果不存在）：
+   ```
+   mkdir -p backend/uploads/locations
+   ```
 
 6. 运行应用
    ```
    flask run
    ```
 
-## 解决数据库迁移问题
+## 常见问题解决
+
+### 解决数据库迁移问题
 
 如果遇到数据库迁移问题，可以尝试以下步骤：
 
@@ -139,48 +109,51 @@ backend/
    flask db upgrade
    ```
 
-## API文档
+### 解决"No module named 'config'"错误
 
-### 地点API
-- `GET /api/locations` - 获取所有地点
-- `GET /api/locations/recommend/<user_id>` - 获取推荐地点
-- `GET /api/locations/query` - 查询地点
-- `POST /api/locations/browse/<location_id>` - 更新浏览计数
-- `GET /api/locations/browse/<location_id>` - 获取浏览计数
+如果在运行`flask db init`或其他Flask命令时遇到以下错误：
 
-### 路径规划API
-- `POST /api/path/plan` - 规划路径
-- `GET /api/path/vertices` - 获取所有顶点
-- `GET /api/path/edges` - 获取所有边
-- `GET/POST /api/path/spots` - 获取附近景点
+```
+Error: While importing 'backend.wsgi', an ImportError was raised:
 
-### 文章API
-- `POST /api/articles` - 添加文章
-- `GET /api/articles/<article_id>` - 获取文章
-- `PUT /api/articles/<article_id>` - 更新文章
-- `DELETE /api/articles/<article_id>` - 删除文章
-- `GET /api/articles/recommend/<user_id>` - 获取推荐文章
-- `GET /api/articles/content/<article_id>` - 获取文章内容
-- `POST /api/articles/update_popularity/<article_id>` - 更新文章人气
-- `GET /api/articles/getArticleByTitle` - 按标题搜索文章
-- `GET /api/articles/getArticleByLocation` - 按地点搜索文章
-- `POST /api/articles/search_word` - 在文章内容中搜索关键词
+Traceback (most recent call last):
+  File "...\flask\cli.py", line 218, in locate_app
+    __import__(module_name)
+  File "...\backend\__init__.py", line 1, in <module>
+    from .app import create_app
+  File "...\backend\app.py", line 3, in <module>
+    from config import Config
+ModuleNotFoundError: No module named 'config'
+```
 
-### 文章评分API
-- `POST /api/article_score/set_score` - 设置文章评分
-- `GET /api/article_score/get_average_score/<article_id>` - 获取文章平均评分
+请尝试以下解决方案：
 
-## 算法说明
+1. 确保您在正确的目录中运行命令：
+   ```
+   cd backend
+   flask db init
+   ```
 
-### 路径规划算法
-- **Dijkstra算法**：用于单目的地路径规划
-- **Held-Karp算法**：用于小规模多目的地路径规划（≤10个点）
-- **模拟退火算法**：用于大规模多目的地路径规划（>10个点）
+2. 如果仍然有问题，请设置FLASK_APP环境变量：
+   ```
+   # Windows
+   set FLASK_APP=app.py
 
-### 推荐算法
-- **基于位置的推荐**：根据用户浏览历史推荐地点
-- **协同过滤**：根据用户评分推荐文章
+   # Linux/macOS
+   export FLASK_APP=app.py
+   ```
 
-### 文本处理算法
-- **Huffman编码**：用于文章内容压缩
-- **Boyer-Moore算法**：用于文章内容搜索
+3. 如果导入路径仍有问题，可以尝试修改app.py中的导入语句：
+   ```python
+   # 将
+   from config import Config
+
+   # 修改为
+   from .config import Config  # 使用相对导入
+   # 或
+   import os
+   import sys
+   sys.path.append(os.path.dirname(os.path.abspath(__file__)))
+   from config import Config
+   ```
+

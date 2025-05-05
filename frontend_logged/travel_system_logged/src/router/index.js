@@ -46,6 +46,12 @@ const routes = [
     props: true
   },
   {
+    path: '/recommend',
+    name: 'RecommendAdvise',
+    component: () => import('@/views/RecommendAdvise.vue'),
+    props: (route) => ({ query: route.query.q })
+  },
+  {
     path: '/route',
     name: 'RoutePlan',
     component: () => import('@/views/RoutePlan.vue'),
@@ -54,6 +60,15 @@ const routes = [
     path: '/flight',
     name: 'FlightBooking',
     component: () => import('@/views/FlightBooking.vue'),
+  },
+  {
+    path: '/location/:id',
+    name: 'LocationDetail',
+    component: () => import('@/views/LocationDetail.vue'),
+    props: true,
+    meta: {
+      title: '景点详情'
+    }
   }
 ]
 
