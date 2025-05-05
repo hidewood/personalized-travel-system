@@ -17,6 +17,7 @@ from routes.article_score import article_score_bp
 from routes.upload import upload_bp
 from routes.favorites import favorites_bp
 from routes.recommend import recommend_bp
+from routes.advanced_recommend import advanced_recommend_bp
 
 def create_app():
     app = Flask(__name__)
@@ -26,14 +27,14 @@ def create_app():
     # 文件上传配置
     # app.config['UPLOAD_FOLDER'] = 'uploads'
     # app.config['MAX_CONTENT_LENGTH'] = 50 * 1024 * 1024  # 50MB限制
-    os.makedirs(app.config['UPLOAD_FOLDER'], exist_ok=True) 
+    os.makedirs(app.config['UPLOAD_FOLDER'], exist_ok=True)
     # 增强CORS配置
     CORS(app, resources={
         r"/api/*": {
             "origins": ["http://localhost:8080"],
             "methods": ["GET", "POST", "PUT", "DELETE"],
             "allow_headers": ["Content-Type", "Authorization"],
-            "supports_credentials":True, 
+            "supports_credentials":True,
         }
     })
 
@@ -55,9 +56,10 @@ def create_app():
     app.register_blueprint(upload_bp, url_prefix='/api/upload')
     app.register_blueprint(favorites_bp, url_prefix='/api/favorites')
     app.register_blueprint(recommend_bp, url_prefix='/api/recommend')
+    app.register_blueprint(advanced_recommend_bp, url_prefix='/api/advanced-recommend')
 
     @app.route('/uploads/<path:filename>')
-    def serve_uploaded_file(filename): 
+    def serve_uploaded_file(filename):
      return send_from_directory(app.config['UPLOAD_FOLDER'], filename)
     # 注册全局错误处理器
     @app.errorhandler(404)
