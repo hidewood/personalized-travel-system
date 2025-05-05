@@ -6,31 +6,31 @@
       <div class="header-container">
         <!-- 添加点击事件的logo区域 -->
         <div class="header-title" @click="goToHome">
-          <img 
-            src="@/assets/logo.png" 
-            alt="系统图标" 
+          <img
+            src="@/assets/logo.png"
+            alt="系统图标"
             class="header-logo"
-            @click.stop="goToHome" 
+            @click.stop="goToHome"
           >
           <component :is="TravelIcon" class="header-icon" />
           <span class="header-text">鸿雁智游</span>
         </div>
         <div class="header-right">
            <div class="avatar-container" @click="handleAvatarClick">
-                <img 
+                <img
                     :src="avatarUrl"
                     alt="用户头像"
                     class="right-image"
                 >
             </div>
             <div class="avatar-text" @click="handleTextClick">{{ avatarText }}</div>
-        </div> 
-         
+        </div>
+
       </div>
     </el-header>
 
     <LoginDialog ref="loginDialogRef" />
-    
+
     <el-dialog
       v-model="avatarDialogVisible"
       title="更换头像"
@@ -69,12 +69,14 @@
 <script setup>
 import { ref, computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { useStore } from 'vuex'
 import { ElMessage } from 'element-plus'
-import LoginDialog from '@/components/LoginDialog.vue' 
+import LoginDialog from '@/components/LoginDialog.vue'
 const backendBaseUrl = 'http://localhost:5000'; // 后端地址
 import defaultAvatar from '@/assets/belog.jpg';
 const route = useRoute()
-const router = useRouter() 
+const router = useRouter()
+const store = useStore()
 const loginDialogRef = ref(null)
 const avatarDialogVisible = ref(false)
 const avatarPreview = ref('')
@@ -82,21 +84,46 @@ const avatarPreview = ref('')
 const goToHome = () => {
   router.push('/home')
 }
+// 使用Vuex store获取用户信息
 const userInfo = computed(() => {
+  // 优先使用Vuex中的用户信息
+  if (store.getters.isAuthenticated && store.getters.currentUser) {
+    return {
+      username: store.getters.currentUser.username,
+      email: store.getters.currentUser.email,
+      avatar: store.getters.currentUser.avatar
+    }
+  }
+
+  // 兼容旧版本：从localStorage获取
   const currentUser = localStorage.getItem('currentUser')
   if (currentUser) {
-    const userData = JSON.parse(currentUser)  
-    return {
-      username: userData.username,
-      email: userData.email,
-      avatar: avatarUrl.value // 统一用 avatarUrl
-    } 
+    try {
+      const userData = JSON.parse(currentUser)
+
+      // 如果Vuex中没有用户信息，但localStorage有，则同步到Vuex
+      if (!store.getters.isAuthenticated) {
+        const token = localStorage.getItem('token')
+        if (token) {
+          store.dispatch('login', { user: userData, token })
+        }
+      }
+
+      return {
+        username: userData.username,
+        email: userData.email,
+        avatar: avatarUrl.value // 统一用 avatarUrl
+      }
+    } catch (e) {
+      console.error('解析用户信息出错:', e)
+    }
   }
+
   return {
     username: 'guest',
     email: '',
     avatar: defaultAvatar
-  } 
+  }
 })
 function getFullAvatarUrl(avatarPath) {
   if (!avatarPath) return defaultAvatar;
@@ -125,28 +152,51 @@ const avatarUrl = computed(() => {
 //     return getFullAvatarUrl(userData.avatar);
 //   }
 //   return defaultAvatar;
-// }); 
+// });
 
 
 // 判断当前是否为登录页面
 const isLoginPage = computed(() => {
   return route.name === 'LoginEntry'
-}) 
- 
+})
+
 function updateUserInfo() {
   // 触发响应式更新
   userInfoTrigger.value++
 }
 
 const avatarText = computed(() => {
+  // 优先使用Vuex中的登录状态
+  if (store.getters.isAuthenticated) {
+    return '个人中心'
+  }
+
+  // 兼容旧版本：从localStorage获取
   const currentUser = localStorage.getItem('currentUser')
   return currentUser ? '个人中心' : '注册/登录'
 })
- 
+
 const handleAvatarClick = () => {
-  const currentUser = localStorage.getItem('currentUser')
-  if (!currentUser) { 
-    loginDialogRef.value?.show()
+  // 优先使用Vuex中的登录状态
+  if (!store.getters.isAuthenticated) {
+    // 检查localStorage兼容旧版本
+    const currentUser = localStorage.getItem('currentUser')
+    if (!currentUser) {
+      loginDialogRef.value?.show()
+    } else {
+      // 如果localStorage有但Vuex没有，同步到Vuex
+      try {
+        const userData = JSON.parse(currentUser)
+        const token = localStorage.getItem('token')
+        if (token) {
+          store.dispatch('login', { user: userData, token })
+        }
+        avatarDialogVisible.value = true
+      } catch (e) {
+        console.error('解析用户信息出错:', e)
+        loginDialogRef.value?.show()
+      }
+    }
   } else {
     //已登录用户点击显示头像上传对话框
     avatarDialogVisible.value = true
@@ -155,10 +205,27 @@ const handleAvatarClick = () => {
 
 // 处理文字点击
 const handleTextClick = () => {
-  const currentUser = localStorage.getItem('currentUser')
-  if (!currentUser) {
-    // 未登录用户点击显示登录对话框
-    loginDialogRef.value?.show()
+  // 优先使用Vuex中的登录状态
+  if (!store.getters.isAuthenticated) {
+    // 检查localStorage兼容旧版本
+    const currentUser = localStorage.getItem('currentUser')
+    if (!currentUser) {
+      // 未登录用户点击显示登录对话框
+      loginDialogRef.value?.show()
+    } else {
+      // 如果localStorage有但Vuex没有，同步到Vuex
+      try {
+        const userData = JSON.parse(currentUser)
+        const token = localStorage.getItem('token')
+        if (token) {
+          store.dispatch('login', { user: userData, token })
+        }
+        router.push('/user-center')
+      } catch (e) {
+        console.error('解析用户信息出错:', e)
+        loginDialogRef.value?.show()
+      }
+    }
   } else {
     // 已登录用户点击跳转到个人中心页面
     router.push('/user-center')
@@ -199,11 +266,35 @@ onUnmounted(() => {
 // 保存头像
 const saveAvatar = () => {
   if (avatarPreview.value) {
-    const currentUser = JSON.parse(localStorage.getItem('currentUser'))
-    currentUser.avatar = avatarPreview.value
-    localStorage.setItem('currentUser', JSON.stringify(currentUser))
-    ElMessage.success('头像更新成功')
-    avatarDialogVisible.value = false
+    // 优先使用Vuex
+    if (store.getters.isAuthenticated && store.getters.currentUser) {
+      const user = { ...store.getters.currentUser, avatar: avatarPreview.value }
+      store.commit('SET_USER', user)
+      ElMessage.success('头像更新成功')
+      avatarDialogVisible.value = false
+      return
+    }
+
+    // 兼容旧版本：从localStorage获取
+    try {
+      const currentUser = JSON.parse(localStorage.getItem('currentUser'))
+      if (currentUser) {
+        currentUser.avatar = avatarPreview.value
+        localStorage.setItem('currentUser', JSON.stringify(currentUser))
+
+        // 同步到Vuex
+        const token = localStorage.getItem('token')
+        if (token) {
+          store.dispatch('login', { user: currentUser, token })
+        }
+
+        ElMessage.success('头像更新成功')
+        avatarDialogVisible.value = false
+      }
+    } catch (e) {
+      console.error('保存头像出错:', e)
+      ElMessage.error('保存头像失败')
+    }
   }
 }
 </script>
@@ -355,14 +446,14 @@ const saveAvatar = () => {
   flex-direction: column;
   align-items: center;
   gap: 4px; /* 图片和文字的间距 */
-  justify-content: center; 
+  justify-content: center;
   position: relative;
 }
 .avatar-text {
   font-size: 12px; /* 小字号 */
   color: #f5f7fa; /* 改为白色，提高可读性 */
   white-space: nowrap; /* 防止文字换行 */
-  text-align: center; 
+  text-align: center;
   cursor: pointer; /* 添加指针样式 */
   transition: color 0.3s ease; /* 添加过渡效果 */
 }

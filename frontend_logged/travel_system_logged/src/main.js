@@ -3,6 +3,7 @@ import App from './App.vue'
 import ElementPlus from 'element-plus'
 import 'element-plus/dist/index.css'
 import router from './router'
+import store from './store' // 导入Vuex store
 import * as ElementPlusIconsVue from '@element-plus/icons-vue'
 import 'process/browser'
 import './shims/resize-observer'
@@ -23,4 +24,5 @@ app.component(Star.name, Star)
 
 app.use(ElementPlus)
 app.use(router)
+app.use(store) // 使用Vuex store
 app.mount('#app')

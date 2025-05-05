@@ -128,8 +128,8 @@
             </div>
           </div>
         </div>
-        <el-empty v-if="!isLoading && filteredAttractions.length === 0 && allAttractions.length > 0" description="当前筛选条件下没有找到合适的景点"></el-empty>
-        <el-empty v-if="!isLoading && allAttractions.length === 0" description="暂无景点推荐"></el-empty>
+        <el-empty v-if="!isLoading && filteredAttractions.length === 0 && allAttractions.length > 0" description="当前筛选条件下没有找到合适的地点"></el-empty>
+        <el-empty v-if="!isLoading && allAttractions.length === 0" description="暂无地点推荐"></el-empty>
       </div>
     </div>
 
@@ -166,10 +166,37 @@ const drawerVisible = ref(false);
 // 推荐相关变量
 const recommendationType = ref('smart'); // 默认为智能推荐
 const sortOrder = ref(0); // 默认按人气排序
-// 检查store是否存在，如果不存在则默认用户未登录
+// 检查用户是否已登录
 const isUserLoggedIn = computed(() => {
   try {
-    return !!store?.state?.user?.userId;
+    // 首先尝试从Vuex store获取登录状态
+    if (store?.getters?.isAuthenticated) {
+      return true;
+    }
+
+    // 如果Vuex中没有，尝试从localStorage获取
+    const currentUser = localStorage.getItem('currentUser');
+    if (currentUser) {
+      // 找到了用户信息，同步到Vuex
+      try {
+        const userData = JSON.parse(currentUser);
+        const token = localStorage.getItem('token');
+        if (token && userData) {
+          // 同步到Vuex
+          store.dispatch('login', { user: userData, token });
+          return true;
+        }
+      } catch (e) {
+        console.error('解析用户信息出错:', e);
+      }
+    }
+
+    // 最后尝试从App.vue中可能存储的位置获取
+    if (localStorage.getItem('currentUser')) {
+      return true;
+    }
+
+    return false;
   } catch (error) {
     console.warn('无法获取用户登录状态:', error);
     return false;
@@ -191,16 +218,16 @@ const formatWeight = (val) => {
 // 获取推荐类型标题
 const getRecommendationTypeTitle = () => {
   const titles = {
-    'smart': isUserLoggedIn.value ? '为您智能推荐的景点' : '热门景点推荐',
-    'all': '全部景点',
-    'popularity': '热门景点推荐',
-    'rating': '高评分景点推荐',
+    'smart': isUserLoggedIn.value ? '为您智能推荐的地点' : '热门地点推荐',
+    'all': '全部地点',
+    'popularity': '热门地点推荐',
+    'rating': '高评分地点推荐',
     'content': '基于您浏览历史的内容推荐',
-    'collaborative': '与您相似用户喜欢的景点',
+    'collaborative': '与您相似用户喜欢的地点',
     'hybrid': '个性化混合推荐',
     'advanced-hybrid': '高级个性化推荐'
   };
-  return titles[recommendationType.value] || '景点推荐';
+  return titles[recommendationType.value] || '地点推荐';
 };
 
 // 处理推荐类型变更
@@ -216,7 +243,27 @@ const fetchRecommendations = async () => {
     let userId = null;
 
     try {
-      userId = store?.state?.user?.userId;
+      // 首先尝试从Vuex store获取用户ID
+      if (store?.getters?.userId) {
+        userId = store.getters.userId;
+      } else if (store?.state?.user?.userId) {
+        userId = store.state.user.userId;
+      } else {
+        // 如果Vuex中没有，尝试从localStorage获取
+        const currentUser = localStorage.getItem('currentUser');
+        if (currentUser) {
+          const userData = JSON.parse(currentUser);
+          userId = userData.user_id || userData.userId;
+
+          // 同步到Vuex
+          const token = localStorage.getItem('token');
+          if (token && userData) {
+            store.dispatch('login', { user: userData, token });
+          }
+        }
+      }
+
+      console.log('获取到用户ID:', userId);
     } catch (error) {
       console.warn('无法获取用户ID:', error);
     }
@@ -233,32 +280,32 @@ const fetchRecommendations = async () => {
         } else {
           // 用户未登录，使用热门推荐
           response = await getPopularRecommendations({
-            limit: 50,
-            type: 1
+            limit: 50
+            // 移除type参数，获取所有类型的地点
           });
         }
         break;
 
       case 'all':
-        // 获取所有景点，不进行推荐排序
+        // 获取所有地点，不进行推荐排序
         response = await getPopularRecommendations({
-          limit: 100, // 获取更多景点
-          type: 1,
+          limit: 300, // 增加limit参数，获取更多地点
           sortOrder: 0 // 确保按照热度排序
+          // 移除type参数，获取所有类型的地点
         });
         break;
 
       case 'popularity':
         response = await getPopularRecommendations({
-          limit: 50,
-          type: 1 // 1表示景点类型
+          limit: 50
+          // 移除type参数，获取所有类型的地点
         });
         break;
 
       case 'rating':
         response = await getTopRatedRecommendations({
-          limit: 50,
-          type: 1
+          limit: 50
+          // 移除type参数，获取所有类型的地点
         });
         break;
 
@@ -315,8 +362,8 @@ const fetchRecommendations = async () => {
       default:
         // 默认使用热门推荐
         response = await getPopularRecommendations({
-          limit: 50,
-          type: 1
+          limit: 50
+          // 移除type参数，获取所有类型的地点
         });
     }
 
@@ -341,16 +388,16 @@ const fetchRecommendations = async () => {
       filteredAttractions.value = [...allAttractions.value];
 
       if (allAttractions.value.length === 0) {
-        ElMessage.info('暂无景点推荐');
+        ElMessage.info('暂无地点推荐');
       }
     } else {
-      ElMessage.warning(response.message || '获取景点推荐失败');
+      ElMessage.warning(response.message || '获取地点推荐失败');
       allAttractions.value = [];
       filteredAttractions.value = [];
     }
   } catch (error) {
-    console.error('获取景点推荐出错:', error);
-    ElMessage.error('获取景点推荐时发生错误');
+    console.error('获取地点推荐出错:', error);
+    ElMessage.error('获取地点推荐时发生错误');
     allAttractions.value = [];
     filteredAttractions.value = [];
   } finally {
@@ -359,7 +406,12 @@ const fetchRecommendations = async () => {
 };
 // 可用的筛选关键词 (根据数据库中实际存在的关键词)
 const availableKeywords = ref({
-  type: ['历史', '公园', '博物馆', '登山', '海滨', '湖泊', '古迹', '自然风光', '主题公园']
+  type: [
+    // 景点关键词
+    '历史', '公园', '博物馆', '登山', '海滨', '湖泊', '古迹', '自然风光', '主题公园',
+    // 学校关键词
+    '综合', '理工', '师范', '农业', '医药', '财经', '政法', '艺术', '语言', '体育'
+  ]
 });
 
 // 用户选择的筛选关键词 (使用 reactive)
@@ -464,15 +516,35 @@ const handleConfirmFilter = async () => {
     // 添加排序方式
     queryParams.sortOrder = sortOrder.value;
 
-    // 设置类型为景点(1)
-    queryParams.type = 1;
+    // 不设置类型，获取所有类型的地点
+    // queryParams.type = 1;
 
     // 根据当前推荐类型选择API
     let response;
     let userId = null;
 
     try {
-      userId = store?.state?.user?.userId;
+      // 首先尝试从Vuex store获取用户ID
+      if (store?.getters?.userId) {
+        userId = store.getters.userId;
+      } else if (store?.state?.user?.userId) {
+        userId = store.state.user.userId;
+      } else {
+        // 如果Vuex中没有，尝试从localStorage获取
+        const currentUser = localStorage.getItem('currentUser');
+        if (currentUser) {
+          const userData = JSON.parse(currentUser);
+          userId = userData.user_id || userData.userId;
+
+          // 同步到Vuex
+          const token = localStorage.getItem('token');
+          if (token && userData) {
+            store.dispatch('login', { user: userData, token });
+          }
+        }
+      }
+
+      console.log('筛选时获取到用户ID:', userId);
     } catch (error) {
       console.warn('无法获取用户ID:', error);
     }
@@ -491,10 +563,10 @@ const handleConfirmFilter = async () => {
         response = await getPopularRecommendations(queryParams);
       }
     } else if (recommendationType.value === 'all') {
-      // 获取所有景点
+      // 获取所有地点
       response = await getPopularRecommendations({
         ...queryParams,
-        limit: 100 // 获取更多景点
+        limit: 300 // 增加limit参数，获取更多地点
       });
     } else if (recommendationType.value === 'popularity') {
       response = await getPopularRecommendations(queryParams);
@@ -565,9 +637,9 @@ const handleConfirmFilter = async () => {
     const hasActiveFilters = filterKeywords.type.length > 0;
 
     if (filteredAttractions.value.length === 0 && allAttractions.value.length > 0 && hasActiveFilters) {
-      ElMessage.info('当前筛选条件下没有找到合适的景点');
+      ElMessage.info('当前筛选条件下没有找到合适的地点');
     } else if (filteredAttractions.value.length === 0 && allAttractions.value.length === 0) {
-      ElMessage.info('暂无景点推荐');
+      ElMessage.info('暂无地点推荐');
     }
   }
 
@@ -597,7 +669,27 @@ const viewDetail = async (locationId) => {
     let userId = null;
 
     try {
-      userId = store?.state?.user?.userId;
+      // 首先尝试从Vuex store获取用户ID
+      if (store?.getters?.userId) {
+        userId = store.getters.userId;
+      } else if (store?.state?.user?.userId) {
+        userId = store.state.user.userId;
+      } else {
+        // 如果Vuex中没有，尝试从localStorage获取
+        const currentUser = localStorage.getItem('currentUser');
+        if (currentUser) {
+          const userData = JSON.parse(currentUser);
+          userId = userData.user_id || userData.userId;
+
+          // 同步到Vuex
+          const token = localStorage.getItem('token');
+          if (token && userData) {
+            store.dispatch('login', { user: userData, token });
+          }
+        }
+      }
+
+      console.log('查看详情时获取到用户ID:', userId);
     } catch (error) {
       console.warn('无法获取用户ID:', error);
     }
@@ -664,6 +756,19 @@ const getRecommendationReason = (item) => {
 
 // 组件挂载时执行
 onMounted(async () => {
+  // 检查登录状态
+  console.log('当前登录状态:', isUserLoggedIn.value);
+
+  // 如果用户已登录，在控制台输出用户信息
+  if (isUserLoggedIn.value) {
+    try {
+      const userId = store?.state?.user?.userId || JSON.parse(localStorage.getItem('currentUser'))?.user_id;
+      console.log('当前用户ID:', userId);
+    } catch (error) {
+      console.warn('无法获取用户ID:', error);
+    }
+  }
+
   // 获取初始数据
   fetchRecommendations();
 });
