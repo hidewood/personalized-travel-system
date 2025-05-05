@@ -145,6 +145,8 @@ watch(() => route.path, updateActiveMenu, { immediate: true })
 onMounted(updateActiveMenu)
 
 const goToHome = () => {
+  // 直接跳转到首页，不做任何检查
+  // 因为首页的路由守卫会处理权限问题
   router.push('/home')
 }
 
