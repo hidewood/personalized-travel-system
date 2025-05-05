@@ -40,6 +40,12 @@ const routes = [
     props: (route) => ({ query: route.query.q })
   },
   {
+    path: '/recommend',
+    name: 'RecommendAdvise',
+    component: () => import('@/views/RecommendAdvise.vue'),
+    props: (route) => ({ query: route.query.q })
+  },
+  {
     path: '/route',
     name: 'RoutePlan',
     component: () => import('@/views/RoutePlan.vue'),

@@ -49,6 +49,7 @@ const showLoginDialog = (tab) => {
 }
 
 const enterAsGuest = () => { 
+  localStorage.clear()
   localStorage.setItem('userType', 'guest') 
   router.push('/home') 
 }
