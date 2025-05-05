@@ -197,6 +197,27 @@ def main():
     # 询问是否优化AUTO_INCREMENT值
     optimize_auto_increment = input(colorize("是否优化表的AUTO_INCREMENT值？(y/n): ", "yellow")).strip().lower()
     if optimize_auto_increment == 'y':
+        # 询问是否需要手动设置特定表的AUTO_INCREMENT值
+        manual_set = input(colorize("是否需要手动设置特定表的AUTO_INCREMENT值？(y/n): ", "yellow")).strip().lower()
+
+        if manual_set == 'y':
+            table_name = input(colorize("请输入表名: ", "yellow")).strip()
+            auto_inc_value = input(colorize(f"请输入表 '{table_name}' 的AUTO_INCREMENT值: ", "yellow")).strip()
+
+            try:
+                auto_inc_value = int(auto_inc_value)
+                if auto_inc_value > 0:
+                    # 设置指定表的AUTO_INCREMENT值
+                    reset_query = f"ALTER TABLE {table_name} AUTO_INCREMENT = {auto_inc_value};"
+                    success, output = run_mysql_command(reset_query, mysql_params, args.db_name)
+                    if success:
+                        print(colorize(f"表 '{table_name}' 的AUTO_INCREMENT值已手动设置为 {auto_inc_value}", "green"))
+                    else:
+                        print(colorize(f"警告: 无法设置表 '{table_name}' 的AUTO_INCREMENT值: {output}", "yellow"))
+                else:
+                    print(colorize("错误: AUTO_INCREMENT值必须大于0", "red"))
+            except ValueError:
+                print(colorize("错误: 请输入有效的整数", "red"))
         print(colorize("正在优化AUTO_INCREMENT值...", "yellow"))
 
         # 获取所有表名
@@ -210,8 +231,146 @@ def main():
             if tables and tables[0].startswith('Tables_in_'):
                 tables = tables[1:]
 
+            # 特殊表处理列表 - 这些表需要特殊处理
+            special_tables = {
+                'vertexes': {'description': '顶点表', 'special_handling': True},
+                'location_browse_history': {'description': '地点浏览历史表', 'special_handling': True}
+            }
+
             # 优化每个表的AUTO_INCREMENT值
             for table in tables:
+                # 检查是否是特殊表
+                if table in special_tables:
+                    print(colorize(f"  特殊处理表 '{table}' ({special_tables[table]['description']})", "cyan"))
+
+                    # 对于vertexes表，直接设置AUTO_INCREMENT为1
+                    if table == 'vertexes':
+                        # 首先检查表结构
+                        desc_query = f"DESCRIBE {table};"
+                        success, desc_output = run_mysql_command(desc_query, mysql_params, args.db_name)
+
+                        if success:
+                            # 检查是否有AUTO_INCREMENT列
+                            has_auto_increment = False
+                            primary_key_column = None
+
+                            lines = desc_output.split('\n')
+                            for line in lines[1:]:  # 跳过表头
+                                if not line.strip():
+                                    continue
+
+                                parts = line.split('\t')
+                                if len(parts) >= 6 and 'auto_increment' in parts[5].lower():
+                                    has_auto_increment = True
+                                    primary_key_column = parts[0]
+                                    break
+
+                            if has_auto_increment and primary_key_column:
+                                # 获取最大ID
+                                max_id_query = f"SELECT MAX({primary_key_column}) FROM {table};"
+                                success, max_id_output = run_mysql_command(max_id_query, mysql_params, args.db_name)
+
+                                if success:
+                                    max_id_lines = [line.strip() for line in max_id_output.split('\n') if line.strip()]
+                                    if len(max_id_lines) >= 2:
+                                        max_id_str = max_id_lines[1]
+                                        if max_id_str.lower() != 'null':
+                                            try:
+                                                max_id = int(max_id_str)
+                                                next_id = max_id + 1
+
+                                                # 设置AUTO_INCREMENT
+                                                reset_query = f"ALTER TABLE {table} AUTO_INCREMENT = {next_id};"
+                                                success, output = run_mysql_command(reset_query, mysql_params, args.db_name)
+                                                if success:
+                                                    print(colorize(f"  表 '{table}' AUTO_INCREMENT值已设置为 {next_id}", "green"))
+                                                else:
+                                                    print(colorize(f"  警告: 无法设置表 '{table}' 的AUTO_INCREMENT值: {output}", "yellow"))
+                                            except ValueError:
+                                                print(colorize(f"  警告: 表 '{table}' 的最大ID不是数字", "yellow"))
+                                        else:
+                                            # 如果MAX返回NULL，设置为1
+                                            reset_query = f"ALTER TABLE {table} AUTO_INCREMENT = 1;"
+                                            success, output = run_mysql_command(reset_query, mysql_params, args.db_name)
+                                            if success:
+                                                print(colorize(f"  表 '{table}' AUTO_INCREMENT值已设置为 1", "green"))
+                                            else:
+                                                print(colorize(f"  警告: 无法设置表 '{table}' 的AUTO_INCREMENT值: {output}", "yellow"))
+                                    else:
+                                        print(colorize(f"  警告: 无法解析表 '{table}' 的最大ID", "yellow"))
+                                else:
+                                    print(colorize(f"  警告: 无法获取表 '{table}' 的最大ID", "yellow"))
+                            else:
+                                print(colorize(f"  表 '{table}' 没有AUTO_INCREMENT列", "yellow"))
+                        else:
+                            print(colorize(f"  警告: 无法获取表 '{table}' 的结构", "yellow"))
+
+                    # 对于location_browse_history表，特殊处理
+                    elif table == 'location_browse_history':
+                        # 首先检查表结构
+                        desc_query = f"DESCRIBE {table};"
+                        success, desc_output = run_mysql_command(desc_query, mysql_params, args.db_name)
+
+                        if success:
+                            # 检查是否有AUTO_INCREMENT列
+                            has_auto_increment = False
+                            primary_key_column = None
+
+                            lines = desc_output.split('\n')
+                            for line in lines[1:]:  # 跳过表头
+                                if not line.strip():
+                                    continue
+
+                                parts = line.split('\t')
+                                if len(parts) >= 6 and 'auto_increment' in parts[5].lower():
+                                    has_auto_increment = True
+                                    primary_key_column = parts[0]
+                                    break
+
+                            if has_auto_increment and primary_key_column:
+                                # 获取最大ID
+                                max_id_query = f"SELECT MAX({primary_key_column}) FROM {table};"
+                                success, max_id_output = run_mysql_command(max_id_query, mysql_params, args.db_name)
+
+                                if success:
+                                    max_id_lines = [line.strip() for line in max_id_output.split('\n') if line.strip()]
+                                    if len(max_id_lines) >= 2:
+                                        max_id_str = max_id_lines[1]
+                                        if max_id_str.lower() != 'null':
+                                            try:
+                                                max_id = int(max_id_str)
+                                                next_id = max_id + 1
+
+                                                # 设置AUTO_INCREMENT
+                                                reset_query = f"ALTER TABLE {table} AUTO_INCREMENT = {next_id};"
+                                                success, output = run_mysql_command(reset_query, mysql_params, args.db_name)
+                                                if success:
+                                                    print(colorize(f"  表 '{table}' AUTO_INCREMENT值已设置为 {next_id}", "green"))
+                                                else:
+                                                    print(colorize(f"  警告: 无法设置表 '{table}' 的AUTO_INCREMENT值: {output}", "yellow"))
+                                            except ValueError:
+                                                print(colorize(f"  警告: 表 '{table}' 的最大ID不是数字", "yellow"))
+                                        else:
+                                            # 如果MAX返回NULL，设置为1
+                                            reset_query = f"ALTER TABLE {table} AUTO_INCREMENT = 1;"
+                                            success, output = run_mysql_command(reset_query, mysql_params, args.db_name)
+                                            if success:
+                                                print(colorize(f"  表 '{table}' AUTO_INCREMENT值已设置为 1", "green"))
+                                            else:
+                                                print(colorize(f"  警告: 无法设置表 '{table}' 的AUTO_INCREMENT值: {output}", "yellow"))
+                                    else:
+                                        print(colorize(f"  警告: 无法解析表 '{table}' 的最大ID", "yellow"))
+                                else:
+                                    print(colorize(f"  警告: 无法获取表 '{table}' 的最大ID", "yellow"))
+                            else:
+                                print(colorize(f"  表 '{table}' 没有AUTO_INCREMENT列", "yellow"))
+                        else:
+                            print(colorize(f"  警告: 无法获取表 '{table}' 的结构", "yellow"))
+
+                    # 跳过对这个特殊表的常规处理
+                    continue
+
+                # 常规表处理
                 # 检查表是否有主键
                 pk_query = f"SHOW KEYS FROM {table} WHERE Key_name = 'PRIMARY';"
                 success, pk_output = run_mysql_command(pk_query, mysql_params, args.db_name)
@@ -255,7 +414,36 @@ def main():
                     reset_query = f"ALTER TABLE {table} AUTO_INCREMENT = 1;"
                     success, output = run_mysql_command(reset_query, mysql_params, args.db_name)
                     if success:
-                        print(colorize(f"  表 '{table}' 没有数据，AUTO_INCREMENT值已重置为1", "green"))
+                        # 验证设置是否生效
+                        verify_query = f"SHOW TABLE STATUS LIKE '{table}';"
+                        success, verify_output = run_mysql_command(verify_query, mysql_params, args.db_name)
+                        if success:
+                            # 解析AUTO_INCREMENT值
+                            auto_inc_value = None
+                            lines = verify_output.split('\n')
+                            if len(lines) >= 2:  # 至少有表头和一行数据
+                                columns = lines[0].split('\t')
+                                values = lines[1].split('\t')
+
+                                # 找到Auto_increment列的索引
+                                auto_inc_index = -1
+                                for i, col in enumerate(columns):
+                                    if col.lower() == 'auto_increment':
+                                        auto_inc_index = i
+                                        break
+
+                                if auto_inc_index >= 0 and auto_inc_index < len(values):
+                                    auto_inc_value = values[auto_inc_index]
+
+                            if auto_inc_value and auto_inc_value != 'NULL' and auto_inc_value != '1':
+                                # 如果AUTO_INCREMENT不是1，再次尝试设置
+                                reset_query = f"ALTER TABLE {table} AUTO_INCREMENT = 1;"
+                                run_mysql_command(reset_query, mysql_params, args.db_name)
+                                print(colorize(f"  表 '{table}' 没有数据，AUTO_INCREMENT值已强制重置为1 (原值: {auto_inc_value})", "green"))
+                            else:
+                                print(colorize(f"  表 '{table}' 没有数据，AUTO_INCREMENT值已重置为1", "green"))
+                        else:
+                            print(colorize(f"  表 '{table}' 没有数据，AUTO_INCREMENT值已重置为1", "green"))
                     else:
                         print(colorize(f"  警告: 无法重置表 '{table}' 的AUTO_INCREMENT值: {output}", "yellow"))
                 else:
@@ -274,14 +462,50 @@ def main():
                         continue
 
                     try:
-                        max_id = int(max_id_lines[1])
-                        next_id = max_id + 1
+                        max_id_str = max_id_lines[1]
+                        if max_id_str.lower() == 'null':
+                            # 如果MAX(id)返回NULL，说明表中可能有记录但主键为NULL
+                            # 这种情况下设置AUTO_INCREMENT为1
+                            next_id = 1
+                        else:
+                            max_id = int(max_id_str)
+                            next_id = max_id + 1
 
-                        # 设置AUTO_INCREMENT为最大ID+1
+                        # 设置AUTO_INCREMENT为最大ID+1或1
                         reset_query = f"ALTER TABLE {table} AUTO_INCREMENT = {next_id};"
                         success, output = run_mysql_command(reset_query, mysql_params, args.db_name)
+
                         if success:
-                            print(colorize(f"  表 '{table}' 有 {record_count} 条记录，AUTO_INCREMENT值已设置为 {next_id}", "green"))
+                            # 验证设置是否生效
+                            verify_query = f"SHOW TABLE STATUS LIKE '{table}';"
+                            success, verify_output = run_mysql_command(verify_query, mysql_params, args.db_name)
+                            if success:
+                                # 解析AUTO_INCREMENT值
+                                auto_inc_value = None
+                                lines = verify_output.split('\n')
+                                if len(lines) >= 2:  # 至少有表头和一行数据
+                                    columns = lines[0].split('\t')
+                                    values = lines[1].split('\t')
+
+                                    # 找到Auto_increment列的索引
+                                    auto_inc_index = -1
+                                    for i, col in enumerate(columns):
+                                        if col.lower() == 'auto_increment':
+                                            auto_inc_index = i
+                                            break
+
+                                    if auto_inc_index >= 0 and auto_inc_index < len(values):
+                                        auto_inc_value = values[auto_inc_index]
+
+                                if auto_inc_value and auto_inc_value != 'NULL' and int(auto_inc_value) != next_id:
+                                    # 如果AUTO_INCREMENT不是期望值，再次尝试设置
+                                    reset_query = f"ALTER TABLE {table} AUTO_INCREMENT = {next_id};"
+                                    run_mysql_command(reset_query, mysql_params, args.db_name)
+                                    print(colorize(f"  表 '{table}' 有 {record_count} 条记录，AUTO_INCREMENT值已强制设置为 {next_id} (原值: {auto_inc_value})", "green"))
+                                else:
+                                    print(colorize(f"  表 '{table}' 有 {record_count} 条记录，AUTO_INCREMENT值已设置为 {next_id}", "green"))
+                            else:
+                                print(colorize(f"  表 '{table}' 有 {record_count} 条记录，AUTO_INCREMENT值已设置为 {next_id}", "green"))
                         else:
                             print(colorize(f"  警告: 无法设置表 '{table}' 的AUTO_INCREMENT值: {output}", "yellow"))
                     except ValueError:
