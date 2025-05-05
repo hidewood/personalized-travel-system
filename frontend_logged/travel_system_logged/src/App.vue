@@ -2,19 +2,52 @@
 <template>
   <div id="app">
     <!-- 导航栏只在非登录页面显示 -->
-    <el-header class="global-header" v-if="!isLoginPage">
+    <el-header class="global-header" :class="{ 'scrolled': isScrolled }" v-if="!isLoginPage">
       <div class="header-container">
         <!-- 添加点击事件的logo区域 -->
         <div class="header-title" @click="goToHome">
           <img
-            src="@/assets/logo.png"
+            src="@/assets/New_Logo.png"
             alt="系统图标"
             class="header-logo"
             @click.stop="goToHome"
           >
-          <component :is="TravelIcon" class="header-icon" />
+          <!-- 移除未定义的 TravelIcon 组件 -->
           <span class="header-text">鸿雁智游</span>
         </div>
+
+        <!-- 导航菜单 -->
+        <el-menu
+          mode="horizontal"
+          :default-active="activeMenu"
+          @select="handleMenuSelect"
+          class="custom-menu"
+          background-color="transparent"
+          text-color="#ffffff"
+          active-text-color="#ffffff"
+        >
+          <el-menu-item index="recommend" class="menu-item">
+            <el-icon><Star /></el-icon>
+            <span>景点推荐</span>
+          </el-menu-item>
+          <el-menu-item index="route" class="menu-item">
+            <el-icon><Location /></el-icon>
+            <span>路线规划</span>
+          </el-menu-item>
+          <el-menu-item index="search" class="menu-item">
+            <el-icon><Position /></el-icon>
+            <span>场所查询</span>
+          </el-menu-item>
+          <el-menu-item index="flight" class="menu-item">
+            <el-icon><Ticket /></el-icon>
+            <span>机票预订</span>
+          </el-menu-item>
+          <el-menu-item index="diary" class="menu-item">
+            <el-icon><Notebook /></el-icon>
+            <span>游记社区</span>
+          </el-menu-item>
+        </el-menu>
+
         <div class="header-right">
            <div class="avatar-container" @click="handleAvatarClick">
                 <img
@@ -25,7 +58,6 @@
             </div>
             <div class="avatar-text" @click="handleTextClick">{{ avatarText }}</div>
         </div>
-
       </div>
     </el-header>
 
@@ -61,7 +93,7 @@
     </main>
 
     <el-footer class="global-footer" v-if="!isLoginPage">
-      <p>© 2025 旅行助手 版权所有 | 北京邮电大学 计算机学院（国家示范性软件学院）</p>
+      <p>© 2025 鸿雁智游 版权所有 | 北京邮电大学 计算机学院（国家示范性软件学院）</p>
     </el-footer>
   </div>
 </template>
@@ -72,6 +104,13 @@ import { useRoute, useRouter } from 'vue-router'
 import { useStore } from 'vuex'
 import { ElMessage } from 'element-plus'
 import LoginDialog from '@/components/LoginDialog.vue'
+import {
+  Star,
+  Location,
+  Position,
+  Ticket,
+  Notebook
+} from '@element-plus/icons-vue'
 const backendBaseUrl = 'http://localhost:5000'; // 后端地址
 import defaultAvatar from '@/assets/belog.jpg';
 const route = useRoute()
@@ -80,9 +119,54 @@ const store = useStore()
 const loginDialogRef = ref(null)
 const avatarDialogVisible = ref(false)
 const avatarPreview = ref('')
+const activeMenu = ref('') // 当前激活的菜单项
+
+// 根据当前路由设置激活的菜单项
+const updateActiveMenu = () => {
+  const path = route.path
+  if (path.includes('/recommend')) {
+    activeMenu.value = 'recommend'
+  } else if (path.includes('/route')) {
+    activeMenu.value = 'route'
+  } else if (path.includes('/search')) {
+    activeMenu.value = 'search'
+  } else if (path.includes('/flight')) {
+    activeMenu.value = 'flight'
+  } else if (path.includes('/diary')) {
+    activeMenu.value = 'diary'
+  } else if (path === '/home') {
+    activeMenu.value = ''
+  }
+}
+
+// 监听路由变化，更新激活的菜单项
+import { watch, onMounted, onUnmounted } from 'vue'
+watch(() => route.path, updateActiveMenu, { immediate: true })
+onMounted(updateActiveMenu)
 
 const goToHome = () => {
   router.push('/home')
+}
+
+// 处理菜单选择
+const handleMenuSelect = (key) => {
+  switch(key) {
+    case 'recommend':
+      router.push('/recommend')
+      break
+    case 'route':
+      router.push('/route')
+      break
+    case 'search':
+      router.push('/search')
+      break
+    case 'flight':
+      router.push('/flight')
+      break
+    case 'diary':
+      router.push('/diary')
+      break
+  }
 }
 // 使用Vuex store获取用户信息
 const userInfo = computed(() => {
@@ -256,12 +340,21 @@ const handleAvatarUpload = (options) => {
     avatarPreview.value = reader.result
   }
 }
-import { onMounted, onUnmounted } from 'vue'
+// 添加事件监听
+const isScrolled = ref(false)
+
+// 监听滚动事件，为导航栏添加滚动效果
+const handleScroll = () => {
+  isScrolled.value = window.scrollY > 10
+}
+
 onMounted(() => {
   window.addEventListener('user-avatar-updated', updateUserInfo)
+  window.addEventListener('scroll', handleScroll)
 })
 onUnmounted(() => {
   window.removeEventListener('user-avatar-updated', updateUserInfo)
+  window.removeEventListener('scroll', handleScroll)
 })
 // 保存头像
 const saveAvatar = () => {
@@ -317,14 +410,41 @@ const saveAvatar = () => {
 .global-header {
   padding: 0 2rem;
   background: linear-gradient(135deg, #3971db 0%, #032d56 100%);
-  box-shadow: 0 4px 12px rgba(0,0,0,0.05);
+  box-shadow: 0 4px 15px rgba(0,0,0,0.15);
   backdrop-filter: blur(8px);
-  position: sticky;
+  position: fixed; /* 改为固定定位，使导航栏始终固定在页面顶部 */
   top: 0;
-  z-index: 100;
+  left: 0;
+  right: 0;
+  z-index: 1000; /* 增大 z-index 确保导航栏始终在最上层 */
   display: flex;
   justify-content: space-between;
   align-items: center;
+  height: 60px !important; /* 固定高度，覆盖 el-header 的默认高度 */
+  overflow: visible; /* 允许内容溢出，确保图标可以显示完整 */
+  transition: all 0.3s ease; /* 添加过渡效果 */
+}
+
+/* 滚动时的导航栏样式 */
+.global-header.scrolled {
+  background: linear-gradient(135deg, rgba(57, 113, 219, 0.95) 0%, rgba(3, 45, 86, 0.95) 100%);
+  box-shadow: 0 5px 20px rgba(0,0,0,0.2);
+  backdrop-filter: blur(15px);
+  height: 55px !important; /* 滚动时略微降低高度 */
+}
+
+.global-header::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background-image: url('@/assets/forbidden_city.jpg');
+  background-size: cover;
+  background-position: center;
+  opacity: 0.05;
+  z-index: -1;
 }
 
 .header-container {
@@ -339,8 +459,9 @@ const saveAvatar = () => {
 .header-title {
   display: flex;
   align-items: center;
-  gap: 1rem;
+  gap: 0.5rem; /* 减少间距，保持整体宽度 */
   flex-grow: 1;
+  height: 60px; /* 固定高度，确保导航栏高度不变 */
 }
 
 .header-icon {
@@ -355,10 +476,11 @@ const saveAvatar = () => {
   font-family: 'Segoe UI Variable', 'PingFang SC', sans-serif;
   font-size: clamp(1.5rem, 4vw, 2rem);
   font-weight: 600;
-  color: var(--el-text-color-primary);
   line-height: 1.2;
   white-space: nowrap;
-  color:#f5f7fa
+  color: #ffffff;
+  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.2); /* 添加文字阴影 */
+  transition: all 0.3s ease; /* 添加过渡效果 */
 }
 
 .header-title:hover .header-icon {
@@ -377,18 +499,23 @@ const saveAvatar = () => {
 .main-wrapper {
   min-height: calc(100vh - 160px);
   padding: 2rem;
+  margin-top: 60px; /* 为固定导航栏留出空间 */
 }
 
 .main-wrapper.no-header {
   min-height: 100vh;
   padding: 0;
+  margin-top: 0; /* 登录页面没有导航栏，不需要留出空间 */
 }
 
 .header-logo {
-  width: 3.2rem;        /* 控制图片宽度 */
-  height: 3.2rem;       /* 保持宽高比 */
-  margin-right: 1rem;   /* 与文字间距 */
-  filter: brightness(0.8); /* 调整亮度 */
+  width: 4.2rem;        /* 控制图片宽度 - 增大尺寸 */
+  height: 4.2rem;       /* 保持宽高比 - 增大尺寸 */
+  margin-right: 0.5rem; /* 减少与文字间距，保持整体宽度 */
+  filter: brightness(1); /* 调整亮度 - 提高亮度使图标更清晰 */
+  object-fit: contain;  /* 确保图片完全适应容器 */
+  max-height: 60px;     /* 限制最大高度，避免影响导航栏高度 */
+  transition: all 0.3s ease;
 }
 
 /* 悬停效果 */
@@ -422,17 +549,17 @@ const saveAvatar = () => {
   line-height: 1.5;
 }
 .right-image {
-  position: absolute;
+  position: relative;
   display: block;
-  right: 20px; /* 距离右侧20px */
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;  /* 关键属性：设置为50%得到正圆形 */
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;  /* 设置为50%得到正圆形 */
   object-fit: cover;   /* 保持图片比例 */
-  border: 2px solid #fff; /* 可选：添加白色边框 */
-  box-shadow: 0 2px 4px rgba(0,0,0,0.1); /* 可选：添加阴影 */
+  border: 2px solid rgba(255, 255, 255, 0.8); /* 半透明白色边框 */
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.2); /* 增强阴影效果 */
   cursor: pointer; /* 添加指针样式 */
-  transition: transform 0.3s ease; /* 添加过渡效果 */
+  transition: all 0.3s ease; /* 添加过渡效果 */
+  margin-right: 10px; /* 右侧间距 */
 }
 .right-image:hover {
   transform: scale(1.1); /* 悬停时放大效果 */
@@ -440,6 +567,16 @@ const saveAvatar = () => {
 .header-right {
   display: flex;
   align-items: center;
+  background-color: rgba(255, 255, 255, 0.1);
+  padding: 5px 15px;
+  border-radius: 30px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+  transition: all 0.3s ease;
+}
+
+.header-right:hover {
+  background-color: rgba(255, 255, 255, 0.15);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
 }
 .avatar-container {
   display: flex;
@@ -450,12 +587,15 @@ const saveAvatar = () => {
   position: relative;
 }
 .avatar-text {
-  font-size: 12px; /* 小字号 */
-  color: #f5f7fa; /* 改为白色，提高可读性 */
+  font-size: 14px; /* 增大字号 */
+  color: #ffffff; /* 白色文字 */
   white-space: nowrap; /* 防止文字换行 */
   text-align: center;
   cursor: pointer; /* 添加指针样式 */
-  transition: color 0.3s ease; /* 添加过渡效果 */
+  transition: all 0.3s ease; /* 添加过渡效果 */
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.2); /* 添加文字阴影 */
+  font-weight: 500; /* 略微加粗 */
+  margin-right: 10px; /* 右侧间距 */
 }
 .avatar-text:hover {
   color: #e6f7ff; /* 悬停时颜色变化 */
@@ -488,5 +628,39 @@ const saveAvatar = () => {
   display: flex;
   gap: 10px;
   margin-top: 10px;
+}
+
+/* 自定义菜单样式 */
+.custom-menu {
+  border-bottom: none !important;
+  background-color: transparent !important;
+  margin-left: auto;
+  margin-right: 20px;
+}
+
+.menu-item {
+  height: 60px !important;
+  line-height: 60px !important;
+  margin: 0 5px !important;
+  font-size: 1rem !important;
+  color: rgba(255, 255, 255, 0.85) !important;
+  border-bottom: 3px solid transparent !important;
+  transition: all 0.3s ease !important;
+}
+
+.menu-item:hover, .menu-item.is-active {
+  background-color: rgba(255, 255, 255, 0.1) !important;
+  color: #ffffff !important;
+  border-bottom: 3px solid #409EFF !important;
+}
+
+.menu-item.is-active {
+  font-weight: bold !important;
+}
+
+.menu-item .el-icon {
+  margin-right: 5px;
+  font-size: 1.1rem;
+  vertical-align: middle;
 }
 </style>
