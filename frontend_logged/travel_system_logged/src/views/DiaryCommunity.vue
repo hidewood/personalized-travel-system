@@ -274,7 +274,7 @@ import { Plus, Message, Star, View, Hot, CaretTop, Search, Delete, InfoFilled, L
 import { format } from 'date-fns'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { useRouter } from 'vue-router'
-import { article as articleApi, location as locationApi, upload as uploadApi } from '@/api'
+import { article as articleApi, location as locationApi, upload as uploadApi } from '@/api/articles'
 
 const router = useRouter()
 

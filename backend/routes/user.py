@@ -7,21 +7,40 @@ from datetime import datetime
 from utils.response import success, error, unauthorized
 import uuid
 from werkzeug.utils import secure_filename
+from flask import send_from_directory
+from flask import current_app # 确保导入 current_app 用于日志记录
 
 user_bp = Blueprint('user', __name__)
 
 # 更新用户头像
 @user_bp.route('/avatar', methods=['POST'])
 def update_avatar():
+    # --- 新增：添加日志记录 ---
+    current_app.logger.info("--- Avatar Update Request Received ---")
+    current_app.logger.info(f"Request Headers: {request.headers}")
+    current_app.logger.info(f"Request Content-Type: {request.content_type}")
+    current_app.logger.info(f"Request Form Data: {request.form}")
+    current_app.logger.info(f"Request Files Data: {request.files}")
+    # --- 新增结束 ---
+
     user_id = request.form.get('user_id')
     avatar_file = request.files.get('avatar')
 
+    # --- 新增：记录提取到的值 ---
+    current_app.logger.info(f"Extracted user_id: {user_id} (Type: {type(user_id)})")
+    current_app.logger.info(f"Extracted avatar_file: {avatar_file} (Type: {type(avatar_file)})")
+    # --- 新增结束 ---
+
     if not user_id or not avatar_file:
+        # --- 新增：记录验证失败原因 ---
+        current_app.logger.error(f"Validation Failed: user_id is '{user_id}', avatar_file is '{avatar_file}'")
+        # --- 新增结束 ---
         return error('Missing user_id or avatar file')
 
     # 检查用户是否存在
     user = User.query.get(user_id)
     if not user:
+        current_app.logger.error(f"User not found for user_id: {user_id}") # 添加日志
         return error('User not found')
 
     # 检查文件类型
@@ -35,15 +54,23 @@ def update_avatar():
 
     # 确保上传目录存在
     upload_folder = os.path.join(current_app.config['UPLOAD_FOLDER'], 'avatars')
-    os.makedirs(upload_folder, exist_ok=True)
-
-    # 保存文件
+    try:
+        os.makedirs(upload_folder, exist_ok=True)
+        current_app.logger.info(f"Upload folder ensured: {upload_folder}") # 添加日志
+    except Exception as e:
+        current_app.logger.error(f"Error creating upload folder '{upload_folder}': {e}") # 添加日志
+        return error('Failed to create upload directory')
     file_path = os.path.join(upload_folder, filename)
-    avatar_file.save(file_path)
-
-    # 更新用户头像
-    user.avatar = f"/uploads/avatars/{filename}"
-    db.session.commit()
+    try:
+        avatar_file.save(file_path)
+        current_app.logger.info(f"Avatar saved to: {file_path}")
+        user.avatar = f"/uploads/avatars/{filename}"
+        db.session.commit()
+        current_app.logger.info(f"User {user_id} avatar updated in DB to: {user.avatar}")
+    except Exception as e:
+        db.session.rollback()
+        current_app.logger.error(f"Error saving avatar or updating DB for user_id {user_id}: {e}")
+        return error('Failed to save avatar or update database')
 
     return success({
         'avatar_url': user.avatar

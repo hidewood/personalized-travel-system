@@ -6,7 +6,7 @@ from routes.auth import auth_bp
 from routes.user import user_bp
 from flask_migrate import Migrate
 from utils.response import server_error
-
+import os
 # 蓝图注册
 from routes.ai_generator import ai_bp
 from routes.location import location_bp
@@ -20,17 +20,19 @@ from routes.recommend import recommend_bp
 def create_app():
     app = Flask(__name__)
     app.config.from_object(Config)
-
+    BASE_DIR = os.path.abspath(os.path.dirname(__file__))
+    app.config['UPLOAD_FOLDER'] = os.path.join(BASE_DIR, 'uploads')
     # 文件上传配置
-    app.config['UPLOAD_FOLDER'] = 'uploads'
-    app.config['MAX_CONTENT_LENGTH'] = 50 * 1024 * 1024  # 50MB限制
-
+    # app.config['UPLOAD_FOLDER'] = 'uploads'
+    # app.config['MAX_CONTENT_LENGTH'] = 50 * 1024 * 1024  # 50MB限制
+    os.makedirs(app.config['UPLOAD_FOLDER'], exist_ok=True) 
     # 增强CORS配置
     CORS(app, resources={
         r"/api/*": {
             "origins": ["http://localhost:8080"],
             "methods": ["GET", "POST", "PUT", "DELETE"],
-            "allow_headers": ["Content-Type", "Authorization"]
+            "allow_headers": ["Content-Type", "Authorization"],
+            "supports_credentials":True, 
         }
     })
 
@@ -53,6 +55,9 @@ def create_app():
     app.register_blueprint(favorites_bp, url_prefix='/api/favorites')
     app.register_blueprint(recommend_bp, url_prefix='/api/recommend')
 
+    @app.route('/uploads/<path:filename>')
+    def serve_uploaded_file(filename): 
+     return send_from_directory(app.config['UPLOAD_FOLDER'], filename)
     # 注册全局错误处理器
     @app.errorhandler(404)
     def not_found(error):
