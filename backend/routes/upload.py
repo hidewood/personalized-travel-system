@@ -6,7 +6,7 @@ from utils.response import success, error
 from utils.database import db
 from models.user import User
 from models.article import Article
-
+from flask import send_from_directory
 upload_bp = Blueprint('upload', __name__)
 
 # 允许的文件类型

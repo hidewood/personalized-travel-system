@@ -18,20 +18,14 @@
         <div class="header-right">
            <div class="avatar-container" @click="handleAvatarClick">
                 <img 
-                    :src="userInfo.avatar"
+                    :src="avatarUrl"
                     alt="用户头像"
                     class="right-image"
                 >
             </div>
             <div class="avatar-text" @click="handleTextClick">{{ avatarText }}</div>
         </div> 
-        <div class="header-actions">
-          <el-button 
-            type="text" 
-            icon="el-icon-sun" 
-            @click="toggleTheme"
-          ></el-button>
-        </div>
+         
       </div>
     </el-header>
 
@@ -76,12 +70,11 @@
 import { ref, computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import LoginDialog from '@/components/LoginDialog.vue'
-// import { Travel } from '@element-plus/icons-vue'
-
+import LoginDialog from '@/components/LoginDialog.vue' 
+const backendBaseUrl = 'http://localhost:5000'; // 后端地址
+import defaultAvatar from '@/assets/belog.jpg';
 const route = useRoute()
-const router = useRouter()
-const isDarkTheme = ref(false)
+const router = useRouter() 
 const loginDialogRef = ref(null)
 const avatarDialogVisible = ref(false)
 const avatarPreview = ref('')
@@ -89,39 +82,66 @@ const avatarPreview = ref('')
 const goToHome = () => {
   router.push('/home')
 }
+const userInfo = computed(() => {
+  const currentUser = localStorage.getItem('currentUser')
+  if (currentUser) {
+    const userData = JSON.parse(currentUser)  
+    return {
+      username: userData.username,
+      email: userData.email,
+      avatar: avatarUrl.value // 统一用 avatarUrl
+    } 
+  }
+  return {
+    username: 'guest',
+    email: '',
+    avatar: defaultAvatar
+  } 
+})
+function getFullAvatarUrl(avatarPath) {
+  if (!avatarPath) return defaultAvatar;
+  if (typeof avatarPath === 'string') {
+    if (avatarPath.startsWith('/uploads/')) {
+      return backendBaseUrl + avatarPath;
+    }
+    if (
+      avatarPath.startsWith('http://') ||
+      avatarPath.startsWith('https://') ||
+      avatarPath.startsWith('data:image')
+    ) {
+      return avatarPath;
+    }
+  }
+  return defaultAvatar;
+}
+const avatarUrl = computed(() => {
+  // 假设 userInfo 是响应式对象，包含 avatar 字段
+  return getFullAvatarUrl(userInfo.value?.avatar)
+})
+// const avatarUrl = computed(() => {
+//   const currentUser = localStorage.getItem('currentUser');
+//   if (currentUser) {
+//     const userData = JSON.parse(currentUser);
+//     return getFullAvatarUrl(userData.avatar);
+//   }
+//   return defaultAvatar;
+// }); 
+
 
 // 判断当前是否为登录页面
 const isLoginPage = computed(() => {
   return route.name === 'LoginEntry'
-})
-
-// 用户头像
-const userInfo = computed(() => {
-  const currentUser = localStorage.getItem('currentUser')
-  if (currentUser) {
-    const userData = JSON.parse(currentUser)
-    return {
-      username: userData.username,
-      email: userData.email,
-      avatar: userData.avatar || require('@/assets/belog.jpg')  
-    }
-  }
-  return {
-    username: '游客',
-    email: '',
-    avatar: require('@/assets/belog.jpg')  
-  }
-})
+}) 
  
+function updateUserInfo() {
+  // 触发响应式更新
+  userInfoTrigger.value++
+}
+
 const avatarText = computed(() => {
   const currentUser = localStorage.getItem('currentUser')
   return currentUser ? '个人中心' : '注册/登录'
 })
-
-const toggleTheme = () => {
-  isDarkTheme.value = !isDarkTheme.value
-  document.documentElement.classList.toggle('dark', isDarkTheme.value)
-}
  
 const handleAvatarClick = () => {
   const currentUser = localStorage.getItem('currentUser')
@@ -169,7 +189,13 @@ const handleAvatarUpload = (options) => {
     avatarPreview.value = reader.result
   }
 }
-
+import { onMounted, onUnmounted } from 'vue'
+onMounted(() => {
+  window.addEventListener('user-avatar-updated', updateUserInfo)
+})
+onUnmounted(() => {
+  window.removeEventListener('user-avatar-updated', updateUserInfo)
+})
 // 保存头像
 const saveAvatar = () => {
   if (avatarPreview.value) {
@@ -183,11 +209,6 @@ const saveAvatar = () => {
 </script>
 
 <style scoped>
-.header-title {
-  cursor: pointer;
-  transition: all 0.3s ease;
-}
-
 .header-title:hover {
   color: #409EFF;
 }
