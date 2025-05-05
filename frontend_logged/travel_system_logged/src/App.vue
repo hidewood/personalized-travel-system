@@ -82,6 +82,8 @@ const avatarDialogVisible = ref(false)
 const avatarPreview = ref('')
 
 const goToHome = () => {
+  // 直接跳转到首页，不做任何检查
+  // 因为首页的路由守卫会处理权限问题
   router.push('/home')
 }
 // 使用Vuex store获取用户信息

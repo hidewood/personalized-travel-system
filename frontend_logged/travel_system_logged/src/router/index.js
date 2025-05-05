@@ -1,5 +1,6 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import UserCenter from '@/views/UserCenter.vue'
+import { ElMessage } from 'element-plus'
 
 const routes = [
   {
@@ -11,15 +12,18 @@ const routes = [
     path: '/home',
     name: 'Home',
     component: () => import('@/views/HomeView.vue'),
-    meta: { requiresAuth: true },
-    allowedRoles: ['user', 'guest']
+    meta: {
+      requiresAuth: true,
+      allowedRoles: ['user', 'guest']
+    }
   },
   {
     path: '/user-center',
     name: 'UserCenter',
     component: UserCenter,
     meta: {
-      requiresAuth: true // 需要登录才能访问
+      requiresAuth: true, // 需要登录才能访问
+      allowedRoles: ['user'] // 只允许注册用户访问，游客不能访问
     }
   },
   {
@@ -79,19 +83,55 @@ const router = createRouter({
 //   }
 // })
 router.beforeEach((to, from, next) => {
+  // 获取用户信息
   const userType = localStorage.getItem('userType')
-  const token = localStorage.getItem('authToken')
+  const token = localStorage.getItem('authToken') || localStorage.getItem('token')
+  const currentUser = localStorage.getItem('currentUser')
 
+  // 判断用户是否已登录
+  const isLoggedIn = !!currentUser || !!token || userType === 'guest'
+
+  console.log('路由守卫检查:', {
+    from: from.path,
+    to: to.path,
+    userType,
+    isLoggedIn,
+    requiresAuth: to.meta.requiresAuth,
+    allowedRoles: to.meta.allowedRoles
+  })
+
+  // 特殊处理：如果是从用户中心页面点击logo跳转到首页，直接允许
+  if (from.path === '/user-center' && to.path === '/home') {
+    console.log('从用户中心跳转到首页，直接放行')
+    return next()
+  }
+
+  // 需要认证的页面
   if (to.meta.requiresAuth) {
-    if (!userType || (!token && userType !== 'guest')) {
+    // 检查用户是否已登录
+    if (!isLoggedIn) {
+      console.log('用户未登录，重定向到登录页')
+      ElMessage.warning('请先登录后再访问此页面')
       return next('/')
     }
 
+    // 检查用户角色是否有权限访问
     if (to.meta.allowedRoles && !to.meta.allowedRoles.includes(userType)) {
-      return next('/403')
+      console.log('用户类型无权访问:', userType, '需要角色:', to.meta.allowedRoles)
+
+      // 如果是游客模式尝试访问个人中心，引导用户去登录
+      if (userType === 'guest' && to.name === 'UserCenter') {
+        console.log('游客尝试访问个人中心，重定向到登录页')
+        ElMessage.warning('游客模式无法访问个人中心，请先登录')
+        return next('/')
+      }
+
+      ElMessage.warning('您当前的用户类型无法访问此页面')
+      return next('/home')
     }
   }
 
+  // 其他情况放行
   next()
 })
 
