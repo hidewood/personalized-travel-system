@@ -49,6 +49,15 @@ const routes = [
     path: '/route',
     name: 'RoutePlan',
     component: () => import('@/views/RoutePlan.vue'),
+  },
+  {
+    path: '/location/:id',
+    name: 'LocationDetail',
+    component: () => import('@/views/LocationDetail.vue'),
+    props: true,
+    meta: {
+      title: '景点详情'
+    }
   }
 ]
 

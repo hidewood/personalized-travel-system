@@ -19,6 +19,19 @@ def get_locations():
     except Exception as e:
         return jsonify({'error': str(e)}), 500
 
+@location_bp.route('/<int:location_id>', methods=['GET'])
+def get_location(location_id):
+    """
+    Get location by ID
+    """
+    try:
+        location = Location.query.get(location_id)
+        if not location:
+            return jsonify({'error': 'Location not found'}), 404
+        return success(location.to_dict(), 'Location retrieved successfully')
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
 @location_bp.route('/recommend/<int:user_id>', methods=['GET'])
 def get_recommend_locations(user_id):
     """
