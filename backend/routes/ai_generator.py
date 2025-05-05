@@ -1,15 +1,11 @@
 # AI生成接口
 import time
 import json
-from flask import Blueprint, request, jsonify
+from flask import Blueprint, request, jsonify, current_app
 import os
 from utils.response import success, error
 from models.location import Location
 from models.article import Article
-
-# 由于导入路径问题，直接定义配置常量
-SUMMARY_MAX_LENGTH = 200
-PLAN_DETAIL_LEVEL = 'medium'  # 'simple', 'medium', 'detailed'
 
 ai_bp = Blueprint('ai', __name__)
 
@@ -197,9 +193,10 @@ def generate_travel_plan():
         """
 
         # 根据详细程度调整提示词
-        if PLAN_DETAIL_LEVEL == 'detailed':
+        plan_detail_level = current_app.config.get('PLAN_DETAIL_LEVEL', 'medium')
+        if plan_detail_level == 'detailed':
             prompt += "\n请提供非常详细的游览建议，包括景点特色、历史背景、推荐活动等。"
-        elif PLAN_DETAIL_LEVEL == 'simple':
+        elif plan_detail_level == 'simple':
             prompt += "\n请提供简洁的游览建议，重点突出必看景点和活动。"
 
         try:
@@ -345,7 +342,7 @@ def generate_article_summary():
             return error('No data provided')
 
         article_id = data.get('article_id')
-        max_length = data.get('max_length', SUMMARY_MAX_LENGTH)
+        max_length = data.get('max_length', current_app.config.get('SUMMARY_MAX_LENGTH', 200))
 
         if not article_id:
             return error('No article_id provided')
