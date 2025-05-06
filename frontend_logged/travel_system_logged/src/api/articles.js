@@ -1,0 +1,99 @@
+import axios from 'axios';
+
+// 文章相关API
+export const article = {
+  // 获取文章列表
+  getArticles(params) {
+    return axios.get('/api/articles', { params });
+  },
+
+  // 获取文章详情
+  getArticleById(id) {
+    return axios.get(`/api/articles/${id}`);
+  },
+
+  // 添加文章
+  addArticle(data) {
+    return axios.post('/api/articles', data);
+  },
+
+  // 更新文章
+  updateArticle(id, data) {
+    return axios.put(`/api/articles/${id}`, data);
+  },
+
+  // 删除文章
+  deleteArticle(id) {
+    return axios.delete(`/api/articles/${id}`);
+  },
+
+  // 搜索文章
+  searchArticlesByTitle(title) {
+    return axios.get('/api/articles/search', { params: { title } });
+  },
+
+  // 更新文章人气
+  updateArticlePopularity(id) {
+    return axios.post(`/api/articles/${id}/popularity`);
+  },
+
+  // 设置文章评分
+  setArticleScore(userId, articleId, score) {
+    return axios.post('/api/article-scores', { user_id: userId, article_id: articleId, score });
+  },
+
+  // 获取文章平均评分
+  getArticleAverageScore(articleId) {
+    return axios.get(`/api/articles/${articleId}/average-score`);
+  }
+};
+
+// 地点相关API
+export const location = {
+  // 获取所有地点
+  getAllLocations() {
+    return axios.get('/api/locations');
+  },
+
+  // 获取地点详情
+  getLocationById(id) {
+    return axios.get(`/api/locations/${id}`);
+  },
+
+  // 搜索地点
+  searchLocations(keyword) {
+    return axios.get('/api/locations/search', { params: { keyword } });
+  }
+};
+
+// 上传相关API
+export const upload = {
+  // 上传文章图片
+  uploadArticleImage(file) {
+    const formData = new FormData();
+    formData.append('image', file);
+    return axios.post('/api/uploads/article-images', formData, {
+      headers: {
+        'Content-Type': 'multipart/form-data'
+      }
+    });
+  }
+};
+
+// 收藏相关API
+export const favorite = {
+  // 添加收藏
+  addArticleFavorite(userId, articleId) {
+    return axios.post('/api/favorites', { user_id: userId, article_id: articleId });
+  },
+
+  // 移除收藏
+  removeArticleFavorite(userId, articleId) {
+    return axios.delete(`/api/favorites/${userId}/${articleId}`);
+  },
+
+  // 获取用户收藏列表
+  getUserFavorites(userId) {
+    return axios.get(`/api/users/${userId}/favorites`);
+  }
+};

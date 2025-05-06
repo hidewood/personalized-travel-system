@@ -8,6 +8,7 @@ from utils.response import success, error, unauthorized
 import json
 import os
 import uuid
+import traceback
 from werkzeug.utils import secure_filename
 
 article_bp = Blueprint('article', __name__)
@@ -597,6 +598,67 @@ def update_popularity(article_id):
     except Exception as e:
         db.session.rollback()
         return jsonify({'error': str(e)}), 500
+
+@article_bp.route('/user/<int:user_id>', methods=['GET'])
+def get_user_articles(user_id):
+    """
+    Get all articles by a specific user
+    """
+    try:
+        # 创建文章服务实例
+        article_service = ArticleService()
+
+        # Get query parameters
+        page = request.args.get('page', 1, type=int)
+        size = request.args.get('size', 10, type=int)
+
+        # Build query for user's articles
+        query = Article.query.filter_by(user_id=user_id)
+
+        # Apply sorting - newest first
+        query = query.order_by(Article.created_at.desc())
+
+        # Apply pagination
+        pagination = query.paginate(page=page, per_page=size, error_out=False)
+        articles = pagination.items
+
+        # Get location information
+        location_ids = [article.location_id for article in articles if article.location_id]
+        locations = {loc.location_id: loc for loc in Location.query.filter(Location.location_id.in_(location_ids)).all()} if location_ids else {}
+
+        # Build response
+        result = []
+        for article in articles:
+            # 解压文章内容
+            try:
+                huffman_codes = json.loads(article.huffman_codes) if article.huffman_codes else {}
+                content = article_service.decompress_text(article.content, huffman_codes) if article.content else ""
+            except Exception as e:
+                print(f"Error decompressing article {article.article_id}: {e}")
+                content = "内容解压失败"
+
+            result.append({
+                'article_id': article.article_id,
+                'user_id': article.user_id,
+                'title': article.title,
+                'content': content,  # 使用解压后的内容
+                'location_id': article.location_id,
+                'location_name': locations[article.location_id].name if article.location_id and article.location_id in locations else None,
+                'popularity': article.popularity,
+                'evaluation': article.evaluation,
+                'image_url': article.image_url,
+                'video_url': article.video_url,
+                'created_at': article.created_at.isoformat() if article.created_at else None,
+                'updated_at': article.updated_at.isoformat() if article.updated_at else None
+            })
+
+        return success(result, 'User articles retrieved successfully')
+
+    except Exception as e:
+        print(f"Error in get_user_articles: {e}")
+        import traceback
+        traceback.print_exc()
+        return error(str(e))
 
 @article_bp.route('/search_word', methods=['POST'])
 def search_word():

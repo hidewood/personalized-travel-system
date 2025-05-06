@@ -184,15 +184,36 @@ const handleLogin = async () => {
     console.log('登录响应:', response);
     const { token, user } = response.data;
 
-    // 保存token
+    // 保存token、用户ID和用户类型
     localStorage.setItem('token', token);
     localStorage.setItem('authToken', token); // 同时保存为authToken，确保兼容性
+    localStorage.setItem('userType', 'user'); // 设置用户类型为注册用户
+
+    // 保存用户ID
+    if (user && user.id) {
+      localStorage.setItem('userId', user.id);
+      console.log('已保存用户ID到localStorage:', user.id);
+    } else if (user && user.user_id) {
+      localStorage.setItem('userId', user.user_id);
+      console.log('已保存用户ID(user_id)到localStorage:', user.user_id);
+    }
+
+    // 保存完整的用户信息
+    localStorage.setItem('currentUser', JSON.stringify(user));
 
     ElMessage.success('登录成功');
     dialogVisible.value = false;
 
     // 发送登录成功事件
     emit('login-success', user);
+
+    // 打印调试信息
+    console.log('登录成功，用户信息和状态:', {
+      user,
+      token,
+      userType: localStorage.getItem('userType'),
+      authToken: localStorage.getItem('authToken')
+    });
 
     // 跳转到首页
     router.push('/home');
