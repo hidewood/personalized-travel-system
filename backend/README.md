@@ -47,7 +47,14 @@
    - 执行命令 pip install -r requirements.txt 安装项目依赖。(需要在虚拟环境下执行)
 
 3. 配置数据库
-   - 方法一：使用SQL文件直接导入（推荐）
+   
+   - 推荐方法：
+     在虚拟环境下运行命令
+     python .\scripts\recreate_database.py
+     但是该方法需要修改配置文件，将 DATABASE_URL 修改为你的数据库连接字符串，并修改密码。
+
+
+   - 方法一：使用SQL文件直接导入
      ```
      # 创建数据库
      mysql -u root -p -e "CREATE DATABASE travel_system CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
