@@ -194,21 +194,37 @@ def query_locations():
         return jsonify({'error': error_message}), 500
 
 @location_bp.route('/browse/<int:location_id>', methods=['POST'])
-def update_browse_count(location_id):
+@location_bp.route('/browse', methods=['POST'])
+def update_browse_count(location_id=None):
     """
     Update browse count for a location
+
+    Can be called in two ways:
+    1. POST /browse/<int:location_id> with user_id in request body
+    2. POST /browse with user_id and location_id in request body
     """
     try:
         data = request.get_json()
         user_id = data.get('user_id')
 
+        # If location_id is not in URL, get it from request body
+        if location_id is None:
+            location_id = data.get('location_id')
+            if not location_id:
+                return jsonify({'error': 'Missing location_id parameter'}), 400
+
         if not user_id:
             return jsonify({'error': 'Missing user_id parameter'}), 400
 
-        # Check if location exists
+        # Check if location and user exist
         location = Location.query.get(location_id)
+        user = User.query.get(user_id)
+
         if not location:
             return jsonify({'error': 'Location not found'}), 404
+
+        if not user:
+            return jsonify({'error': 'User not found'}), 404
 
         # Update browse count
         browse_count = LocationBrowseCount.query.filter_by(
@@ -255,163 +271,6 @@ def get_browse_count(location_id):
     except Exception as e:
         return jsonify({'error': str(e)}), 500
 
-@location_bp.route('/search', methods=['GET'])
-def search_locations():
-    """
-    Search locations by keyword
-    """
-    try:
-        keyword = request.args.get('keyword')
-        if not keyword:
-            return jsonify({'error': 'Missing keyword parameter'}), 400
+# 路由已合并到 /query 中，通过 keyword 参数搜索地点
 
-        print(f"Searching for keyword: {keyword}")
-
-        # 使用原生SQL查询以避免SQLAlchemy的复杂条件构建
-        sql_query = text("SELECT * FROM locations WHERE name LIKE :keyword OR keyword LIKE :keyword ORDER BY popularity DESC")
-        params = {'keyword': f"%{keyword}%"}
-
-        print(f"Executing SQL: {sql_query} with params: {params}")
-        result = db.session.execute(sql_query, params)
-
-        # 处理结果
-        locations = []
-        for row in result:
-            location = {
-                'location_id': row[0],
-                'name': row[1],
-                'type': row[2],
-                'keyword': row[3],
-                'popularity': row[4],
-                'evaluation': row[5]
-            }
-            locations.append(location)
-
-        print(f"Search returned {len(locations)} locations")
-
-        # 如果没有结果，尝试更宽松的搜索
-        if not locations:
-            print("No results found, trying more relaxed search...")
-
-            # 拆分关键词
-            keywords = keyword.split()
-            if keywords:
-                # 构建OR条件
-                keyword_conditions = []
-                params = {}
-
-                for i, kw in enumerate(keywords):
-                    if len(kw) >= 2:  # 只使用长度至少为2的关键词
-                        param_name = f"kw{i}"
-                        keyword_conditions.append(f"name LIKE :{param_name} OR keyword LIKE :{param_name}")
-                        params[param_name] = f"%{kw}%"
-
-                if keyword_conditions:
-                    # 重新构建查询
-                    sql_parts = ["SELECT * FROM locations WHERE"]
-                    sql_parts.append(" OR ".join(keyword_conditions))
-                    sql_parts.append("ORDER BY popularity DESC")
-                    sql_query = text(" ".join(sql_parts))
-
-                    print(f"Executing relaxed SQL: {sql_query} with params: {params}")
-                    result = db.session.execute(sql_query, params)
-
-                    # 处理结果
-                    locations = []
-                    for row in result:
-                        location = {
-                            'location_id': row[0],
-                            'name': row[1],
-                            'type': row[2],
-                            'keyword': row[3],
-                            'popularity': row[4],
-                            'evaluation': row[5]
-                        }
-                        locations.append(location)
-
-                    print(f"Relaxed search returned {len(locations)} locations")
-
-            # 如果仍然没有结果，返回热门地点
-            if not locations:
-                print("Still no results, returning top 10 popular locations")
-                sql_query = text("SELECT * FROM locations ORDER BY popularity DESC LIMIT 10")
-                result = db.session.execute(sql_query)
-
-                locations = []
-                for row in result:
-                    location = {
-                        'location_id': row[0],
-                        'name': row[1],
-                        'type': row[2],
-                        'keyword': row[3],
-                        'popularity': row[4],
-                        'evaluation': row[5]
-                    }
-                    locations.append(location)
-
-                print(f"Returned {len(locations)} popular locations")
-
-        return jsonify(locations), 200
-    except Exception as e:
-        import traceback
-        traceback.print_exc()
-        error_message = str(e)
-        print(f"Error in search_locations: {error_message}")
-        return jsonify({'error': error_message}), 500
-
-@location_bp.route('/browse', methods=['POST'])
-def update_browse_count_by_post():
-    """
-    Update location browse count
-    """
-    try:
-        data = request.get_json()
-
-        # 验证必要字段
-        if not data or not data.get('user_id') or not data.get('location_id'):
-            return jsonify({'error': 'Missing required fields'}), 400
-
-        user_id = data.get('user_id')
-        location_id = data.get('location_id')
-
-        # 检查用户和地点是否存在
-        user = User.query.get(user_id)
-        location = Location.query.get(location_id)
-
-        if not user or not location:
-            return jsonify({'error': 'User or location not found'}), 404
-
-        # 查找或创建浏览记录
-        browse_count = LocationBrowseCount.query.filter_by(
-            user_id=user_id,
-            location_id=location_id
-        ).first()
-
-        if browse_count:
-            # 更新现有记录
-            browse_count.count += 1
-        else:
-            # 创建新记录
-            browse_count = LocationBrowseCount(
-                user_id=user_id,
-                location_id=location_id,
-                count=1
-            )
-            db.session.add(browse_count)
-
-        # 添加浏览历史记录
-        browse_history = LocationBrowseHistory(
-            user_id=user_id,
-            location_id=location_id
-        )
-        db.session.add(browse_history)
-
-        # 更新地点人气
-        location.popularity += 1
-
-        db.session.commit()
-
-        return success({}, 'Browse count updated successfully')
-    except Exception as e:
-        db.session.rollback()
-        return jsonify({'error': str(e)}), 500
+# 路由已合并到 /browse/<int:location_id> 中，通过请求体参数获取 user_id

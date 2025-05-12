@@ -214,8 +214,14 @@ def get_article(article_id):
     """
     Get article by ID
     Equivalent to Java's ArticleController.getArticle()
+
+    Query parameters:
+    - content_only: If set to 'true', only returns the article content
     """
     try:
+        # Check if only content is requested
+        content_only = request.args.get('content_only', 'false').lower() == 'true'
+
         # Initialize service
         service = ArticleService()
 
@@ -224,33 +230,17 @@ def get_article(article_id):
 
         if not article:
             return error('Article not found', 404)
+
+        # If only content is requested, return only the content
+        if content_only:
+            return success({'content': article['content']}, 'Article content retrieved successfully')
 
         return success(article, 'Article retrieved successfully')
 
     except Exception as e:
         return error(str(e))
 
-@article_bp.route('/content/<int:article_id>', methods=['GET'])
-def get_article_content(article_id):
-    """
-    Get article content by ID
-    Equivalent to Java's ArticleController.getContent()
-    """
-    try:
-        # Initialize service
-        service = ArticleService()
-
-        # Get article
-        article = service.get_article(article_id)
-
-        if not article:
-            return error('Article not found', 404)
-
-        # Return only the content
-        return success({'content': article['content']}, 'Article content retrieved successfully')
-
-    except Exception as e:
-        return error(str(e))
+# 路由已合并到 get_article 中，通过 content_only 参数控制是否只返回内容
 
 @article_bp.route('/<int:article_id>', methods=['DELETE'])
 def delete_article(article_id):
@@ -355,91 +345,7 @@ def update_article(article_id):
         db.session.rollback()
         return error(str(e))
 
-@article_bp.route('/recommend/<int:user_id>', methods=['GET'])
-def recommend_articles(user_id):
-    """
-    Recommend articles for a user
-    """
-    try:
-        # Get all article scores
-        article_scores = ArticleScore.query.all()
-
-        # Create user-item-rating map for collaborative filtering
-        user_item_ratings = {}
-        for score in article_scores:
-            if score.user_id not in user_item_ratings:
-                user_item_ratings[score.user_id] = {}
-            user_item_ratings[score.user_id][score.article_id] = int(score.score)
-
-        recommended_articles = []
-
-        # If user has ratings and there are other users with ratings, use collaborative filtering
-        if user_id in user_item_ratings and len(user_item_ratings) > 1:
-            from utils.user_based_cf import UserBasedCF
-
-            # Get recommendations using collaborative filtering
-            cf = UserBasedCF(user_item_ratings)
-            cf_recommendations = cf.recommend(user_id)
-
-            # Get recommended articles
-            if cf_recommendations:
-                article_ids = [rec[0] for rec in cf_recommendations]
-                cf_articles = Article.query.filter(Article.article_id.in_(article_ids)).all()
-                recommended_articles.extend(cf_articles)
-
-        # If not enough recommendations from CF, add articles from user's browsed locations
-        if len(recommended_articles) < 10:
-            from models.location import LocationBrowseCount
-
-            # Get user's location browse history
-            browse_counts = LocationBrowseCount.query.filter_by(user_id=user_id).order_by(
-                LocationBrowseCount.count.desc()).limit(5).all()
-
-            location_ids = [bc.location_id for bc in browse_counts]
-
-            # Get articles from these locations
-            if location_ids:
-                existing_ids = [article.article_id for article in recommended_articles]
-                location_articles = Article.query.filter(
-                    Article.location_id.in_(location_ids),
-                    ~Article.article_id.in_(existing_ids)
-                ).order_by(Article.popularity.desc()).limit(10 - len(recommended_articles)).all()
-
-                recommended_articles.extend(location_articles)
-
-        # If still not enough articles, add popular ones
-        if len(recommended_articles) < 10:
-            existing_ids = [article.article_id for article in recommended_articles]
-
-            popular_articles = Article.query.filter(
-                ~Article.article_id.in_(existing_ids)
-            ).order_by(Article.popularity.desc()).limit(10 - len(recommended_articles)).all()
-
-            recommended_articles.extend(popular_articles)
-
-        # Get user and location information
-        user_ids = [article.user_id for article in recommended_articles]
-        location_ids = [article.location_id for article in recommended_articles if article.location_id]
-
-        users = {user.user_id: user for user in User.query.filter(User.user_id.in_(user_ids)).all()}
-        locations = {loc.location_id: loc for loc in Location.query.filter(Location.location_id.in_(location_ids)).all()}
-
-        # Build response
-        result = []
-        for article in recommended_articles:
-            result.append({
-                'article_id': article.article_id,
-                'username': users[article.user_id].username if article.user_id in users else None,
-                'title': article.title,
-                'location_name': locations[article.location_id].name if article.location_id and article.location_id in locations else None,
-                'popularity': article.popularity,
-                'evaluation': article.evaluation
-            })
-
-        return jsonify(result), 200
-
-    except Exception as e:
-        return jsonify({'error': str(e)}), 500
+# 路由已合并到 /recommend/articles/all 中，提供更完整的协同过滤推荐功能
 
 @article_bp.route('/search', methods=['GET'])
 def search_articles():
@@ -488,94 +394,9 @@ def search_articles():
     except Exception as e:
         return error(str(e))
 
-@article_bp.route('/getArticleByTitle', methods=['GET'])
-def get_article_by_title():
-    """
-    Get articles by title
-    Equivalent to Java's ArticleController.getArticleByTitle()
-    """
-    try:
-        title = request.args.get('title')
+# 路由已合并到 /article/search 中，通过 title 参数搜索文章
 
-        if not title:
-            return jsonify({'error': 'Missing title parameter'}), 400
-
-        # Search by title
-        articles = Article.query.filter(Article.title.like(f'%{title}%')).all()
-
-        # Get user and location information
-        user_ids = [article.user_id for article in articles]
-        location_ids = [article.location_id for article in articles]
-
-        users = {user.user_id: user for user in User.query.filter(User.user_id.in_(user_ids)).all()}
-        locations = {loc.location_id: loc for loc in Location.query.filter(Location.location_id.in_(location_ids)).all()}
-
-        # Build response
-        result = []
-        for article in articles:
-            result.append({
-                'article_id': article.article_id,
-                'username': users[article.user_id].username if article.user_id in users else None,
-                'title': article.title,
-                'location_name': locations[article.location_id].name if article.location_id in locations else None,
-                'popularity': article.popularity,
-                'evaluation': article.evaluation
-            })
-
-        if not result:
-            return jsonify({'error': 'No such article'}), 404
-
-        return jsonify(result), 200
-
-    except Exception as e:
-        return jsonify({'error': str(e)}), 500
-
-@article_bp.route('/getArticleByLocation', methods=['GET'])
-def get_article_by_location():
-    """
-    Get articles by location
-    Equivalent to Java's ArticleController.getArticleByLocation()
-    """
-    try:
-        location_name = request.args.get('location')
-
-        if not location_name:
-            return jsonify({'error': 'Missing location parameter'}), 400
-
-        # Search by location
-        locations = Location.query.filter(Location.name.like(f'%{location_name}%')).all()
-
-        if not locations:
-            return jsonify({'error': 'No such location'}), 404
-
-        location_ids = [location.location_id for location in locations]
-        articles = Article.query.filter(Article.location_id.in_(location_ids)).all()
-
-        # Get user and location information
-        user_ids = [article.user_id for article in articles]
-
-        users = {user.user_id: user for user in User.query.filter(User.user_id.in_(user_ids)).all()}
-        locations = {loc.location_id: loc for loc in Location.query.filter(Location.location_id.in_(location_ids)).all()}
-
-        # Build response
-        result = []
-        for article in articles:
-            result.append({
-                'article_id': article.article_id,
-                'username': users[article.user_id].username if article.user_id in users else None,
-                'title': article.title,
-                'location_name': locations[article.location_id].name if article.location_id in locations else None,
-                'popularity': article.popularity,
-                'evaluation': article.evaluation
-            })
-
-        if not result:
-            return jsonify({'error': 'No articles for this location'}), 404
-
-        return jsonify(result), 200
-
-    except Exception as e:
-        return jsonify({'error': str(e)}), 500
+# 路由已合并到 /article/search 中，通过 location 参数搜索文章
 
 @article_bp.route('/update_popularity/<int:article_id>', methods=['POST'])
 def update_popularity(article_id):
@@ -660,44 +481,4 @@ def get_user_articles(user_id):
         traceback.print_exc()
         return error(str(e))
 
-@article_bp.route('/search_word', methods=['POST'])
-def search_word():
-    """
-    Search for a word in article content
-    """
-    try:
-        data = request.get_json()
-
-        # Validate required fields
-        if not data:
-            return jsonify({'error': 'No data provided'}), 400
-
-        text = data.get('text')
-        word = data.get('word')
-
-        if not text or not word:
-            return jsonify({'error': 'Missing required fields'}), 400
-
-        # Import Boyer-Moore algorithm
-        from utils.boyer_moore_chinese import BoyerMooreChinese
-
-        # Search for word in text
-        boyer_moore = BoyerMooreChinese(word)
-        positions = boyer_moore.search_all(text)
-
-        if not positions:
-            return jsonify({'error': 'No such word'}), 404
-
-        # Build response
-        result = []
-        word_length = len(word)
-        for pos in positions:
-            result.append({
-                'start': pos,
-                'end': pos + word_length
-            })
-
-        return jsonify(result), 200
-
-    except Exception as e:
-        return jsonify({'error': str(e)}), 500
+# 此功能在前端实现更合适，已移除
