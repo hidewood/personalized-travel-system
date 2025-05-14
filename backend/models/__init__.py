@@ -4,7 +4,8 @@ Import all models here for easy access
 """
 # Import models
 from .user import User
-from .location import Location, LocationBrowseCount
+from .location import Location
+from .location_browse_count import LocationBrowseCount
 from .article import Article, ArticleScore
 from .path_planning import Vertex, Edge
 from .location_favorite import LocationFavorite

@@ -9,7 +9,8 @@ from collections import Counter, defaultdict
 import time
 import math
 import random
-from models.location import Location, LocationBrowseCount
+from models.location import Location
+from models.location_browse_count import LocationBrowseCount
 from models.location_browse import LocationBrowseHistory
 from models.user import User
 from models.article import Article, ArticleScore

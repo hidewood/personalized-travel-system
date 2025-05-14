@@ -1,5 +1,6 @@
 from flask import Blueprint, request, jsonify
-from models.location import Location, LocationBrowseCount
+from models.location import Location
+from models.location_browse_count import LocationBrowseCount
 from models.user import User
 from models.location_browse import LocationBrowseHistory
 from utils.database import db

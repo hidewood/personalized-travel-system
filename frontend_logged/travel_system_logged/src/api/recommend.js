@@ -121,3 +121,47 @@ export function getAdvancedHybridRecommendations(data) {
     data
   });
 }
+
+/**
+ * 获取"为您推荐"的景点
+ * @param {Object} data - 请求数据
+ * @param {boolean} data.is_guest - 是否是游客模式
+ * @param {number} [data.user_id] - 用户ID（登录模式下必须）
+ * @returns {Promise} - 返回推荐结果的Promise
+ */
+export function getForYouRecommendations(data) {
+  return request({
+    url: '/api/recommend',
+    method: 'post',
+    data
+  });
+}
+
+/**
+ * 获取所有景点（按热度排序）
+ * @param {Object} params - 请求参数
+ * @param {number} [params.limit] - 返回结果数量限制
+ * @param {number} [params.type] - 地点类型筛选，不提供则返回所有类型
+ * @returns {Promise} - 返回所有景点的Promise
+ */
+export function getAllLocationsByPopularity(params) {
+  return request({
+    url: '/api/recommend/all-locations',
+    method: 'get',
+    params
+  });
+}
+
+/**
+ * 刷新推荐系统缓存
+ * @param {Object} data - 请求数据
+ * @param {boolean} [data.force=false] - 是否强制刷新
+ * @returns {Promise} - 返回刷新结果的Promise
+ */
+export function refreshRecommendationCache(data) {
+  return request({
+    url: '/api/advanced-recommend/refresh-cache',
+    method: 'post',
+    data
+  });
+}

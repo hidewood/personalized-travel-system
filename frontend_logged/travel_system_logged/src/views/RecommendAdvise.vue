@@ -147,7 +147,9 @@ import {
 import {
   getPopularRecommendations, getTopRatedRecommendations,
   getContentRecommendations, getCollaborativeRecommendations,
-  getHybridRecommendations, getAdvancedHybridRecommendations
+  getHybridRecommendations, getAdvancedHybridRecommendations,
+  getForYouRecommendations, getAllLocationsByPopularity,
+  refreshRecommendationCache
 } from '@/api/recommend';
 import { updateLocationBrowseCount } from '@/api/location';
 import { useStore } from 'vuex';
@@ -272,25 +274,23 @@ const fetchRecommendations = async () => {
       case 'smart':
         // 智能推荐：根据用户登录状态选择不同的推荐方式
         if (userId) {
-          // 用户已登录，使用协同过滤推荐
-          response = await getCollaborativeRecommendations({
-            user_id: userId,
-            limit: 50
+          // 用户已登录，使用"为您推荐"API
+          response = await getForYouRecommendations({
+            is_guest: false,
+            user_id: userId
           });
         } else {
-          // 用户未登录，使用热门推荐
-          response = await getPopularRecommendations({
-            limit: 50
-            // 移除type参数，获取所有类型的地点
+          // 用户未登录，使用游客模式的"为您推荐"API
+          response = await getForYouRecommendations({
+            is_guest: true
           });
         }
         break;
 
       case 'all':
-        // 获取所有地点，不进行推荐排序
-        response = await getPopularRecommendations({
-          limit: 300, // 增加limit参数，获取更多地点
-          sortOrder: 0 // 确保按照热度排序
+        // 获取所有地点，按照热度排序
+        response = await getAllLocationsByPopularity({
+          limit: 300 // 增加limit参数，获取更多地点
           // 移除type参数，获取所有类型的地点
         });
         break;
@@ -552,19 +552,22 @@ const handleConfirmFilter = async () => {
     if (recommendationType.value === 'smart') {
       // 智能推荐：根据用户登录状态选择不同的推荐方式
       if (userId) {
-        // 用户已登录，使用协同过滤推荐
-        response = await getCollaborativeRecommendations({
+        // 用户已登录，使用"为您推荐"API
+        response = await getForYouRecommendations({
+          is_guest: false,
           user_id: userId,
-          limit: 50,
           keyword: queryParams.keyword
         });
       } else {
-        // 用户未登录，使用热门推荐
-        response = await getPopularRecommendations(queryParams);
+        // 用户未登录，使用游客模式的"为您推荐"API
+        response = await getForYouRecommendations({
+          is_guest: true,
+          keyword: queryParams.keyword
+        });
       }
     } else if (recommendationType.value === 'all') {
       // 获取所有地点
-      response = await getPopularRecommendations({
+      response = await getAllLocationsByPopularity({
         ...queryParams,
         limit: 300 // 增加limit参数，获取更多地点
       });
@@ -754,6 +757,24 @@ const getRecommendationReason = (item) => {
   }
 };
 
+// 刷新推荐系统缓存
+const refreshCache = async (force = false) => {
+  try {
+    isLoading.value = true;
+    const response = await refreshRecommendationCache({ force });
+    if (response.code === 0) {
+      ElMessage.success('推荐系统缓存已刷新');
+    } else {
+      ElMessage.warning(response.message || '刷新缓存失败');
+    }
+  } catch (error) {
+    console.error('刷新缓存出错:', error);
+    ElMessage.error('刷新缓存时发生错误');
+  } finally {
+    isLoading.value = false;
+  }
+};
+
 // 组件挂载时执行
 onMounted(async () => {
   // 检查登录状态
@@ -768,6 +789,9 @@ onMounted(async () => {
       console.warn('无法获取用户ID:', error);
     }
   }
+
+  // 刷新缓存（不强制）
+  await refreshCache(false);
 
   // 获取初始数据
   fetchRecommendations();
