@@ -32,6 +32,78 @@ def refresh_cache():
         traceback.print_exc()
         return error(f'Error refreshing cache: {str(e)}')
 
+@advanced_recommend_bp.route('/popularity', methods=['GET'])
+def get_popular_locations():
+    """
+    Get popular locations using efficient algorithms
+    """
+    try:
+        # Get query parameters
+        limit = request.args.get('limit', default=10, type=int)
+        location_type = request.args.get('type', default=None, type=int)
+
+        # Get recommendation system from factory
+        recommendation_system = RecommendationFactory.get_algorithm_recommendation_system()
+
+        # Get recommendations
+        start_time = time.time()
+        recommendations = recommendation_system.get_popular_locations(limit=limit, location_type=location_type)
+        elapsed_time = time.time() - start_time
+
+        # Convert to response format
+        result = []
+        for location_id, score in recommendations:
+            location = recommendation_system.locations.get(location_id)
+            if location:
+                location_dict = location.to_dict()
+                location_dict['popularity_score'] = round(score, 2)
+                result.append(location_dict)
+
+        return success({
+            'recommendations': result,
+            'elapsed_time': f'{elapsed_time:.2f} seconds'
+        }, 'Popular locations retrieved successfully')
+    except Exception as e:
+        import traceback
+        traceback.print_exc()
+        return error(f'Error retrieving popular locations: {str(e)}')
+
+@advanced_recommend_bp.route('/rating', methods=['GET'])
+def get_top_rated_locations():
+    """
+    Get top rated locations using efficient algorithms
+    """
+    try:
+        # Get query parameters
+        limit = request.args.get('limit', default=10, type=int)
+        location_type = request.args.get('type', default=None, type=int)
+
+        # Get recommendation system from factory
+        recommendation_system = RecommendationFactory.get_algorithm_recommendation_system()
+
+        # Get recommendations
+        start_time = time.time()
+        recommendations = recommendation_system.get_top_rated_locations(limit=limit, location_type=location_type)
+        elapsed_time = time.time() - start_time
+
+        # Convert to response format
+        result = []
+        for location_id, score in recommendations:
+            location = recommendation_system.locations.get(location_id)
+            if location:
+                location_dict = location.to_dict()
+                location_dict['rating_score'] = round(score, 2)
+                result.append(location_dict)
+
+        return success({
+            'recommendations': result,
+            'elapsed_time': f'{elapsed_time:.2f} seconds'
+        }, 'Top rated locations retrieved successfully')
+    except Exception as e:
+        import traceback
+        traceback.print_exc()
+        return error(f'Error retrieving top rated locations: {str(e)}')
+
 @advanced_recommend_bp.route('/collaborative', methods=['POST'])
 def get_collaborative_recommendations():
     """
@@ -192,7 +264,7 @@ def get_hybrid_recommendations():
         traceback.print_exc()
         return error(f'Error retrieving hybrid recommendations: {str(e)}')
 
-@advanced_recommend_bp.route('/similar-users', methods=['POST'])
+@advanced_recommend_bp.route('/similar_users', methods=['POST'])
 def get_similar_users():
     """
     Get users similar to the given user
@@ -244,6 +316,164 @@ def get_similar_users():
         import traceback
         traceback.print_exc()
         return error(f'Error retrieving similar users: {str(e)}')
+
+@advanced_recommend_bp.route('/all-locations', methods=['POST'])
+def get_all_locations_with_collaborative():
+    """
+    Get all locations sorted by collaborative filtering score
+    """
+    try:
+        data = request.get_json()
+
+        if not data or 'user_id' not in data:
+            return error('Missing user_id parameter')
+
+        user_id = data['user_id']
+        limit = data.get('limit', 100)
+
+        # Get recommendation system from factory
+        recommendation_system = RecommendationFactory.get_algorithm_recommendation_system()
+
+        # Check if user exists
+        if user_id not in recommendation_system.users:
+            return error('User not found')
+
+        # Get recommendations
+        start_time = time.time()
+        recommendations = recommendation_system.get_all_locations_with_collaborative(user_id, limit=limit)
+        elapsed_time = time.time() - start_time
+
+        # Convert to response format
+        result = []
+        for location_id, score in recommendations:
+            location = recommendation_system.locations.get(location_id)
+            if location:
+                location_dict = location.to_dict()
+                location_dict['score'] = round(score, 2)
+                result.append(location_dict)
+
+        return success({
+            'recommendations': result,
+            'elapsed_time': f'{elapsed_time:.2f} seconds'
+        }, 'All locations retrieved successfully')
+    except Exception as e:
+        import traceback
+        traceback.print_exc()
+        return error(f'Error retrieving all locations: {str(e)}')
+
+@advanced_recommend_bp.route('/articles/popular', methods=['GET'])
+def get_popular_articles():
+    """
+    Get popular articles using efficient algorithms
+    """
+    try:
+        # Get query parameters
+        limit = request.args.get('limit', default=10, type=int)
+
+        # Get recommendation system from factory
+        recommendation_system = RecommendationFactory.get_algorithm_recommendation_system()
+
+        # Get recommendations
+        start_time = time.time()
+        recommendations = recommendation_system.get_popular_articles(limit=limit)
+        elapsed_time = time.time() - start_time
+
+        # Convert to response format
+        result = []
+        for article_id, score in recommendations:
+            article = recommendation_system.articles.get(article_id)
+            if article:
+                article_dict = article.to_dict()
+                article_dict['popularity_score'] = round(score, 2)
+                result.append(article_dict)
+
+        return success({
+            'recommendations': result,
+            'elapsed_time': f'{elapsed_time:.2f} seconds'
+        }, 'Popular articles retrieved successfully')
+    except Exception as e:
+        import traceback
+        traceback.print_exc()
+        return error(f'Error retrieving popular articles: {str(e)}')
+
+@advanced_recommend_bp.route('/articles/rating', methods=['GET'])
+def get_top_rated_articles():
+    """
+    Get top rated articles using efficient algorithms
+    """
+    try:
+        # Get query parameters
+        limit = request.args.get('limit', default=10, type=int)
+
+        # Get recommendation system from factory
+        recommendation_system = RecommendationFactory.get_algorithm_recommendation_system()
+
+        # Get recommendations
+        start_time = time.time()
+        recommendations = recommendation_system.get_top_rated_articles(limit=limit)
+        elapsed_time = time.time() - start_time
+
+        # Convert to response format
+        result = []
+        for article_id, score in recommendations:
+            article = recommendation_system.articles.get(article_id)
+            if article:
+                article_dict = article.to_dict()
+                article_dict['rating_score'] = round(score, 2)
+                result.append(article_dict)
+
+        return success({
+            'recommendations': result,
+            'elapsed_time': f'{elapsed_time:.2f} seconds'
+        }, 'Top rated articles retrieved successfully')
+    except Exception as e:
+        import traceback
+        traceback.print_exc()
+        return error(f'Error retrieving top rated articles: {str(e)}')
+
+@advanced_recommend_bp.route('/articles/all', methods=['POST'])
+def get_all_articles_with_collaborative():
+    """
+    Get all articles sorted by collaborative filtering score
+    """
+    try:
+        data = request.get_json()
+
+        if not data or 'user_id' not in data:
+            return error('Missing user_id parameter')
+
+        user_id = data['user_id']
+        limit = data.get('limit', 100)
+
+        # Get recommendation system from factory
+        recommendation_system = RecommendationFactory.get_algorithm_recommendation_system()
+
+        # Check if user exists
+        if user_id not in recommendation_system.users:
+            return error('User not found')
+
+        # Get recommendations
+        start_time = time.time()
+        recommendations = recommendation_system.get_collaborative_article_recommendations(user_id, limit=limit)
+        elapsed_time = time.time() - start_time
+
+        # Convert to response format
+        result = []
+        for article_id, score in recommendations:
+            article = recommendation_system.articles.get(article_id)
+            if article:
+                article_dict = article.to_dict()
+                article_dict['score'] = round(score, 2)
+                result.append(article_dict)
+
+        return success({
+            'recommendations': result,
+            'elapsed_time': f'{elapsed_time:.2f} seconds'
+        }, 'All articles retrieved successfully')
+    except Exception as e:
+        import traceback
+        traceback.print_exc()
+        return error(f'Error retrieving all articles: {str(e)}')
 
 @advanced_recommend_bp.route('/performance-comparison', methods=['POST'])
 def performance_comparison():

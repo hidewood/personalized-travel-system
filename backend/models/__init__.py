@@ -7,6 +7,7 @@ from .user import User
 from .location import Location, LocationBrowseCount
 from .article import Article, ArticleScore
 from .path_planning import Vertex, Edge
+from .location_favorite import LocationFavorite
 
 # Export all models
 __all__ = [
@@ -16,5 +17,6 @@ __all__ = [
     'Article',
     'ArticleScore',
     'Vertex',
-    'Edge'
+    'Edge',
+    'LocationFavorite'
 ]

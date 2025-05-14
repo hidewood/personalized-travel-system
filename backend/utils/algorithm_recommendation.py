@@ -9,7 +9,8 @@ from collections import Counter, defaultdict
 import time
 import math
 import random
-from models.location import Location, LocationBrowseHistory, LocationBrowseCount
+from models.location import Location, LocationBrowseCount
+from models.location_browse import LocationBrowseHistory
 from models.user import User
 from models.article import Article, ArticleScore
 from utils.database import db
@@ -128,26 +129,229 @@ class AlgorithmRecommendationSystem:
             self.user_article_scores[score.user_id][score.article_id] = score.score
 
     def _create_sorted_lists(self):
-        """Create sorted lists for quick access"""
-        # Sort locations by popularity
-        self.locations_by_popularity = [(loc_id, loc.popularity or 0)
-                                       for loc_id, loc in self.locations.items()]
-        self.locations_by_popularity.sort(key=lambda x: x[1], reverse=True)
+        """Create sorted lists for quick access using heap for optimization"""
+        # For a system with ~200 locations, we'll use a more efficient approach
+        # Pre-allocate max heap size (50 is more than enough for top-k queries)
+        max_heap_size = 50
 
-        # Sort locations by rating
-        self.locations_by_rating = [(loc_id, loc.evaluation or 0)
-                                   for loc_id, loc in self.locations.items()]
-        self.locations_by_rating.sort(key=lambda x: x[1], reverse=True)
+        # Use heapq for locations by popularity (more efficient for top-k)
+        popularity_heap = []
+        for loc_id, loc in self.locations.items():
+            popularity = loc.popularity or 0
+            # Use negative popularity for max heap (heapq is min heap by default)
+            item = (-popularity, loc_id)
+            if len(popularity_heap) < max_heap_size:
+                heapq.heappush(popularity_heap, item)
+            elif item < popularity_heap[0]:  # Only replace if better
+                heapq.heappushpop(popularity_heap, item)
 
-        # Sort articles by popularity
-        self.articles_by_popularity = [(art_id, art.popularity or 0)
-                                      for art_id, art in self.articles.items()]
-        self.articles_by_popularity.sort(key=lambda x: x[1], reverse=True)
+        # Convert heap to sorted list (negate back the popularity)
+        self.locations_by_popularity = [(loc_id, -pop) for pop, loc_id in sorted(popularity_heap)]
 
-        # Sort articles by rating
-        self.articles_by_rating = [(art_id, art.evaluation or 0)
-                                  for art_id, art in self.articles.items()]
-        self.articles_by_rating.sort(key=lambda x: x[1], reverse=True)
+        # Use heapq for locations by rating
+        rating_heap = []
+        for loc_id, loc in self.locations.items():
+            rating = loc.evaluation or 0
+            # Use negative rating for max heap
+            item = (-rating, loc_id)
+            if len(rating_heap) < max_heap_size:
+                heapq.heappush(rating_heap, item)
+            elif item < rating_heap[0]:  # Only replace if better
+                heapq.heappushpop(rating_heap, item)
+
+        # Convert heap to sorted list
+        self.locations_by_rating = [(loc_id, -rating) for rating, loc_id in sorted(rating_heap)]
+
+        # Use heapq for articles by popularity
+        article_pop_heap = []
+        for art_id, art in self.articles.items():
+            popularity = art.popularity or 0
+            # Use negative popularity for max heap
+            item = (-popularity, art_id)
+            if len(article_pop_heap) < max_heap_size:
+                heapq.heappush(article_pop_heap, item)
+            elif item < article_pop_heap[0]:  # Only replace if better
+                heapq.heappushpop(article_pop_heap, item)
+
+        # Convert heap to sorted list
+        self.articles_by_popularity = [(art_id, -pop) for pop, art_id in sorted(article_pop_heap)]
+
+        # Use heapq for articles by rating
+        article_rating_heap = []
+        for art_id, art in self.articles.items():
+            rating = art.evaluation or 0
+            # Use negative rating for max heap
+            item = (-rating, art_id)
+            if len(article_rating_heap) < max_heap_size:
+                heapq.heappush(article_rating_heap, item)
+            elif item < article_rating_heap[0]:  # Only replace if better
+                heapq.heappushpop(article_rating_heap, item)
+
+        # Convert heap to sorted list
+        self.articles_by_rating = [(art_id, -rating) for rating, art_id in sorted(article_rating_heap)]
+
+    # ===== Incremental Update Methods =====
+
+    def update_location_popularity(self, location_id: int, new_popularity: float) -> None:
+        """
+        Update a location's popularity and maintain sorted lists without full resorting
+
+        Args:
+            location_id: Location ID to update
+            new_popularity: New popularity value
+        """
+        # Check if location exists
+        if location_id not in self.locations:
+            return
+
+        # Update location object
+        self.locations[location_id].popularity = new_popularity
+
+        # Update sorted list
+        max_heap_size = len(self.locations_by_popularity)
+
+        # Remove existing entry if present
+        for i, (loc_id, _) in enumerate(self.locations_by_popularity):
+            if loc_id == location_id:
+                self.locations_by_popularity.pop(i)
+                break
+
+        # Add new entry in correct position (using binary search for efficiency)
+        # We'll use a simple approach for small datasets
+        inserted = False
+        for i, (loc_id, pop) in enumerate(self.locations_by_popularity):
+            if new_popularity > pop:
+                self.locations_by_popularity.insert(i, (location_id, new_popularity))
+                inserted = True
+                break
+
+        # If not inserted and list is not full, append to end
+        if not inserted and len(self.locations_by_popularity) < max_heap_size:
+            self.locations_by_popularity.append((location_id, new_popularity))
+
+        # Trim if needed
+        if len(self.locations_by_popularity) > max_heap_size:
+            self.locations_by_popularity = self.locations_by_popularity[:max_heap_size]
+
+    def update_location_rating(self, location_id: int, new_rating: float) -> None:
+        """
+        Update a location's rating and maintain sorted lists without full resorting
+
+        Args:
+            location_id: Location ID to update
+            new_rating: New rating value
+        """
+        # Check if location exists
+        if location_id not in self.locations:
+            return
+
+        # Update location object
+        self.locations[location_id].evaluation = new_rating
+
+        # Update sorted list
+        max_heap_size = len(self.locations_by_rating)
+
+        # Remove existing entry if present
+        for i, (loc_id, _) in enumerate(self.locations_by_rating):
+            if loc_id == location_id:
+                self.locations_by_rating.pop(i)
+                break
+
+        # Add new entry in correct position
+        inserted = False
+        for i, (loc_id, rating) in enumerate(self.locations_by_rating):
+            if new_rating > rating:
+                self.locations_by_rating.insert(i, (location_id, new_rating))
+                inserted = True
+                break
+
+        # If not inserted and list is not full, append to end
+        if not inserted and len(self.locations_by_rating) < max_heap_size:
+            self.locations_by_rating.append((location_id, new_rating))
+
+        # Trim if needed
+        if len(self.locations_by_rating) > max_heap_size:
+            self.locations_by_rating = self.locations_by_rating[:max_heap_size]
+
+    def update_article_popularity(self, article_id: int, new_popularity: float) -> None:
+        """
+        Update an article's popularity and maintain sorted lists without full resorting
+
+        Args:
+            article_id: Article ID to update
+            new_popularity: New popularity value
+        """
+        # Check if article exists
+        if article_id not in self.articles:
+            return
+
+        # Update article object
+        self.articles[article_id].popularity = new_popularity
+
+        # Update sorted list
+        max_heap_size = len(self.articles_by_popularity)
+
+        # Remove existing entry if present
+        for i, (art_id, _) in enumerate(self.articles_by_popularity):
+            if art_id == article_id:
+                self.articles_by_popularity.pop(i)
+                break
+
+        # Add new entry in correct position
+        inserted = False
+        for i, (art_id, pop) in enumerate(self.articles_by_popularity):
+            if new_popularity > pop:
+                self.articles_by_popularity.insert(i, (article_id, new_popularity))
+                inserted = True
+                break
+
+        # If not inserted and list is not full, append to end
+        if not inserted and len(self.articles_by_popularity) < max_heap_size:
+            self.articles_by_popularity.append((article_id, new_popularity))
+
+        # Trim if needed
+        if len(self.articles_by_popularity) > max_heap_size:
+            self.articles_by_popularity = self.articles_by_popularity[:max_heap_size]
+
+    def update_article_rating(self, article_id: int, new_rating: float) -> None:
+        """
+        Update an article's rating and maintain sorted lists without full resorting
+
+        Args:
+            article_id: Article ID to update
+            new_rating: New rating value
+        """
+        # Check if article exists
+        if article_id not in self.articles:
+            return
+
+        # Update article object
+        self.articles[article_id].evaluation = new_rating
+
+        # Update sorted list
+        max_heap_size = len(self.articles_by_rating)
+
+        # Remove existing entry if present
+        for i, (art_id, _) in enumerate(self.articles_by_rating):
+            if art_id == article_id:
+                self.articles_by_rating.pop(i)
+                break
+
+        # Add new entry in correct position
+        inserted = False
+        for i, (art_id, rating) in enumerate(self.articles_by_rating):
+            if new_rating > rating:
+                self.articles_by_rating.insert(i, (article_id, new_rating))
+                inserted = True
+                break
+
+        # If not inserted and list is not full, append to end
+        if not inserted and len(self.articles_by_rating) < max_heap_size:
+            self.articles_by_rating.append((article_id, new_rating))
+
+        # Trim if needed
+        if len(self.articles_by_rating) > max_heap_size:
+            self.articles_by_rating = self.articles_by_rating[:max_heap_size]
 
     # ===== Recommendation Algorithms =====
 
@@ -162,7 +366,7 @@ class AlgorithmRecommendationSystem:
         Returns:
             List of tuples containing location ID and popularity score
         """
-        # Refresh data if needed
+        # Refresh data if needed (only if cache expired)
         self.refresh_all_data()
 
         # If location type is specified, filter the locations
@@ -185,7 +389,7 @@ class AlgorithmRecommendationSystem:
         Returns:
             List of tuples containing location ID and rating score
         """
-        # Refresh data if needed
+        # Refresh data if needed (only if cache expired)
         self.refresh_all_data()
 
         # If location type is specified, filter the locations
@@ -239,9 +443,42 @@ class AlgorithmRecommendationSystem:
 
         return min_sum / max_sum if max_sum > 0 else 0.0
 
+    def calculate_cosine_similarity(self, dict1: Dict[int, int], dict2: Dict[int, int]) -> float:
+        """
+        Calculate cosine similarity between two dictionaries
+
+        Args:
+            dict1: First dictionary {id -> weight}
+            dict2: Second dictionary {id -> weight}
+
+        Returns:
+            Cosine similarity score (0-1)
+        """
+        import math
+
+        if not dict1 or not dict2:
+            return 0.0
+
+        # Get all keys
+        all_keys = set(dict1.keys()) | set(dict2.keys())
+
+        # Calculate dot product
+        dot_product = sum(dict1.get(k, 0) * dict2.get(k, 0) for k in all_keys)
+
+        # Calculate magnitudes
+        magnitude1 = math.sqrt(sum(dict1.get(k, 0) ** 2 for k in all_keys))
+        magnitude2 = math.sqrt(sum(dict2.get(k, 0) ** 2 for k in all_keys))
+
+        # Avoid division by zero
+        if magnitude1 == 0 or magnitude2 == 0:
+            return 0.0
+
+        # Calculate cosine similarity
+        return dot_product / (magnitude1 * magnitude2)
+
     def find_similar_users(self, user_id: int, limit: int = 10) -> List[Tuple[int, float]]:
         """
-        Find users similar to the given user based on browsing history
+        Find users similar to the given user based on browsing history using cosine similarity
 
         Args:
             user_id: User ID
@@ -277,8 +514,8 @@ class AlgorithmRecommendationSystem:
             if cache_key in self.user_similarity_cache:
                 similarity = self.user_similarity_cache[cache_key]
             else:
-                # Calculate weighted Jaccard similarity
-                similarity = self.calculate_weighted_jaccard_similarity(user_history, other_history)
+                # Calculate cosine similarity instead of Jaccard
+                similarity = self.calculate_cosine_similarity(user_history, other_history)
                 # Cache the result
                 self.user_similarity_cache[cache_key] = similarity
 
@@ -604,21 +841,16 @@ class AlgorithmRecommendationSystem:
             if not other_scores:
                 continue
 
-            # Calculate Jaccard similarity based on common articles
-            common_articles = set(user_scores.keys()) & set(other_scores.keys())
-            if not common_articles:
+            # Convert article scores to dictionaries for cosine similarity calculation
+            # Skip if no common articles
+            if not set(user_scores.keys()) & set(other_scores.keys()):
                 continue
 
-            # Calculate similarity based on score differences
-            score_diff_sum = 0
-            for article_id in common_articles:
-                score_diff = abs(user_scores[article_id] - other_scores[article_id])
-                score_diff_sum += score_diff
+            # Calculate cosine similarity
+            similarity = self.calculate_cosine_similarity(user_scores, other_scores)
 
-            # Lower difference means higher similarity
-            if len(common_articles) > 0:
-                avg_diff = score_diff_sum / len(common_articles)
-                similarity = 1.0 / (1.0 + avg_diff)  # Transform to similarity (0-1)
+            # Add to similar users if similarity is positive
+            if similarity > 0:
                 similar_users.append((other_user_id, similarity))
 
         # Sort by similarity and limit
@@ -688,21 +920,16 @@ class AlgorithmRecommendationSystem:
             if not other_scores:
                 continue
 
-            # Calculate Jaccard similarity based on common articles
-            common_articles = set(user_scores.keys()) & set(other_scores.keys())
-            if not common_articles:
+            # Convert article scores to dictionaries for cosine similarity calculation
+            # Skip if no common articles
+            if not set(user_scores.keys()) & set(other_scores.keys()):
                 continue
 
-            # Calculate similarity based on score differences
-            score_diff_sum = 0
-            for article_id in common_articles:
-                score_diff = abs(user_scores[article_id] - other_scores[article_id])
-                score_diff_sum += score_diff
+            # Calculate cosine similarity
+            similarity = self.calculate_cosine_similarity(user_scores, other_scores)
 
-            # Lower difference means higher similarity
-            if len(common_articles) > 0:
-                avg_diff = score_diff_sum / len(common_articles)
-                similarity = 1.0 / (1.0 + avg_diff)  # Transform to similarity (0-1)
+            # Add to similar users if similarity is positive
+            if similarity > 0:
                 similar_users.append((other_user_id, similarity))
 
         # Sort by similarity and limit
