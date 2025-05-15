@@ -106,6 +106,6 @@ temp/
 # 调试文件
 debug.log
 
-# 忽略src文件夹（如果需要提交src文件夹，请移除这些行）
-/src/
-src/
+# 前端项目需要提交src文件夹
+# /src/
+# src/

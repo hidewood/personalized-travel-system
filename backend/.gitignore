@@ -132,8 +132,8 @@ local_settings.py
 tmp/
 temp/
 
-# 忽略src文件夹（如果需要提交src文件夹，请移除这些行）
-/src/
-src/
+# 后端不需要src文件夹，但前端项目需要
+# 如果后端有src文件夹需要忽略，可以使用相对路径
+# ./src/
 
 
