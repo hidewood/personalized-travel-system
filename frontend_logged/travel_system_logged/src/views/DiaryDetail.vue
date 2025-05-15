@@ -23,53 +23,80 @@
           <h1>{{ diary.title }}</h1>
           <div class="diary-meta">
             <span class="author">
-              <el-icon><User /></el-icon> {{ diary.author }}
+              <el-icon><User /></el-icon> {{ diary.username }}
             </span>
             <span class="date">
-              <el-icon><Calendar /></el-icon> {{ formatDate(diary.createTime) }}
+              <el-icon><Calendar /></el-icon> {{ formatDate(diary.created_at) }}
             </span>
             <span class="views">
-              <el-icon><View /></el-icon> {{ diary.views }} 阅读
+              <el-icon><View /></el-icon> {{ diary.popularity || 0 }} 阅读
             </span>
           </div>
         </div>
 
         <div class="diary-body">
-          <div class="location-info" v-if="diary.location">
+          <div class="location-info" v-if="diary.location_name">
             <h3>
               <el-icon><Location /></el-icon>
-              {{ diary.location.name }}
+              {{ diary.location_name }}
             </h3>
-            <p class="location-desc">{{ diary.location.description }}</p>
+            <p class="location-desc">{{ diary.location && diary.location.description || '暂无地点描述' }}</p>
           </div>
 
           <div class="content" v-html="diary.content"></div>
 
-          <div class="images" v-if="diary.images && diary.images.length">
-            <el-image
-              v-for="(image, index) in diary.images"
-              :key="index"
-              :src="image.url"
-              :preview-src-list="diary.images.map(img => img.url)"
-            >
-              <template #error>
-                <div class="image-error">
-                  <el-icon><PictureFilled /></el-icon>
-                </div>
-              </template>
-            </el-image>
+          <!-- 图片展示区域 -->
+          <div class="media-section" v-if="diary.image_url">
+            <h3>图片展示</h3>
+            <div class="images">
+              <el-image
+                :src="getFullImageUrl(diary.image_url)"
+                :preview-src-list="[getFullImageUrl(diary.image_url)]"
+              >
+                <template #error>
+                  <div class="image-error">
+                    <el-icon><PictureFilled /></el-icon>
+                  </div>
+                </template>
+              </el-image>
+            </div>
+          </div>
+
+          <!-- 视频展示区域 -->
+          <div class="media-section" v-if="diary.video_url">
+            <h3>视频展示</h3>
+            <div class="video-container">
+              <video controls class="diary-video" :src="getFullImageUrl(diary.video_url)">
+                您的浏览器不支持视频播放
+              </video>
+            </div>
           </div>
         </div>
 
         <div class="diary-footer">
+          <!-- 评分显示 -->
+          <div class="rating-display">
+            <h3>评分</h3>
+            <div class="rating-info">
+              <el-rate
+                v-model="diary.avgRating"
+                disabled
+                show-score
+                text-color="#ff9900"
+                score-template="{value} 分"
+              ></el-rate>
+              <span class="rating-count">{{ diary.ratingCount || 0 }} 人评分</span>
+            </div>
+          </div>
+
           <div class="actions">
             <el-button type="text" @click="likeDiary">
               <el-icon :class="{ 'liked-icon': diary.liked }"><Star /></el-icon>
-              {{ diary.likes }} 喜欢
+              {{ diary.likes || 0 }} 喜欢
             </el-button>
             <el-button type="text" @click="focusComment">
               <el-icon><ChatDotRound /></el-icon>
-              {{ diary.comments.length }} 评论
+              {{ diary.comments && diary.comments.length || 0 }} 评论
             </el-button>
             <el-button type="text" @click="handleFavorite">
               <el-icon :class="{ 'favorited-icon': isFavorited }"><Collection /></el-icon>
@@ -82,7 +109,7 @@
           </div>
 
           <div class="comments-section">
-            <h3>评论 ({{ diary.comments.length }})</h3>
+            <h3>评论 ({{ diary.comments && diary.comments.length || 0 }})</h3>
 
             <div class="comment-form">
               <el-input
@@ -97,7 +124,7 @@
               </el-button>
             </div>
 
-            <div class="comments-list" v-if="diary.comments.length">
+            <div class="comments-list" v-if="diary.comments && diary.comments.length > 0">
               <div class="comment-item" v-for="(comment, index) in diary.comments" :key="index">
                 <div class="comment-avatar">
                   <el-avatar :src="comment.avatar || 'https://cube.elemecdn.com/3/7c/3ea6beec64369c2642b92c6726f1epng.png'"></el-avatar>
@@ -113,7 +140,11 @@
             </div>
 
             <div class="no-comments" v-else>
-              <p>暂无评论，快来发表第一条评论吧！</p>
+              <el-empty description="此处空空如也" :image-size="100">
+                <template #description>
+                  <p>此处空空如也，快来发表第一条评论吧！</p>
+                </template>
+              </el-empty>
             </div>
           </div>
         </div>
@@ -170,22 +201,28 @@ const userRating = ref(0);
 
 // 日记数据
 const diary = ref({
+  article_id: 0,
+  user_id: 0,
+  username: '用户名',
   title: '旅行日记标题',
-  author: '用户名',
-  createTime: new Date(),
-  views: 123,
-  likes: 45,
-  liked: false,
   content: '<p>这是日记内容，支持HTML格式。</p><p>可以包含多个段落和格式化文本。</p>',
+  location_id: 0,
+  location_name: '旅行地点',
   location: {
     name: '旅行地点',
     description: '地点描述'
   },
-  images: [
-    { url: 'https://picsum.photos/800/600' },
-    { url: 'https://picsum.photos/800/601' }
-  ],
-  comments: []
+  popularity: 123, // 浏览量
+  evaluation: 0, // 评分
+  likes: 45,
+  liked: false,
+  image_url: null, // 图片URL
+  video_url: null, // 视频URL
+  created_at: new Date().toISOString(),
+  updated_at: new Date().toISOString(),
+  comments: [],
+  avgRating: 0, // 平均评分
+  ratingCount: 0 // 评分人数
 });
 
 // 格式化日期
@@ -193,6 +230,32 @@ const formatDate = (date) => {
   if (!date) return '';
   const d = new Date(date);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+
+// 处理图片和视频URL
+const backendBaseUrl = 'http://localhost:5000';
+const getFullImageUrl = (url) => {
+  if (!url) return '';
+  if (typeof url === 'string') {
+    // 如果是相对路径，添加服务器基础URL
+    if (url.startsWith('/uploads/')) {
+      return backendBaseUrl + url;
+    }
+    // 如果已经是完整URL或数据URL，直接返回
+    if (
+      url.startsWith('http://') ||
+      url.startsWith('https://') ||
+      url.startsWith('data:')
+    ) {
+      return url;
+    }
+    // 其他情况，尝试添加基础URL
+    if (!url.startsWith('/')) {
+      return backendBaseUrl + '/' + url;
+    }
+    return backendBaseUrl + url;
+  }
+  return url;
 };
 
 // 返回上一页
@@ -233,8 +296,8 @@ const likeDiary = async () => {
     // 检查用户是否登录
     if (!currentUser.value) {
       const userResponse = await getCurrentUser();
-      if (userResponse && userResponse.data) {
-        currentUser.value = userResponse.data;
+      if (userResponse && userResponse.status === 'success' && userResponse.user) {
+        currentUser.value = userResponse.user;
       } else {
         ElMessage.warning('请先登录后再点赞');
         router.push('/login');
@@ -244,11 +307,11 @@ const likeDiary = async () => {
 
     // 更新UI
     diary.value.liked = !diary.value.liked;
-    diary.value.likes += diary.value.liked ? 1 : -1;
+    diary.value.likes = (diary.value.likes || 0) + (diary.value.liked ? 1 : -1);
 
     // 调用API
     const response = await axios.post('http://localhost:5000/api/articles/like', {
-      article_id: diary.value.id,
+      article_id: diary.value.article_id,
       user_id: currentUser.value.id,
       liked: diary.value.liked
     });
@@ -256,14 +319,14 @@ const likeDiary = async () => {
     if (response.data.code !== 0) {
       // 如果API调用失败，回滚UI更改
       diary.value.liked = !diary.value.liked;
-      diary.value.likes -= diary.value.liked ? 1 : -1;
+      diary.value.likes = (diary.value.likes || 0) + (diary.value.liked ? 1 : -1);
       ElMessage.error('点赞操作失败');
     }
   } catch (error) {
     console.error('点赞操作失败:', error);
     // 回滚UI更改
     diary.value.liked = !diary.value.liked;
-    diary.value.likes -= diary.value.liked ? 1 : -1;
+    diary.value.likes = (diary.value.likes || 0) + (diary.value.liked ? 1 : -1);
     ElMessage.error('点赞操作失败，请稍后再试');
   }
 };
@@ -283,8 +346,8 @@ const submitComment = async () => {
     // 检查用户是否登录
     if (!currentUser.value) {
       const userResponse = await getCurrentUser();
-      if (userResponse && userResponse.data) {
-        currentUser.value = userResponse.data;
+      if (userResponse && userResponse.status === 'success' && userResponse.user) {
+        currentUser.value = userResponse.user;
       } else {
         ElMessage.warning('请先登录后再评论');
         router.push('/login');
@@ -294,12 +357,17 @@ const submitComment = async () => {
 
     // 调用API
     const response = await axios.post('http://localhost:5000/api/comments', {
-      article_id: diary.value.id,
+      article_id: diary.value.article_id,
       user_id: currentUser.value.id,
       content: newComment.value
     });
 
     if (response.data.code === 0) {
+      // 确保comments是数组
+      if (!Array.isArray(diary.value.comments)) {
+        diary.value.comments = [];
+      }
+
       // 添加新评论到列表
       diary.value.comments.unshift({
         id: response.data.data.comment_id,
@@ -328,8 +396,8 @@ const checkIfFavorited = async () => {
     // 检查用户是否登录
     if (!currentUser.value) {
       const userResponse = await getCurrentUser();
-      if (userResponse && userResponse.data) {
-        currentUser.value = userResponse.data;
+      if (userResponse && userResponse.status === 'success' && userResponse.user) {
+        currentUser.value = userResponse.user;
       } else {
         return;
       }
@@ -339,7 +407,7 @@ const checkIfFavorited = async () => {
     const response = await axios.get(`http://localhost:5000/api/favorites/check`, {
       params: {
         user_id: currentUser.value.id,
-        article_id: diary.value.id
+        article_id: diary.value.article_id
       }
     });
 
@@ -357,8 +425,8 @@ const handleFavorite = async () => {
     // 检查用户是否登录
     if (!currentUser.value) {
       const userResponse = await getCurrentUser();
-      if (userResponse && userResponse.data) {
-        currentUser.value = userResponse.data;
+      if (userResponse && userResponse.status === 'success' && userResponse.user) {
+        currentUser.value = userResponse.user;
       } else {
         ElMessage.warning('请先登录后再收藏');
         router.push('/login');
@@ -373,7 +441,7 @@ const handleFavorite = async () => {
     const endpoint = isFavorited.value ? 'add' : 'remove';
     const response = await axios.post(`http://localhost:5000/api/favorites/${endpoint}`, {
       user_id: currentUser.value.id,
-      article_id: diary.value.id
+      article_id: diary.value.article_id
     });
 
     if (response.data.code === 0) {
@@ -397,8 +465,8 @@ const submitRating = async () => {
     // 检查用户是否登录
     if (!currentUser.value) {
       const userResponse = await getCurrentUser();
-      if (userResponse && userResponse.data) {
-        currentUser.value = userResponse.data;
+      if (userResponse && userResponse.status === 'success' && userResponse.user) {
+        currentUser.value = userResponse.user;
       } else {
         ElMessage.warning('请先登录后再评分');
         router.push('/login');
@@ -408,7 +476,7 @@ const submitRating = async () => {
 
     // 调用API
     const response = await axios.post('http://localhost:5000/api/articles/rate', {
-      article_id: diary.value.id,
+      article_id: diary.value.article_id,
       user_id: currentUser.value.id,
       rating: userRating.value
     });
@@ -429,8 +497,8 @@ const submitRating = async () => {
 const fetchCurrentUser = async () => {
   try {
     const response = await getCurrentUser();
-    if (response && response.data) {
-      currentUser.value = response.data;
+    if (response && response.status === 'success' && response.user) {
+      currentUser.value = response.user;
     }
   } catch (error) {
     console.error('获取用户信息失败:', error);
@@ -627,5 +695,57 @@ onMounted(() => {
   display: flex;
   justify-content: flex-end;
   gap: 10px;
+}
+
+/* 媒体区域样式 */
+.media-section {
+  margin-bottom: 30px;
+}
+
+.media-section h3 {
+  margin-bottom: 15px;
+  font-size: 18px;
+  color: #303133;
+  border-left: 3px solid #409EFF;
+  padding-left: 10px;
+}
+
+/* 视频容器样式 */
+.video-container {
+  width: 100%;
+  margin-bottom: 20px;
+}
+
+.diary-video {
+  width: 100%;
+  max-height: 450px;
+  border-radius: 8px;
+  box-shadow: 0 2px 12px 0 rgba(0, 0, 0, 0.1);
+}
+
+/* 评分显示样式 */
+.rating-display {
+  margin-bottom: 20px;
+  padding: 15px;
+  background: #f5f7fa;
+  border-radius: 8px;
+}
+
+.rating-display h3 {
+  margin-top: 0;
+  margin-bottom: 10px;
+  font-size: 16px;
+  color: #303133;
+}
+
+.rating-info {
+  display: flex;
+  align-items: center;
+}
+
+.rating-count {
+  margin-left: 10px;
+  color: #909399;
+  font-size: 14px;
 }
 </style>

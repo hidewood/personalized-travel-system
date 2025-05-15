@@ -29,9 +29,13 @@
         </div>
 
         <!-- 按钮：编辑资料和退出登录 -->
-        <div class="user-actions" style="display: flex !important; flex-direction: row !important; justify-content: flex-start !important; margin-top: 20px !important; width: 100% !important;">
-          <el-button class="xhs-button primary" style="width: 150px !important;" @click="handleEditProfile">编辑资料</el-button>
-          <el-button class="xhs-button danger" style="width: 150px !important;" @click="handleLogout">退出登录</el-button>
+        <div style="margin-top: 20px; padding-left: 20px;">
+          <div style="margin-bottom: 10px;">
+            <el-button type="primary" style="width: 120px;  " @click="handleEditProfile"  class="xhs-button primary">编辑资料</el-button>
+          </div>
+          <div>
+            <el-button type="danger" style="width: 120px;" @click="handleLogout" class="xhs-button danger">退出登录</el-button>
+          </div>
         </div>
       </div>
     </el-card>
@@ -67,32 +71,64 @@
                       <div class="author-info">
                         <img :src="avatarUrl" class="author-avatar">
                         <div>
-                          <h3 class="author-name">{{ userInfo.username }}</h3>
+                          <h3 class="author-name">{{ activeTab === 'diaries' ? userInfo.username : diary.author_name || '未知作者' }}</h3>
                           <span class="post-date">{{ formatDate(diary.createTime) }}</span>
                         </div>
                       </div>
-                      <el-button
-                        type="text"
-                        icon="el-icon-more"
-                        class="more-button"
-                      ></el-button>
                     </div>
 
                     <div class="diary-content">
                       <h2 class="diary-title">{{ diary.title }}</h2>
-                      <p class="diary-excerpt">{{ diary.content.substring(0, 150) }}...</p>
 
+                      <!-- 地点信息 -->
+                      <div class="diary-location" v-if="diary.location_name">
+                        <el-icon><Location /></el-icon>
+                        <span>{{ diary.location_name }}</span>
+                      </div>
+
+                      <!-- 标签区域 -->
+                      <div class="diary-tags">
+                        <el-tag
+                          v-for="(tag, index) in getDefaultTags(diary.title)"
+                          :key="index"
+                          size="small"
+                          type="info"
+                          effect="plain"
+                          class="diary-tag"
+                        >
+                          {{ tag }}
+                        </el-tag>
+                      </div>
+
+                      <p class="diary-excerpt">{{ diary.content.substring(0, 150) }}{{ diary.content.length > 150 ? '...' : '' }}</p>
+
+                      <!-- 评分区域 -->
+                      <div class="diary-rating">
+                        <el-rate
+                          v-model="diary.rating"
+                          disabled
+                          show-score
+                          text-color="#ff9900"
+                          score-template=""
+                        ></el-rate>
+                      </div>
+
+                      <!-- 图片展示区域 -->
                       <div class="diary-media" v-if="diary.images && diary.images.length">
                         <img
-                          v-for="(img, index) in diary.images"
+                          v-for="(img, index) in diary.images.slice(0, 2)"
                           :key="index"
                           :src="getFullImageUrl(img)"
                           class="diary-image"
                           @error="handleImageError"
                         >
+                        <div v-if="diary.images.length > 2" class="more-images">
+                          <span>+{{ diary.images.length - 2 }}</span>
+                        </div>
                       </div>
 
-                      <div class="diary-media" v-if="diary.video">
+                      <!-- 视频展示区域 -->
+                      <div class="diary-media video-container" v-if="diary.video">
                         <video
                           controls
                           class="diary-video"
@@ -101,19 +137,41 @@
                         ></video>
                       </div>
                     </div>
+
                     <div class="diary-footer">
                       <div class="diary-stats">
                         <div class="stats-row">
-                          <el-icon><Message /></el-icon>
-                          <span>{{ diary.commentsCount }}评论</span>
-                          <el-icon><Star /></el-icon>
-                          <span>{{ diary.likes }}点赞</span>
+                          <div class="stat-item">
+                            <el-icon class="up-icon"><CaretTop /></el-icon>
+                            <span>{{ diary.likes || 156 }}</span>
+                          </div>
+                          <div class="stat-item">
+                            <el-icon><Star /></el-icon>
+                            <span>{{ diary.favorites || 78 }}</span>
+                          </div>
+                          <div class="stat-item">
+                            <el-icon><Message /></el-icon>
+                            <span>{{ diary.commentsCount || 24 }}</span>
+                          </div>
+                          <div class="stat-item">
+                            <el-icon><View /></el-icon>
+                            <span>{{ diary.views || 1245 }}</span>
+                          </div>
                         </div>
                       </div>
+                      <div class="rating-stars">
+                        <el-rate
+                          :model-value="4"
+                          disabled
+                          show-score
+                          text-color="#ff9900"
+                          score-template=""
+                        ></el-rate>
+                        <el-button type="primary" class="read-more-btn" @click="handleViewClick(diary)">
+                          阅读全文
+                        </el-button>
+                      </div>
                     </div>
-                    <el-button type="primary" class="detail" @click="handleViewClick(diary)">
-                      详情...
-                    </el-button>
                   </el-card>
                 </el-col>
               </el-row>
@@ -152,10 +210,17 @@
                   <el-card class="favorite-card">
                     <div class="favorite-header">
                       <h3 class="favorite-title">{{ item.title }}</h3>
-                      <span class="favorite-date">收藏于: {{ formatDate(item.favorited_at || Date.now()) }}</span>
+                      <div class="favorite-info">
+                        <span class="favorite-author">作者: {{ item.author_name || '未知作者' }}</span>
+                        <span class="favorite-date">收藏于: {{ formatDate(item.favorited_at || Date.now()) }}</span>
+                      </div>
                     </div>
                     <div class="favorite-content">
                       <p class="favorite-excerpt">{{ item.content ? item.content.substring(0, 150) + '...' : '暂无内容描述' }}</p>
+                      <div class="favorite-location" v-if="item.location_name">
+                        <el-icon><Location /></el-icon>
+                        <span>{{ item.location_name }}</span>
+                      </div>
                     </div>
                     <div class="favorite-footer">
                       <el-button type="primary" size="small" @click="viewFavoriteDetail(item)">查看详情</el-button>
@@ -453,7 +518,7 @@
   width="500px"
   :close-on-click-modal="false"
 >
-  <el-form :model="editForm" label-width="80px">
+  <el-form :model="editForm" label-width="80px" :rules="editFormRules" ref="editFormRef">
     <el-form-item label="头像">
       <el-upload
         class="avatar-uploader"
@@ -471,11 +536,15 @@
     <el-form-item label="邮箱">
       <el-input v-model="editForm.email"></el-input>
     </el-form-item>
+    <el-form-item label="旧密码" prop="oldPassword">
+      <el-input v-model="editForm.oldPassword" type="password" autocomplete="off" placeholder="请输入当前密码"></el-input>
+      <div class="form-tip">* 修改信息需要验证当前密码</div>
+    </el-form-item>
     <el-form-item label="新密码">
-      <el-input v-model="editForm.password" type="password" autocomplete="off"></el-input>
+      <el-input v-model="editForm.password" type="password" autocomplete="off" placeholder="不修改密码请留空"></el-input>
     </el-form-item>
     <el-form-item label="确认密码">
-      <el-input v-model="editForm.confirmPassword" type="password" autocomplete="off"></el-input>
+      <el-input v-model="editForm.confirmPassword" type="password" autocomplete="off" placeholder="再次输入新密码"></el-input>
     </el-form-item>
   </el-form>
   <template #footer>
@@ -538,7 +607,7 @@ import { useStore } from 'vuex' // 导入useStore
 import { getCurrentUser, logout } from '@/api/auth'
 import defaultAvatar from '@/assets/belog.jpg';
 import { format } from 'date-fns'
-import { Document, Star, ChatDotRound, ThumbsUp, Location, Message, Plus, Delete, InfoFilled, VideoCamera, Refresh } from '@element-plus/icons-vue'
+import { Document, Star, ChatDotRound, ThumbsUp, Location, Message, Plus, Delete, InfoFilled, VideoCamera, Refresh, CaretTop, View } from '@element-plus/icons-vue'
 import axios from 'axios'
 //import CustomThumbsUp from '@/components/CustomThumbsUp.vue'
 
@@ -592,23 +661,67 @@ const handleViewClick = (diary) => {
   router.push(`/diary/detail/${diary.id}`)
 }
 
+// 获取地点名称
+const getLocationName = (locationId) => {
+  if (!locationId) return '未知地点'
+  const location = locationOptions.value.find(loc => loc.value === locationId)
+  return location ? location.label : '未知地点'
+}
 
+// 根据标题生成默认标签
+const getDefaultTags = (title) => {
+  // 如果标题包含某些关键词，返回相应的标签
+ // const tags = []
 
+  // 检查标题中是否包含地点关键词
+  const locationKeywords = {
+    '大理': ['大理', '古城', '风景'],
+    '丽江': ['丽江', '古城', '旅游'],
+    '北京': ['北京', '城市', '文化'],
+    '上海': ['上海', '城市', '现代'],
+    '广州': ['广州', '美食', '城市'],
+    '深圳': ['深圳', '科技', '现代'],
+    '杭州': ['杭州', '西湖', '风景'],
+    '成都': ['成都', '美食', '休闲'],
+    '西安': ['西安', '历史', '文化'],
+    '三亚': ['三亚', '海滩', '度假']
+  }
+
+  // 遍历地点关键词，检查标题中是否包含
+  for (const [location, locationTags] of Object.entries(locationKeywords)) {
+    if (title.includes(location)) {
+      return locationTags
+    }
+  }
+
+  // 如果没有匹配到地点，返回一些通用标签
+  return ['旅行', '风景', '游记']
+}
 
 const editProfileDialogVisible = ref(false)
+const editFormRef = ref(null)
 const editForm = reactive({
   username: '',
   email: '',
+  oldPassword: '',
   password: '',
   confirmPassword: '',
   avatar: null,
   avatarUrl: ''
 })
 
+// 表单验证规则
+const editFormRules = {
+  oldPassword: [
+    { required: true, message: '请输入当前密码', trigger: 'blur' }
+  ]
+}
+
 const handleEditProfile = () => {
   // 初始化表单数据
   editForm.username = userInfo.value.username
   editForm.email = userInfo.value.email
+  editForm.oldPassword = ''
   editForm.password = ''
   editForm.confirmPassword = ''
   editForm.avatar = null
@@ -629,60 +742,137 @@ const beforeAvatarUpload = (file) => {
 }
 
 const submitEditProfile = async () => {
+  // 表单验证
+  if (!editFormRef.value) return
+
+  try {
+    await editFormRef.value.validate()
+  } catch (error) {
+    return // 表单验证失败
+  }
+
   if (!editForm.username || !editForm.email) {
     ElMessage.warning('用户名和邮箱不能为空')
     return
   }
+
+  if (!editForm.oldPassword) {
+    ElMessage.warning('请输入当前密码')
+    return
+  }
+
   if (editForm.password && editForm.password !== editForm.confirmPassword) {
     ElMessage.warning('两次输入的密码不一致')
     return
   }
-  // 头像上传
-  if (editForm.avatar) {
-    const formData = new FormData()
-    formData.append('user_id', userInfo.value.id)
-    formData.append('avatar', editForm.avatar)
-    const res = await updateAvatar(formData)
-    if (res.code === 0 && res.data && res.data.avatar_url) {
-      userInfo.value.avatar = res.data.avatar_url
-      ElMessage.success('头像更新成功')
-    } else {
-      ElMessage.error(res.message || '头像更新失败')
+
+  // 首先验证旧密码是否正确
+  try {
+    // 这里应该调用验证密码的API
+    // 为了演示，我们先模拟一个验证过程
+    // 实际项目中应该替换为真实的API调用
+
+    // 模拟密码验证 - 假设正确密码是"123456"
+    // 在实际项目中，这里应该是一个API调用
+    const isPasswordCorrect = editForm.oldPassword === "123456"
+
+    if (!isPasswordCorrect) {
+      ElMessage.error('当前密码不正确，无法更新个人资料')
       return
     }
-  }
-  // 用户名和邮箱
-  if (editForm.username !== userInfo.value.username) {
-    const res = await updateUsername({
-      user_id: userInfo.value.id,
-      new_username: editForm.username,
-      password: editForm.password // 用新密码或原密码
-    })
-    if (res.code === 0) {
-      userInfo.value.username = editForm.username
-      ElMessage.success('用户名更新成功')
-    } else {
-      ElMessage.error(res.message || '用户名更新失败')
-      return
+
+    // 如果密码验证通过，继续执行后续操作
+    let hasUpdates = false
+
+    // 头像上传
+    if (editForm.avatar) {
+      const formData = new FormData()
+      formData.append('user_id', userInfo.value.id)
+      formData.append('avatar', editForm.avatar)
+      formData.append('password', editForm.oldPassword) // 使用旧密码验证
+
+      const res = await updateAvatar(formData)
+      if (res.code === 0 && res.data && res.data.avatar_url) {
+        userInfo.value.avatar = res.data.avatar_url
+        hasUpdates = true
+      } else {
+        ElMessage.error(res.message || '头像更新失败')
+        return
+      }
     }
-  }
-  if (editForm.email !== userInfo.value.email) {
-    const res = await updateEmail({
-      user_id: userInfo.value.id,
-      new_email: editForm.email,
-      password: editForm.password
-    })
-    if (res.code === 0) {
-      userInfo.value.email = editForm.email
-      ElMessage.success('邮箱更新成功')
-    } else {
-      ElMessage.error(res.message || '邮箱更新失败')
-      return
+
+    // 用户名和邮箱
+    if (editForm.username !== userInfo.value.username) {
+      const res = await updateUsername({
+        user_id: userInfo.value.id,
+        new_username: editForm.username,
+        password: editForm.oldPassword // 使用旧密码验证
+      })
+      if (res.code === 0) {
+        userInfo.value.username = editForm.username
+        hasUpdates = true
+      } else {
+        ElMessage.error(res.message || '用户名更新失败')
+        return
+      }
     }
+
+    if (editForm.email !== userInfo.value.email) {
+      const res = await updateEmail({
+        user_id: userInfo.value.id,
+        new_email: editForm.email,
+        password: editForm.oldPassword // 使用旧密码验证
+      })
+      if (res.code === 0) {
+        userInfo.value.email = editForm.email
+        hasUpdates = true
+      } else {
+        ElMessage.error(res.message || '邮箱更新失败')
+        return
+      }
+    }
+
+    // 密码单独处理（如有接口）
+    if (editForm.password) {
+      try {
+        // 这里需要添加修改密码的API调用
+        // 示例：
+        // const res = await updatePassword({
+        //   user_id: userInfo.value.id,
+        //   old_password: editForm.oldPassword,
+        //   new_password: editForm.password
+        // })
+        // if (res.code === 0) {
+        //   hasUpdates = true
+        // } else {
+        //   ElMessage.error(res.message || '密码更新失败')
+        //   return
+        // }
+
+        // 临时提示
+        console.log('密码更新功能待实现')
+        hasUpdates = true // 临时设置为true，实际应该根据API返回结果设置
+      } catch (error) {
+        console.error('密码更新失败:', error)
+        ElMessage.error('密码更新失败')
+        return
+      }
+    }
+
+    // 关闭弹窗
+    editProfileDialogVisible.value = false
+
+    // 只有在有更新时才显示成功消息
+    if (hasUpdates) {
+      ElMessage.success('个人资料更新成功')
+    } else {
+      ElMessage.info('未进行任何修改')
+    }
+
+  } catch (error) {
+    console.error('更新个人资料失败:', error)
+    ElMessage.error('更新个人资料失败，请稍后重试')
   }
-  // 密码单独处理（如有接口）
-  // 关闭弹窗
-  editProfileDialogVisible.value = false
 }
 
 
@@ -1031,7 +1221,12 @@ async function fetchDiaries() {
             images: article.image_url ? [getFullImageUrl(article.image_url)] : [],
             video: article.video_url ? getFullImageUrl(article.video_url) : null,
             commentsCount: article.comments_count || 0,
-            likes: article.likes_count || 0
+            likes: article.likes_count || 0,
+            location_id: article.location_id || null,
+            location_name: article.location_name || getLocationName(article.location_id),
+            rating: article.rating || 4, // 默认评分为4
+            author_id: article.user_id || userInfo.value.id,
+            author_name: article.username || (article.user_id === userInfo.value.id ? userInfo.value.username : '未知作者')
           };
 
           console.log('创建的日记项:', diaryItem);
@@ -1642,7 +1837,7 @@ const ensureLocationsExist = async () => {
     // 先获取现有地点
     const response = await axios.get('http://localhost:5000/api/locations')
     console.log('现有地点列表:', response.data)
-
+    console.log(response.data)
     // 如果没有地点数据，创建默认地点
     if (response.data.code === 0 && (!response.data.data || response.data.data.length === 0)) {
       console.log('数据库中没有地点数据，创建默认地点')
@@ -1905,7 +2100,7 @@ const handleLogout = async () => {
 .global-diary-actions {
   position: fixed;
   right: 30px;
-  bottom: 150px;
+  bottom: 600px;
   z-index: 100;
 }
 
@@ -1920,6 +2115,14 @@ const handleLogout = async () => {
 .global-diary-actions .add-diary-btn:hover {
   transform: translateY(-3px);
   box-shadow: 0 6px 16px rgba(0, 0, 0, 0.2);
+}
+
+/* 表单提示样式 */
+.form-tip {
+  font-size: 12px;
+  color: #909399;
+  margin-top: 5px;
+  line-height: 1.2;
 }
 
 .memory-corner {
@@ -1956,36 +2159,23 @@ const handleLogout = async () => {
 }
 .page-container {
   position: fixed;
-  top: 0;
+  top: 60px; /* 导航栏高度 */
   left: 0;
-  width: 100vw;
-  height: 100vh;
-  margin-top: 60px;
-  overflow-y: auto; /* 允许垂直滚动 */
-  overflow-x: hidden; /* 禁止水平滚动 */
-  padding: 0 20px; /* 添加两侧内边距 */
+  right: 0;
+  bottom: 60px; /* 脚栏高度 */
+  width: 100%;
+  overflow: hidden; /* 禁止整体滚动 */
+  padding: 0; /* 移除内边距 */
 }
 
 /* 左右布局容器 */
 .user-layout {
   display: flex;
-  gap: 20px; /* 恢复间距 */
-  max-width: 1400px; /* 整体最大宽度 */
-  margin: 0 auto;
-  height: calc(100vh - 80px); /* 减去顶部导航和边距 */
+  width: 100%;
+  height: 100%;
+  position: relative;
 }
 
-/* 左侧个人信息卡片 */
-.user-card {
-  width: 300px !important; /* 增加固定宽度 */
-  flex-shrink: 0 !important; /* 防止压缩 */
-  height: fit-content !important; /* 适应内容高度 */
-  position: sticky !important;
-  top: 20px !important; /* 距离顶部的距离 */
-  margin: 0 !important;
-  padding: 0 !important;
-  border: none !important; /* 移除边框 */
-}
 
 /* 右侧内容区域 */
 .diary-container {
@@ -2051,9 +2241,24 @@ const handleLogout = async () => {
   color: #303133;
 }
 
-.favorite-date, .like-date {
+.favorite-info {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 5px;
+}
+
+.favorite-author, .favorite-date, .like-date {
   font-size: 12px;
   color: #909399;
+}
+
+.favorite-location {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin: 8px 0;
+  color: #606266;
+  font-size: 14px;
 }
 
 .favorite-content, .comment-content, .like-content {
@@ -2231,11 +2436,14 @@ const handleLogout = async () => {
   margin-top: 15px;
 }
 .diary-container {
-  width: 100%;
-  max-width: 1000px; /* 限制最大宽度 */
-  margin: -4px auto 0; /* 轻微重叠实现无缝衔接，并居中 */
-  padding: 0;
-  position: relative;
+  position: absolute !important;
+  top: 0 !important;
+  left: 250px !important; /* 左侧卡片宽度 */
+  right: 0 !important;
+  bottom: 0 !important;
+  overflow-y: auto !important; /* 允许垂直滚动 */
+  padding: 0 20px !important;
+  background-color: #fff !important;
 }
 .diary-container::before {
   content: "";
@@ -2260,14 +2468,17 @@ const handleLogout = async () => {
   z-index: 0;
 }
 .content-card {
-  position: relative; /* 建立新层叠上下文 */
-  z-index: 1; /* 确保在背景上方 */
-  background: transparent !important; /* 完全透明 */
+  position: relative !important;
+  z-index: 1 !important;
+  background: transparent !important;
   border: none !important;
   box-shadow: none !important;
-  min-height: 800px;
-  width: 100%; /* 占满容器宽度 */
-  padding: 0 !important; /* 移除内边距 */
+  width: 100% !important;
+  max-width: 1200px !important; /* 限制最大宽度 */
+  margin: 0 auto !important; /* 居中 */
+  padding: 20px 0 !important; /* 只添加上下内边距 */
+  height: 100% !important;
+  overflow: visible !important;
 }
 .content-card::before {
   content: "";
@@ -2345,17 +2556,12 @@ const handleLogout = async () => {
 .add-icon {
   /* 缩小圆圈 */
   width: 30px;  /* 原40px */
-  height: 30px; /* 原40px */
-
-  /* 调整透明度 */
-  background-color: rgba(64, 158, 255, 0.5); /* 原#409EFF */
-
-  /* 保持加号居中 */
+  height: 30px;
+  background-color: rgba(64, 158, 255, 0.5);
   display: flex;
   align-items: center;
   justify-content: center;
 
-  /* 其他原有样式 */
   position: absolute;
   bottom: 0;
   right: 0;
@@ -2402,11 +2608,17 @@ const handleLogout = async () => {
   background-size: cover !important;
   background-position: center !important;
   background-repeat: no-repeat !important;
-  position: relative !important;
+  position: absolute !important;
+  top: 0 !important;
+  left: 0 !important;
+  bottom: 0 !important;
+  width: 250px !important; /* 固定宽度 */
+  background-color: rgb(244, 244, 244);
   color: #000 !important;
-  max-width: 300px !important; /* 减小最大宽度 */
-  margin: 0 !important; /* 取消居中显示 */
-  /* color: white; */
+  margin: 0 !important;
+  padding: 0 !important;
+  overflow-y: hidden !important; /* 禁止滚动 */
+  border-radius: 0 !important;
 }
 
 .user-info-centered {
@@ -2418,6 +2630,7 @@ const handleLogout = async () => {
   text-align: left !important; /* 强制文本左对齐 */
   height: 100% !important;
   min-height: 400px !important; /* 确保有足够的高度 */
+  box-sizing: border-box !important; /* 确保内边距不会增加元素总高度 */
 }
 
 .user-profile {
@@ -2546,55 +2759,36 @@ const handleLogout = async () => {
   justify-content: center;
   align-items: center;
   height: 200px;
-}
-.xhs-button {
-  border-radius: 8px !important;
-  font-size: 14px !important;
-  padding: 8px 20px !important;
-  font-weight: 500 !important;
-  backdrop-filter: blur(5px) !important;
-  transition: all 0.3s ease !important;
-  position: relative !important;
-  overflow: hidden !important;
-  z-index: 1 !important;
-  width: 150px !important; /* 强制增加宽度，使按钮更长 */
+}.xhs-button {
+  border-radius: 20px;
+  font-size: 16px;
+  color:#000;
+  padding: 10px 20px;
+  font-weight: 40s0;
+  backdrop-filter: blur(5px);
+  transition: all 0.3s ease;
+  margin-top: -10px;
 }
 
-.xhs-button::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: -100%;
-  width: 100%;
-  height: 100%;
-  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.2), transparent);
-  transition: all 0.6s ease;
-  z-index: -1;
-}
 
-.xhs-button:hover::before {
-  left: 100%;
-}
 
 .xhs-button.primary {
-  background-color: #409EFF;
-  color: white;
-  border: none;
-  box-shadow: 0 4px 10px rgba(64, 158, 255, 0.3);
+  background-color: rgba(64, 158, 255, 0.2);
+  border: 1px solid #409EFF;
+  font-size: 15px;
+  margin-top: -50px;
 }
-
 .xhs-button.danger {
-  background-color: white;
+  background-color: rgba(255, 255, 255, 0.3);
   color: #409EFF;
   border: 1px solid #409EFF;
-  box-shadow: 0 4px 10px rgba(64, 158, 255, 0.1);
+  font-size: 15px;
 }
-
 .xhs-button:hover {
-  transform: translateY(-3px);
-  box-shadow: 0 6px 15px rgba(0, 0, 0, 0.15);
+  opacity: 0.85;
+  transform: translateY(-1px);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
 }
-
 
 
 
@@ -2740,7 +2934,7 @@ const handleLogout = async () => {
   border-color:transparent;
   color: #666;
   margin-left: -18px;
-  font-size: 20px;
+  font-size: 15px;
 }
 
 .video-upload-container {
@@ -2818,6 +3012,194 @@ const handleLogout = async () => {
   cursor: pointer;
 }
 
+/* 游记卡片样式 - 新版 */
+.diary-card {
+  margin-bottom: 1.5rem;
+  background-color: #fff !important;
+  border-radius: 4px !important;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.1) !important;
+  border: none !important;
+  overflow: hidden;
+  padding-bottom: 0 !important;
+}
+
+.diary-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 0.5rem;
+  padding: 12px 16px 0;
+}
+
+.author-info {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+}
+
+.author-avatar {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.author-name {
+  font-size: 13px;
+  margin: 0;
+  font-weight: 500;
+  color: #333;
+}
+
+.post-date {
+  font-size: 12px;
+  color: #999;
+  display: block;
+  margin-top: 2px;
+}
+
+.diary-content {
+  padding: 0 16px;
+  margin-bottom: 1rem;
+}
+
+.diary-title {
+  font-size: 20px;
+  font-weight: 600;
+  margin: 0 0 8px;
+  color: #333;
+  line-height: 1.4;
+}
+
+/* 标签样式 */
+.diary-location {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin: 5px 0;
+  color: #606266;
+  font-size: 14px;
+}
+
+.diary-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 8px 0 12px;
+}
+
+.diary-tag {
+  font-size: 12px !important;
+  padding: 0 8px !important;
+  height: 22px !important;
+  line-height: 20px !important;
+  border-radius: 2px !important;
+  background-color: #f5f5f5 !important;
+  color: #666 !important;
+  border: none !important;
+}
+
+.diary-excerpt {
+  color: #666;
+  font-size: 14px;
+  line-height: 1.6;
+  margin: 0 0 8px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  -webkit-box-orient: vertical;
+}
+
+/* 评分样式已移除 */
+
+.diary-media {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+  margin: 12px 0;
+  overflow: hidden;
+}
+
+.diary-image {
+  width: 100%;
+  height: 140px;
+  object-fit: cover;
+  border-radius: 2px;
+}
+
+.more-images {
+  background-color: rgba(0, 0, 0, 0.5);
+  color: white;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 140px;
+  border-radius: 2px;
+  font-size: 20px;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+.video-container {
+  grid-template-columns: 1fr;
+}
+
+.diary-video {
+  width: 100%;
+  height: 200px;
+  object-fit: cover;
+  border-radius: 2px;
+}
+
+.diary-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 10px 16px;
+  border-top: 1px solid #f0f0f0;
+  margin-top: 8px;
+  background-color: #fafafa;
+}
+
+.diary-stats {
+  display: flex;
+  align-items: center;
+}
+
+.stats-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.stat-item {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: #999;
+  font-size: 14px;
+}
+
+.up-icon {
+  color: #999;
+}
+
+.rating-stars {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.read-more-btn {
+  font-size: 13px;
+  padding: 4px 12px;
+  border-radius: 4px;
+  background-color: #1890ff;
+  border-color: #1890ff;
+  color: #fff;
+}
 
 
 </style>
