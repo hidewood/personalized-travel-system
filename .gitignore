@@ -115,11 +115,6 @@ temp/
 **/.webassets-cache/
 **/migrations/
 
-# 数据库文件
-**/*.sqlite
-**/*.sqlite3
-**/*.db
-**/*.sql
 
 # 上传文件目录
 **/uploads/
@@ -131,9 +126,6 @@ temp/
 **/*.secret
 **/.env.local
 **/.env.*.local
-**/config.py
-**/app.py
-**/local_settings.py
 
 # Celery
 **/celerybeat-schedule
@@ -187,9 +179,7 @@ backend/wsgi.py
 **/.env.test.local
 **/.env.production.local
 
-# 忽略数据库脚本和测试数据
-backend/scripts/generate_cf_test_data.py
-backend/scripts/recreate_database.py
+
 
 # 忽略临时文件和备份文件
 **/*.bak
