@@ -28,11 +28,7 @@ __pycache__/
 htmlcov/
 .env
 
-# 数据库文件
-*.sqlite
-*.db
-*.sql
-/migrations/
+
 
 # Flask 缓存和敏感配置
 instance/
@@ -98,11 +94,7 @@ env.bak/
 venv.bak/
 pythonenv*
 
-# 数据库文件
-*.sqlite
-*.sqlite3
-*.db
-*.sql
+
 
 # 日志文件
 /logs/
@@ -144,5 +136,4 @@ temp/
 /src/
 src/
 
-# 核心代码
-app.py
+
