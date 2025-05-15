@@ -9,7 +9,7 @@ import 'process/browser'
 import './shims/resize-observer'
 window.process = { env: { NODE_ENV: 'development' } } // 添加环境变量模拟
 
-import { Plus, Message, Star } from '@element-plus/icons-vue'
+import { Plus, Message, Star, ThumbsUp } from '@element-plus/icons-vue'
 
 const app = createApp(App)
 
@@ -18,9 +18,19 @@ for (const [key, component] of Object.entries(ElementPlusIconsVue)) {
   app.component(key, component)
 }
 
-app.component(Plus.name, Plus)
-app.component(Message.name, Message)
-app.component(Star.name, Star)
+// 确保这些常用图标被正确注册 - 使用多词组件名称以符合ESLint规则
+app.component('IconPlus', Plus)
+app.component('IconMessage', Message)
+app.component('IconStar', Star)
+app.component('IconThumbsUp', ThumbsUp)
+
+// 调试信息
+console.log('已注册的图标组件:', {
+  IconPlus: Plus,
+  IconMessage: Message,
+  IconStar: Star,
+  IconThumbsUp: ThumbsUp
+})
 
 app.use(ElementPlus)
 app.use(router)

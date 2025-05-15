@@ -104,6 +104,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { useStore } from 'vuex'
 import { ElMessage } from 'element-plus'
 import LoginDialog from '@/components/LoginDialog.vue'
+import { updateAvatar } from '@/api/user' // 导入updateAvatar API
 import {
   Star,
   Location,
@@ -171,46 +172,46 @@ const handleMenuSelect = (key) => {
   }
 }
 // 使用Vuex store获取用户信息
-const userInfo = computed(() => {
-  // 优先使用Vuex中的用户信息
-  if (store.getters.isAuthenticated && store.getters.currentUser) {
-    return {
-      username: store.getters.currentUser.username,
-      email: store.getters.currentUser.email,
-      avatar: store.getters.currentUser.avatar
-    }
-  }
+// const userInfo = computed(() => {
+//   // 优先使用Vuex中的用户信息
+//   if (store.getters.isAuthenticated && store.getters.currentUser) {
+//     return {
+//       username: store.getters.currentUser.username,
+//       email: store.getters.currentUser.email,
+//       avatar: store.getters.currentUser.avatar
+//     }
+//   }
 
   // 兼容旧版本：从localStorage获取
-  const currentUser = localStorage.getItem('currentUser')
-  if (currentUser) {
-    try {
-      const userData = JSON.parse(currentUser)
+//   const currentUser = localStorage.getItem('currentUser')
+//   if (currentUser) {
+//     try {
+//       const userData = JSON.parse(currentUser)
 
-      // 如果Vuex中没有用户信息，但localStorage有，则同步到Vuex
-      if (!store.getters.isAuthenticated) {
-        const token = localStorage.getItem('token')
-        if (token) {
-          store.dispatch('login', { user: userData, token })
-        }
-      }
+//       // 如果Vuex中没有用户信息，但localStorage有，则同步到Vuex
+//       if (!store.getters.isAuthenticated) {
+//         const token = localStorage.getItem('token')
+//         if (token) {
+//           store.dispatch('login', { user: userData, token })
+//         }
+//       }
 
-      return {
-        username: userData.username,
-        email: userData.email,
-        avatar: avatarUrl.value // 统一用 avatarUrl
-      }
-    } catch (e) {
-      console.error('解析用户信息出错:', e)
-    }
-  }
+//       return {
+//         username: userData.username,
+//         email: userData.email,
+//         avatar: avatarUrl.value // 统一用 avatarUrl
+//       }
+//     } catch (e) {
+//       console.error('解析用户信息出错:', e)
+//     }
+//   }
 
-  return {
-    username: 'guest',
-    email: '',
-    avatar: defaultAvatar
-  }
-})
+//   return {
+//     username: 'guest',
+//     email: '',
+//     avatar: defaultAvatar
+//   }
+// })
 function getFullAvatarUrl(avatarPath) {
   if (!avatarPath) return defaultAvatar;
   if (typeof avatarPath === 'string') {
@@ -227,18 +228,34 @@ function getFullAvatarUrl(avatarPath) {
   }
   return defaultAvatar;
 }
+// 头像URL计算属性 - 优先使用Vuex，然后是localStorage
 const avatarUrl = computed(() => {
-  // 假设 userInfo 是响应式对象，包含 avatar 字段
-  return getFullAvatarUrl(userInfo.value?.avatar)
-})
-// const avatarUrl = computed(() => {
-//   const currentUser = localStorage.getItem('currentUser');
-//   if (currentUser) {
-//     const userData = JSON.parse(currentUser);
-//     return getFullAvatarUrl(userData.avatar);
-//   }
-//   return defaultAvatar;
-// });
+  // 强制依赖userInfoTrigger，确保在更新时重新计算
+  //const _ = userInfoTrigger.value;
+
+  // 1. 优先从Vuex获取
+  if (store.getters.isAuthenticated && store.getters.currentUser) {
+    const avatar = store.getters.currentUser.avatar;
+    console.log('App.vue - 从Vuex获取头像:', avatar);
+    return getFullAvatarUrl(avatar);
+  }
+
+  // 2. 如果Vuex中没有，从localStorage获取
+  try {
+    const currentUser = localStorage.getItem('currentUser');
+    if (currentUser) {
+      const userData = JSON.parse(currentUser);
+      console.log('App.vue - 从localStorage获取头像:', userData.avatar);
+      return getFullAvatarUrl(userData.avatar);
+    }
+  } catch (e) {
+    console.error('App.vue - 解析localStorage中的用户信息失败:', e);
+  }
+
+  // 3. 默认头像
+  console.log('App.vue - 使用默认头像');
+  return defaultAvatar;
+});
 
 
 // 判断当前是否为登录页面
@@ -246,9 +263,28 @@ const isLoginPage = computed(() => {
   return route.name === 'LoginEntry'
 })
 
-function updateUserInfo() {
+// 用户信息更新触发器
+const userInfoTrigger = ref(0)
+
+// 处理用户信息更新，包括从其他组件触发的头像更新
+function updateUserInfo(event) {
+  console.log('App.vue - 收到用户信息更新事件:', event);
+
+  // 如果是自定义事件并且包含头像信息
+  if (event && event.detail && event.detail.avatar) {
+    console.log('App.vue - 收到头像更新:', event.detail.avatar);
+
+    // 如果Vuex中有用户信息，更新Vuex
+    if (store.getters.isAuthenticated && store.getters.currentUser) {
+      const user = { ...store.getters.currentUser, avatar: event.detail.avatar };
+      store.commit('SET_USER', user);
+      console.log('App.vue - 从事件更新了Vuex中的头像');
+    }
+  }
+
   // 触发响应式更新
-  userInfoTrigger.value++
+  userInfoTrigger.value++;
+  console.log('App.vue - 触发响应式更新, userInfoTrigger =', userInfoTrigger.value);
 }
 
 const avatarText = computed(() => {
@@ -359,36 +395,80 @@ onUnmounted(() => {
   window.removeEventListener('scroll', handleScroll)
 })
 // 保存头像
-const saveAvatar = () => {
+const saveAvatar = async () => {
   if (avatarPreview.value) {
-    // 优先使用Vuex
-    if (store.getters.isAuthenticated && store.getters.currentUser) {
-      const user = { ...store.getters.currentUser, avatar: avatarPreview.value }
-      store.commit('SET_USER', user)
-      ElMessage.success('头像更新成功')
-      avatarDialogVisible.value = false
-      return
-    }
-
-    // 兼容旧版本：从localStorage获取
     try {
-      const currentUser = JSON.parse(localStorage.getItem('currentUser'))
-      if (currentUser) {
-        currentUser.avatar = avatarPreview.value
-        localStorage.setItem('currentUser', JSON.stringify(currentUser))
+      // 1. 将Base64转换为Blob/File对象
+      const base64Response = await fetch(avatarPreview.value);
+      const blob = await base64Response.blob();
+      const file = new File([blob], "avatar.jpg", { type: blob.type });
 
-        // 同步到Vuex
-        const token = localStorage.getItem('token')
-        if (token) {
-          store.dispatch('login', { user: currentUser, token })
+      // 2. 获取用户ID
+      let userId = null;
+
+      // 优先从Vuex获取
+      if (store.getters.isAuthenticated && store.getters.currentUser) {
+        userId = store.getters.currentUser.user_id || store.getters.currentUser.id;
+      }
+
+      // 如果Vuex中没有，尝试从localStorage获取
+      if (!userId) {
+        const currentUser = JSON.parse(localStorage.getItem('currentUser') || '{}');
+        userId = currentUser.user_id || currentUser.id;
+      }
+
+      if (!userId) {
+        ElMessage.error('无法获取用户ID，请重新登录');
+        return;
+      }
+
+      // 3. 创建FormData并调用API
+      const formData = new FormData();
+      formData.append('user_id', userId);
+      formData.append('avatar', file);
+
+      console.log("App.vue - 调用updateAvatar API...");
+      const response = await updateAvatar(formData);
+      console.log("App.vue - updateAvatar API响应:", response);
+
+      if (response && response.code === 0 && response.data && response.data.avatar_url) {
+        const newAvatarPath = response.data.avatar_url;
+
+        // 4. 更新Vuex store
+        if (store.getters.isAuthenticated) {
+          const user = { ...store.getters.currentUser, avatar: newAvatarPath };
+          store.commit('SET_USER', user);
+          console.log('App.vue - 已更新Vuex store中的头像');
         }
 
-        ElMessage.success('头像更新成功')
-        avatarDialogVisible.value = false
+        // 5. 更新localStorage (兼容旧版本)
+        const currentUser = JSON.parse(localStorage.getItem('currentUser') || '{}');
+        if (currentUser) {
+          currentUser.avatar = newAvatarPath;
+          localStorage.setItem('currentUser', JSON.stringify(currentUser));
+          console.log('App.vue - 已更新localStorage中的头像');
+        }
+
+        // 6. 触发全局事件，通知其他组件更新头像
+        window.dispatchEvent(new CustomEvent('user-avatar-updated', {
+          detail: { avatar: newAvatarPath }
+        }));
+        console.log('App.vue - 已触发user-avatar-updated事件');
+
+        ElMessage.success('头像更新成功');
+        avatarDialogVisible.value = false;
+      } else {
+        console.error('App.vue - 头像更新失败，响应:', response);
+        ElMessage.error(response?.message || '头像更新失败：服务器响应异常');
       }
-    } catch (e) {
-      console.error('保存头像出错:', e)
-      ElMessage.error('保存头像失败')
+    } catch (error) {
+      console.error('App.vue - 保存头像出错:', error);
+      if (error.response) {
+        const backendMessage = error.response.data?.message || error.response.data?.error || '服务器响应错误';
+        ElMessage.error(`头像更新失败: ${backendMessage}`);
+      } else {
+        ElMessage.error('保存头像失败: ' + (error.message || '未知错误'));
+      }
     }
   }
 }

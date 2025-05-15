@@ -1,55 +1,45 @@
 <template>
   <div class="page-container">
-  <el-card class="user-card" :style="{ backgroundImage: `url(${userCenterBack})` }">
-  <div class="user-info-bar">
-    <!-- 左侧：头像 + 名字邮箱 -->
-    <div class="user-left">
-  <div class="avatar-wrapper">
-    <el-avatar  v-if="avatarUrl"
-      :size="100"
-      :src="avatarUrl"
-      @click="handleAvatarClick"
-      style="cursor: pointer"
-    />
-    <div class="add-icon" @click="handleshareDiary">
-  <svg viewBox="0 0 1024 1024" width="20" height="20" fill="white">
-    <!-- 垂直线（保持不变） -->
-    <path d="M474 152m50 0q50 0 50 50v620q0 50-50 50t-50-50V202q0-50 50-50Z" />
-    <!-- 水平线（左边加长） -->
-    <path d="M10 474m50 0q50 0 50 50t-50 50h824q50 0 50-50t-50-50H150Z" />
-  </svg>
-</div>
-  </div>
-  <div class="user-basic">
-    <h2 @click="handleUsernameClick" style="cursor: pointer">{{ userInfo.username }}</h2>
-      <p @click="handleEmailClick" style="cursor: pointer">{{ userInfo.email }}</p>
-  </div>
-</div>
-    <!-- 右侧：统计信息 -->
-    <div class="user-right">
-      <div class="stat-item">
-        <h3>{{ userStats.favorites || 0 }}</h3>
-        <p>收藏</p>
-      </div>
-      <div class="stat-item">
-        <h3>{{ userStats.comments || 0 }}</h3>
-        <p>评论</p>
-      </div>
-      <div class="stat-item">
-        <h3>{{ userStats.likes || 0 }}</h3>
-        <p>点赞</p>
-      </div>
-    </div>
-  </div>
+  <div class="user-layout">
+    <!-- 左侧：个人信息卡片 -->
+    <el-card class="user-card">
+      <div class="user-info-centered" style="display: flex !important; flex-direction: column !important; align-items: flex-start !important; text-align: left !important; justify-content: space-between !important;">
+        <!-- 头像 + 名字邮箱 -->
+        <div class="user-profile" style="display: flex !important; flex-direction: column !important; align-items: flex-start !important; width: 100% !important;">
+          <div class="avatar-wrapper" style="position: relative !important; display: inline-block !important; margin: 0 0 10px 0 !important;">
+            <el-avatar v-if="avatarUrl"
+              :size="100"
+              :src="avatarUrl"
+              @click="handleAvatarClick"
+              style="cursor: pointer"
+            />
+            <div class="add-icon" @click="handleAddDiary">
+              <svg viewBox="0 0 1024 1024" width="20" height="20" fill="white">
+                <!-- 垂直线（保持不变） -->
+                <path d="M474 152m50 0q50 0 50 50v620q0 50-50 50t-50-50V202q0-50 50-50Z" />
+                <!-- 水平线（左边加长） -->
+                <path d="M10 474m50 0q50 0 50 50t-50 50h824q50 0 50-50t-50-50H150Z" />
+              </svg>
+            </div>
+          </div>
+          <div class="user-basic" style="text-align: left !important; width: 100% !important;">
+            <h2 @click="handleUsernameClick" style="cursor: pointer; text-align: left !important;">{{ userInfo.username }}</h2>
+            <p @click="handleEmailClick" style="cursor: pointer; text-align: left !important;">{{ userInfo.email }}</p>
+          </div>
+        </div>
 
-  <div class="user-actions">
-    <el-button class="xhs-button primary" @click="handleEditProfile">编辑资料</el-button>
-    <el-button class="xhs-button danger" @click="handleLogout">退出登录</el-button>
-  </div>
-</el-card>
-<div class="diary-container">
-    <div class="background-layer"></div>
-    <el-card class="content-card">
+        <!-- 按钮：编辑资料和退出登录 -->
+        <div class="user-actions" style="display: flex !important; flex-direction: row !important; justify-content: flex-start !important; margin-top: 20px !important; width: 100% !important;">
+          <el-button class="xhs-button primary" style="width: 150px !important;" @click="handleEditProfile">编辑资料</el-button>
+          <el-button class="xhs-button danger" style="width: 150px !important;" @click="handleLogout">退出登录</el-button>
+        </div>
+      </div>
+    </el-card>
+
+    <!-- 右侧：内容卡片 -->
+    <div class="diary-container">
+      <div class="background-layer"></div>
+      <el-card class="content-card">
       <el-tabs v-model="activeTab" class="user-tabs">
         <!-- 我的日记标签页 -->
         <el-tab-pane name="diaries">
@@ -62,13 +52,14 @@
           <!-- 日记内容区域 -->
           <div class="diary-list-or-empty" v-if="userInfo.id">
             <!-- 加载状态 -->
-            <div v-if="loadingDiaries" class="loading-container">
+            <!-- <div v-if="loadingDiaries" class="loading-container">
               <el-skeleton :rows="3" animated />
               <el-skeleton :rows="3" animated />
-            </div>
+            </div> -->
 
             <!-- 有数据时显示列表 -->
-            <template v-else-if="diaryList && diaryList.length">
+             <template v-if="diaryList && diaryList.length">
+            <!-- <template v-else-if="diaryList && diaryList.length"> -->
               <el-row :gutter="20">
                 <el-col :span="24" v-for="diary in diaryList" :key="diary.id">
                   <el-card class="diary-card">
@@ -136,9 +127,6 @@
                     <div class="debug-actions">
                       <el-button type="primary" @click="handleAddDiary">
                         <el-icon><Plus /></el-icon> 发布游记
-                      </el-button>
-                      <el-button type="info" @click="testFetchDiaries">
-                        <el-icon><Refresh /></el-icon> 测试API
                       </el-button>
                     </div>
                   </template>
@@ -241,7 +229,10 @@
         <el-tab-pane name="likes">
           <template #label>
             <div class="tab-label">
-              <el-icon><ThumbsUp /></el-icon>
+              <!-- 使用内联SVG但保持与其他图标一致的样式 -->
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="1em" height="1em" style="fill: currentColor; margin-right: 4px; vertical-align: middle;">
+                <path d="M1 21h4V9H1v12zm22-11c0-1.1-.9-2-2-2h-6.31l.95-4.57.03-.32c0-.41-.17-.79-.44-1.06L14.17 1 7.59 7.59C7.22 7.95 7 8.45 7 9v10c0 1.1.9 2 2 2h9c.83 0 1.54-.5 1.84-1.22l3.02-7.05c.09-.23.14-.47.14-.73v-1.91l-.01-.01L23 10z"/>
+              </svg>
               <span>我的点赞</span>
             </div>
           </template>
@@ -287,15 +278,11 @@
         </el-button>
       </div>
 
-      <!-- 留下美好瞬间功能 - 只在"我的日记"标签页显示 -->
-      <div @click="handleshareDiary" class="memory-corner" v-if="activeTab === 'diaries'">
-        <span>留下美好瞬间...</span>
-      </div>
 
       <!-- 发布旅游日记对话框 -->
       <el-dialog
         v-model="diaryDialogVisible"
-        title="发布旅游日记"
+        title="发布旅行游记"
         width="800px"
         destroy-on-close
       >
@@ -333,6 +320,25 @@
             </el-select>
           </el-form-item>
 
+          <el-form-item label="标签" prop="tags">
+            <el-select
+              v-model="newDiary.tags"
+              multiple
+              filterable
+              allow-create
+              default-first-option
+              placeholder="请选择或创建标签"
+              style="width: 100%"
+            >
+              <el-option
+                v-for="item in tagOptions"
+                :key="item.value"
+                :label="item.label"
+                :value="item.value"
+              ></el-option>
+            </el-select>
+          </el-form-item>
+
           <el-form-item label="内容" prop="content">
             <el-input
               v-model="newDiary.content"
@@ -345,30 +351,41 @@
           </el-form-item>
 
           <el-form-item label="图片上传">
-            <el-upload
-              class="diary-uploader"
-              action="#"
-              list-type="picture-card"
-              :auto-upload="false"
-              :on-change="handleImageUpload"
-              :on-remove="handleImageRemove"
-              :limit="9"
-              multiple
-              accept="image/*"
-            >
-              <template #default>
-                <el-icon><Plus /></el-icon>
-                <div class="el-upload__text">点击上传图片</div>
-              </template>
-              <template #file="{ file }">
-                <div class="upload-item">
-                  <img class="upload-image" :src="file.url" alt="预览图" />
-                  <div class="upload-actions">
-                    <el-icon class="delete-icon" @click.stop="handleImageRemove(file)"><Delete /></el-icon>
+            <div class="custom-upload-container">
+              <!-- 使用el-upload组件上传图片 -->
+              <el-upload
+                class="diary-uploader"
+                action="#"
+                list-type="picture-card"
+                :auto-upload="false"
+                :on-change="handleImageUpload"
+                :on-remove="handleImageRemove"
+                :limit="9"
+                multiple
+                accept="image/*"
+                ref="uploadRef"
+                :file-list="uploadFileList"
+              >
+                <template #default>
+                  <el-icon><Plus /></el-icon>
+                  <div class="el-upload__text">点击上传</div>
+                </template>
+                <template #file="{ file }">
+                  <div class="upload-item">
+                    <img class="upload-image" :src="file.url" alt="预览图" />
+                    <div class="upload-actions">
+                      <el-button
+                        type="danger"
+                        icon="Delete"
+                        circle
+                        size="small"
+                        @click.stop="removeFile(file)"
+                      ></el-button>
+                    </div>
                   </div>
-                </div>
-              </template>
-            </el-upload>
+                </template>
+              </el-upload>
+            </div>
             <div class="upload-tip">
               <el-icon><InfoFilled /></el-icon>
               <span>最多上传9张图片，每张不超过5MB，支持jpg、png、gif格式</span>
@@ -377,7 +394,7 @@
 
           <el-form-item label="视频上传">
             <div class="video-upload-container">
-              <div class="video-upload-button" @click="triggerVideoUpload">
+              <div v-if="!newDiary.video" class="video-upload-button" @click="triggerVideoUpload">
                 <el-icon><VideoCamera /></el-icon>
                 <span>点击上传视频</span>
               </div>
@@ -408,12 +425,23 @@
               <span>支持上传一个视频，大小不超过50MB，支持mp4、webm、ogg格式</span>
             </div>
           </el-form-item>
+
+          <el-form-item label="隐私设置">
+            <el-radio-group v-model="newDiary.privacy">
+              <el-radio :label="'public'">公开</el-radio>
+              <el-radio :label="'private'">私密</el-radio>
+            </el-radio-group>
+            <div class="privacy-tip">
+              <span v-if="newDiary.privacy === 'public'">公开的游记所有人可见</span>
+              <span v-else>私密的游记仅自己可见</span>
+            </div>
+          </el-form-item>
         </el-form>
 
         <template #footer>
           <span class="dialog-footer">
-            <el-button @click="diaryDialogVisible = false">取消</el-button>
-            <el-button type="primary" @click="handleDiarySubmit" :loading="submittingDiary">发布日记</el-button>
+            <el-button @click="cancelPost">取消</el-button>
+            <el-button type="primary" @click="handlePostSubmit" :loading="submittingDiary">发布游记</el-button>
           </span>
         </template>
       </el-dialog>
@@ -497,20 +525,26 @@
 
 
 
-   </div>
+     </div>
+  </div>
 </template>
 
 <script setup>
 import { ref, onMounted, computed, reactive, watch } from 'vue'
 import { updateAvatar, updateEmail, updateUsername } from '@/api/user'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import userCenterBack from '@/assets/usercenterback.jpg'
 import { useRouter } from 'vue-router'
+import { useStore } from 'vuex' // 导入useStore
 import { getCurrentUser, logout } from '@/api/auth'
 import defaultAvatar from '@/assets/belog.jpg';
 import { format } from 'date-fns'
 import { Document, Star, ChatDotRound, ThumbsUp, Location, Message, Plus, Delete, InfoFilled, VideoCamera, Refresh } from '@element-plus/icons-vue'
 import axios from 'axios'
+//import CustomThumbsUp from '@/components/CustomThumbsUp.vue'
+
+// 调试：检查图标组件是否正确导入
+console.log('ThumbsUp 图标组件:', ThumbsUp)
+console.log('所有导入的图标组件:', { Document, Star, ChatDotRound, ThumbsUp, Location, Message, Plus, Delete, InfoFilled, VideoCamera, Refresh })
 const postMemoryDialogVisible = ref(false)
 const newMemory = reactive({
   title: '',
@@ -519,43 +553,19 @@ const newMemory = reactive({
   imageUrls: [], // 存储上传成功后的图片 URL
   videoUrls: []  // 存储上传成功后的视频 URL
 })
-const handleshareDiary = () => {
-  // 创建一个隐藏的文件输入元素
-  const input = document.createElement('input')
-  input.type = 'file'
-  // 根据 API 文档设置接受的文件类型
-  input.accept = 'image/png, image/jpeg, image/jpg, image/gif, image/webp, video/mp4, video/webm, video/ogg, video/mov'
-  input.multiple = true // 允许选择多个文件
-  input.onchange = handleMemoryFilesSelected
-  input.click()
-}
 
-const handleMemoryFilesSelected = (event) => {
-  const files = event.target.files
-  if (!files || files.length === 0) {
-    return
-  }
-
-  newMemory.files = []
-  newMemory.imageUrls = []
-  newMemory.videoUrls = []
-
-  for (let i = 0; i < files.length; i++) {
-    const file = files[i]
-    const reader = new FileReader()
-    reader.onload = (e) => {
-      newMemory.files.push({
-        raw: file, // 保留原始 File 对象用于上传
-        url: e.target.result, // 用于预览
-        type: file.type // 文件类型
-      })
-    }
-    reader.readAsDataURL(file)
-  }
-
-  // 打开游记发布对话框
-  postMemoryDialogVisible.value = true
-}
+const tagOptions = [
+  { value: '美食', label: '美食' },
+  { value: '风景', label: '风景' },
+  { value: '文化', label: '文化' },
+  { value: '历史', label: '历史' },
+  { value: '购物', label: '购物' },
+  { value: '徒步', label: '徒步' },
+  { value: '自驾', label: '自驾' },
+  { value: '摄影', label: '摄影' },
+  { value: '亲子', label: '亲子' },
+  { value: '情侣', label: '情侣' }
+]
 
 // --- 新增：处理游记发布提交 ---
 // const handleMemorySubmit = async () => {
@@ -684,6 +694,8 @@ const submitEditProfile = async () => {
 
 
 const router = useRouter()
+const store = useStore() // 初始化store
+
 const userInfo = ref({
   username: '',
   email: '',
@@ -791,12 +803,19 @@ onMounted(async () => {
     // 加载初始数据
     if (userInfo.value.id) {
       console.log('开始加载用户数据');
+
+      // 确保数据库中有地点数据
+      console.log('确保数据库中有地点数据');
+      await ensureLocationsExist();
+
       // 立即加载日记数据，不等待标签页切换
       await fetchDiaries(); // 加载用户日记
       fetchFavorites();
       fetchComments();
       fetchLikes();
-      fetchLocations(); // 加载地点列表
+      await fetchLocations(); // 加载地点列表
+
+      console.log('初始数据加载完成');
     } else {
       console.error('无法获取用户ID，无法加载数据');
       ElMessage.error('无法获取用户信息，请重新登录');
@@ -851,9 +870,36 @@ function getFullImageUrl(url) {
   return url;
 }
 
+// 头像URL计算属性 - 优先使用Vuex，然后是userInfo，最后是localStorage
 const avatarUrl = computed(() => {
-  const avatarPath = userInfo.value.avatar;
-  return getFullAvatarUrl(avatarPath);
+  // 1. 优先从Vuex获取
+  if (store.getters.isAuthenticated && store.getters.currentUser) {
+    const avatar = store.getters.currentUser.avatar;
+    console.log('UserCenter.vue - 从Vuex获取头像:', avatar);
+    return getFullAvatarUrl(avatar);
+  }
+
+  // 2. 从组件内的userInfo获取
+  if (userInfo.value && userInfo.value.avatar) {
+    console.log('UserCenter.vue - 从userInfo获取头像:', userInfo.value.avatar);
+    return getFullAvatarUrl(userInfo.value.avatar);
+  }
+
+  // 3. 从localStorage获取
+  try {
+    const currentUser = localStorage.getItem('currentUser');
+    if (currentUser) {
+      const userData = JSON.parse(currentUser);
+      console.log('UserCenter.vue - 从localStorage获取头像:', userData.avatar);
+      return getFullAvatarUrl(userData.avatar);
+    }
+  } catch (e) {
+    console.error('UserCenter.vue - 解析localStorage中的用户信息失败:', e);
+  }
+
+  // 4. 默认头像
+  console.log('UserCenter.vue - 使用默认头像');
+  return defaultAvatar;
 });
 console.log(22)
 console.log(avatarUrl)
@@ -1106,13 +1152,21 @@ const newDiary = reactive({
   title: '',
   content: '',
   location: '',
+  tags: [],
   images: [],
   video: null,
-  videoUrl: ''
+  videoUrl: '',
+  privacy: 'public'
 })
 
 // 视频上传相关
 const videoInput = ref(null)
+
+// 图片上传组件引用
+const uploadRef = ref(null)
+
+// 上传文件列表
+const uploadFileList = ref([])
 
 // 表单验证规则
 const diaryRules = {
@@ -1168,206 +1222,106 @@ const handleImageUpload = (file) => {
   const reader = new FileReader()
   reader.onload = (e) => {
     file.url = e.target.result
-    // 将图片URL添加到newDiary.images数组中
-    if (!newDiary.images.includes(e.target.result)) {
-      newDiary.images.push({
-        raw: file.raw,
-        url: e.target.result
-      })
+
+    // 检查是否已存在相同的图片（通过文件名和大小判断）
+    const isDuplicate = newDiary.images.some(img =>
+      img === e.target.result ||
+      (file.raw && uploadRef.value && uploadRef.value.uploadFiles.some(f =>
+        f !== file && f.raw && f.raw.name === file.raw.name && f.raw.size === file.raw.size
+      ))
+    )
+
+    if (isDuplicate) {
+      console.log('检测到重复图片，不添加到数组中')
+    } else {
+      // 将图片URL添加到newDiary.images数组中
+      newDiary.images.push(e.target.result)
+      console.log('添加图片到数组:', newDiary.images.length)
+
+      // 确保文件在uploadFileList中
+      if (!uploadFileList.value.some(f => f.uid === file.uid)) {
+        uploadFileList.value.push(file)
+      }
     }
+
+    // 保存文件对象和URL的映射关系，便于后续删除
+    file._url = e.target.result
   }
   reader.readAsDataURL(file.raw)
+
+  console.log('处理图片上传:', file.raw.name, file.raw.size)
   return false // 阻止自动上传
 }
 
-// 移除图片
+// 移除图片（通过文件对象，由el-upload组件调用）
 const handleImageRemove = (file) => {
+  console.log('通过文件对象移除图片:', file)
+  removeImageFromArray(file)
+}
+
+// 手动移除文件（通过删除按钮调用）
+const removeFile = (file) => {
+  console.log('手动移除文件:', file)
+
+  // 从上传组件中移除文件
+  if (uploadRef.value) {
+    uploadRef.value.handleRemove(file)
+  }
+
+  // 从数组中移除图片
+  removeImageFromArray(file)
+}
+
+// 从数组中移除图片的通用函数
+const removeImageFromArray = (file) => {
+  // 尝试使用保存的URL映射
+  let urlToRemove = file._url || file.url
+
   // 从newDiary.images数组中移除图片
-  const index = newDiary.images.findIndex(img => img.url === file.url)
+  const index = newDiary.images.indexOf(urlToRemove)
   if (index !== -1) {
+    console.log('找到要删除的图片，索引:', index)
     newDiary.images.splice(index, 1)
+    console.log('删除后的图片数组长度:', newDiary.images.length)
+  } else {
+    console.warn('未找到要删除的图片:', urlToRemove)
+    console.log('当前图片数组长度:', newDiary.images.length)
+
+    // 尝试遍历查找部分匹配的URL
+    for (let i = 0; i < newDiary.images.length; i++) {
+      if (typeof newDiary.images[i] === 'string' &&
+          (newDiary.images[i].includes(urlToRemove) || urlToRemove.includes(newDiary.images[i]))) {
+        console.log('找到部分匹配的图片，索引:', i)
+        newDiary.images.splice(i, 1)
+        console.log('删除后的图片数组长度:', newDiary.images.length)
+        break
+      }
+    }
+  }
+
+  // 从uploadFileList中移除文件
+  const fileIndex = uploadFileList.value.findIndex(f => f.uid === file.uid)
+  if (fileIndex !== -1) {
+    uploadFileList.value.splice(fileIndex, 1)
+    console.log('从uploadFileList中移除文件，剩余:', uploadFileList.value.length)
+  }
+
+  // 如果删除后图片数组为空，可以显示提示
+  if (newDiary.images.length === 0) {
+    console.log('已删除所有图片')
   }
 }
 
-// 提交日记
-const handleDiarySubmit = async () => {
-  if (!diaryFormRef.value) return
-
-  diaryFormRef.value.validate(async (valid) => {
-    if (!valid) {
-      ElMessage.error('请完善表单信息')
-      return
-    }
-
-    // 开始提交
-    submittingDiary.value = true
-
-    try {
-      // 获取当前用户ID - 尝试多种方式
-      let userId = userInfo.value.id
-
-      // 如果userInfo中没有id，尝试从localStorage获取
-      if (!userId) {
-        console.log('userInfo中没有id，尝试从localStorage获取')
-
-        // 尝试从currentUser获取
-        const currentUser = localStorage.getItem('currentUser')
-        if (currentUser) {
-          try {
-            const parsed = JSON.parse(currentUser)
-            userId = parsed.id
-            console.log('从localStorage.currentUser获取到userId:', userId)
-          } catch (e) {
-            console.error('解析localStorage.currentUser失败:', e)
-          }
-        }
-
-        // 如果还是没有，尝试直接从localStorage.userId获取
-        if (!userId) {
-          userId = localStorage.getItem('userId')
-          console.log('从localStorage.userId获取到userId:', userId)
-        }
-
-        // 如果获取到了userId，更新userInfo
-        if (userId) {
-          userInfo.value.id = userId
-          console.log('已更新userInfo.id:', userInfo.value.id)
-        }
-      }
-
-      // 打印调试信息
-      console.log('提交日记使用的用户ID:', userId)
-      console.log('localStorage中的信息:', {
-        currentUser: localStorage.getItem('currentUser'),
-        userId: localStorage.getItem('userId'),
-        authToken: localStorage.getItem('authToken'),
-        token: localStorage.getItem('token'),
-        userType: localStorage.getItem('userType')
-      })
-
-      if (!userId) {
-        ElMessage.error('用户未登录，请先登录')
-        submittingDiary.value = false
-        return
-      }
-
-      // 上传图片（如果有）
-      let imageUrl = null
-      if (newDiary.images.length > 0) {
-        try {
-          const formData = new FormData()
-          formData.append('file', newDiary.images[0].raw)
-
-          const response = await axios.post('http://localhost:5000/api/upload/image', formData)
-
-          if (response.data.code === 0) {
-            imageUrl = response.data.data.url
-          }
-        } catch (error) {
-          console.error('图片上传失败:', error)
-          ElMessage.warning('图片上传失败，将只保存文字内容')
-        }
-      }
-
-      // 上传视频（如果有）
-      let videoUrl = null
-      if (newDiary.video) {
-        try {
-          const videoFormData = new FormData()
-          videoFormData.append('file', newDiary.video)
-
-          const videoResponse = await axios.post('http://localhost:5000/api/upload/video', videoFormData)
-
-          if (videoResponse.data.code === 0) {
-            videoUrl = videoResponse.data.data.url
-          }
-        } catch (error) {
-          console.error('视频上传失败:', error)
-          ElMessage.warning('视频上传失败，将只保存其他内容')
-        }
-      }
-
-      // 准备文章数据
-      const articleData = {
-        user_id: userId,
-        title: newDiary.title,
-        content: newDiary.content,
-        location_id: newDiary.location
-      }
-
-      // 如果成功上传了图片，添加到文章数据中
-      if (imageUrl) {
-        articleData.image_url = imageUrl
-      }
-
-      // 如果成功上传了视频，添加到文章数据中
-      if (videoUrl) {
-        articleData.video_url = videoUrl
-      }
-
-      // 提交文章数据
-      const response = await axios.post('http://localhost:5000/api/articles', articleData)
-
-      if (response.data.code === 0) {
-        // 添加到日记列表
-        const newArticle = {
-          id: response.data.data.article_id,
-          title: newDiary.title,
-          content: newDiary.content,
-          createTime: Date.now(),
-          images: imageUrl ? [getFullImageUrl(imageUrl)] : [],
-          video: videoUrl ? getFullImageUrl(videoUrl) : null,
-          commentsCount: 0,
-          likes: 0
-        }
-
-        // 打印调试信息
-        console.log('新添加的日记:', {
-          原始图片URL: imageUrl,
-          处理后图片URL: newArticle.images,
-          原始视频URL: videoUrl,
-          处理后视频URL: newArticle.video
-        })
-
-        // 添加到列表开头
-        diaryList.value.unshift(newArticle)
-
-        // 关闭对话框
-        diaryDialogVisible.value = false
-
-        // 重置表单
-        resetDiaryForm()
-
-        // 显示成功消息
-        ElMessage.success('旅游日记发布成功')
-
-        // 切换到日记标签页
-        activeTab.value = 'diaries'
-      } else {
-        ElMessage.error(response.data.message || '旅游日记发布失败')
-      }
-    } catch (error) {
-      console.error('旅游日记发布失败:', error)
-      ElMessage.error('旅游日记发布失败，请稍后重试')
-    } finally {
-      submittingDiary.value = false
-    }
-  })
-}
-
-// 触发视频上传
 const triggerVideoUpload = () => {
   if (videoInput.value) {
     videoInput.value.click()
   }
 }
 
-// 处理视频上传
 const handleVideoUpload = (event) => {
   const file = event.target.files[0]
   if (!file) return
 
-  // 检查文件类型
   const isVideo = file.type.startsWith('video/')
   if (!isVideo) {
     ElMessage.error('请上传视频文件!')
@@ -1399,87 +1353,21 @@ const removeVideo = () => {
   }
 }
 
-// 测试API函数
-const testFetchDiaries = async () => {
-  try {
-    ElMessage.info('正在测试API，请查看控制台输出');
+// 清空所有图片
+// const clearAllImages = () => {
+//   console.log('清空所有图片')
 
-    // 确保有用户ID
-    if (!userInfo.value.id) {
-      ElMessage.error('用户ID不存在，无法测试');
-      return;
-    }
+//   // 清空图片数组
+//   newDiary.images = []
 
-    // 直接使用axios进行测试，便于查看详细信息
-    const apiUrl = `http://localhost:5000/api/articles/user/${userInfo.value.id}`;
-    console.log('测试API:', apiUrl);
-    console.log('用户ID:', userInfo.value.id);
-    console.log('Token:', localStorage.getItem('token') || localStorage.getItem('authToken'));
+//   // 清空上传组件的文件列表
+//   if (uploadRef.value) {
+//     uploadRef.value.clearFiles()
+//   }
 
-    // 发送请求
-    const response = await axios.get(apiUrl, {
-      headers: {
-        'Authorization': `Bearer ${localStorage.getItem('token') || localStorage.getItem('authToken')}`
-      }
-    });
+//   ElMessage.success('已清空所有图片')
+// }
 
-    console.log('API测试响应状态:', response.status);
-    console.log('API测试响应头:', response.headers);
-    console.log('API测试响应数据:', response.data);
-
-    // 显示结果
-    if (response.data.code === 0) {
-      const articles = Array.isArray(response.data.data) ? response.data.data : [];
-
-      if (articles.length > 0) {
-        ElMessage.success(`API测试成功，找到${articles.length}篇日记`);
-        // 显示找到的文章标题
-        console.log('找到的文章:', articles.map(a => a.title));
-        // 重新加载数据
-        await fetchDiaries();
-      } else {
-        ElMessage.warning('API测试成功，但未找到日记数据');
-        console.log('响应中没有文章数据');
-      }
-    } else {
-      ElMessage.error(`API测试失败: ${response.data.message || '未知错误'}`);
-      console.error('API错误响应:', response.data);
-    }
-  } catch (error) {
-    console.error('API测试异常:', error);
-
-    // 详细记录错误信息
-    if (error.response) {
-      console.error('错误响应数据:', error.response.data);
-      console.error('错误状态码:', error.response.status);
-      console.error('错误响应头:', error.response.headers);
-
-      ElMessage.error(`API测试失败: ${error.response.data?.message || '服务器错误'} (${error.response.status})`);
-    } else if (error.request) {
-      console.error('请求未收到响应:', error.request);
-      ElMessage.error('API测试失败: 服务器无响应');
-    } else {
-      console.error('请求配置错误:', error.message);
-      ElMessage.error(`API测试失败: ${error.message}`);
-    }
-
-    // 尝试使用fetch API作为备选方案
-    try {
-      console.log('尝试使用fetch API作为备选方案...');
-      const fetchResponse = await fetch(apiUrl);
-      const fetchData = await fetchResponse.json();
-      console.log('Fetch API响应:', fetchData);
-
-      if (fetchResponse.ok) {
-        ElMessage.info('Fetch API请求成功，请查看控制台');
-      } else {
-        ElMessage.warning(`Fetch API请求失败: ${fetchData.message || '未知错误'}`);
-      }
-    } catch (fetchError) {
-      console.error('Fetch API请求也失败:', fetchError);
-    }
-  }
-};
 
 // 处理图片加载错误
 const handleImageError = (e) => {
@@ -1502,24 +1390,299 @@ const handleVideoError = (e) => {
   e.target.parentNode.appendChild(errorDiv)
 }
 
-// 重置日记表单
-const resetDiaryForm = () => {
+// 取消发布
+const cancelPost = () => {
+  ElMessageBox.confirm(
+    '确定要取消发布吗？已编辑的内容将不会保存。',
+    '提示',
+    {
+      confirmButtonText: '确定',
+      cancelButtonText: '继续编辑',
+      type: 'warning'
+    }
+  ).then(() => {
+    diaryDialogVisible.value = false
+    resetForm()
+  }).catch(() => {
+    // 用户选择继续编辑，不做任何操作
+  })
+}
+
+// 重置表单
+const resetForm = () => {
   if (diaryFormRef.value) {
     diaryFormRef.value.resetFields()
   }
   newDiary.title = ''
   newDiary.content = ''
   newDiary.location = ''
+  newDiary.tags = []
   newDiary.images = []
   newDiary.video = null
   newDiary.videoUrl = ''
+  newDiary.privacy = 'public'
+
+  // 重置视频上传输入框
+  if (videoInput.value) {
+    videoInput.value.value = ''
+  }
+
+  // 重置图片上传组件
+  if (uploadRef.value) {
+    uploadRef.value.clearFiles()
+  }
+
+  // 清空上传文件列表
+  uploadFileList.value = []
+}
+
+// 提交发布
+const handlePostSubmit = () => {
+  if (!diaryFormRef.value) return
+
+  diaryFormRef.value.validate(async (valid) => {
+    if (!valid) {
+      ElMessage.error('请完善表单信息')
+      return
+    }
+
+    // 开始提交
+    submittingDiary.value = true
+
+    try {
+      // 获取当前用户ID
+      const userId = userInfo.value.id || localStorage.getItem('userId') || 1
+
+      // 准备文章数据
+      const articleData = {
+        user_id: userId,
+        title: newDiary.title,
+        content: newDiary.content,
+        location_id: newDiary.location
+      }
+
+      // 如果有图片，先上传图片
+      let imageUrl = null
+      if (newDiary.images.length > 0) {
+        // 这里我们只处理第一张图片，实际应用可能需要处理多张
+        try {
+          // 将base64转换为Blob对象
+          const base64Data = newDiary.images[0]
+          const byteString = atob(base64Data.split(',')[1])
+          const mimeString = base64Data.split(',')[0].split(':')[1].split(';')[0]
+          const ab = new ArrayBuffer(byteString.length)
+          const ia = new Uint8Array(ab)
+          for (let i = 0; i < byteString.length; i++) {
+            ia[i] = byteString.charCodeAt(i)
+          }
+          const blob = new Blob([ab], { type: mimeString })
+          const file = new File([blob], `image_${Date.now()}.jpg`, { type: mimeString })
+
+          // 上传图片
+          const formData = new FormData()
+          formData.append('file', file)
+          const uploadRes = await axios.post('http://localhost:5000/api/upload/image', formData)
+          if (uploadRes.data.code === 0) {
+            imageUrl = uploadRes.data.data.url
+          }
+        } catch (error) {
+          console.error('图片上传失败:', error)
+          ElMessage.warning('图片上传失败，将只保存文字内容')
+        }
+      }
+
+      // 如果有视频，上传视频
+      let videoUrl = null
+      if (newDiary.video) {
+        try {
+          // 上传视频
+          const videoFormData = new FormData()
+          videoFormData.append('file', newDiary.video)
+
+          console.log('准备上传视频:', newDiary.video.name, newDiary.video.size, newDiary.video.type)
+
+          const videoUploadRes = await axios.post('http://localhost:5000/api/upload/video', videoFormData)
+          console.log('视频上传响应:', videoUploadRes.data)
+
+          if (videoUploadRes.data.code === 0) {
+            videoUrl = videoUploadRes.data.data.url
+            console.log('视频上传成功，URL:', videoUrl)
+          }
+        } catch (error) {
+          console.error('视频上传失败:', error)
+
+          if (error.response) {
+            console.error('视频上传错误响应:', error.response.data)
+            console.error('视频上传错误状态码:', error.response.status)
+          }
+
+          ElMessage.warning('视频上传失败，将只保存其他内容')
+        }
+      }
+
+      // 如果成功上传了图片，添加到文章数据中
+      if (imageUrl) {
+        articleData.image_url = imageUrl
+      }
+
+      // 如果成功上传了视频，添加到文章数据中
+      if (videoUrl) {
+        articleData.video_url = videoUrl
+      }
+
+      // 提交文章数据
+      const response = await axios.post('http://localhost:5000/api/articles', articleData)
+
+      if (response.data.code === 0) {
+        // 创建新游记对象（用于前端显示）
+        const newDiaryObj = {
+          id: response.data.data.article_id,
+          title: newDiary.title,
+          content: newDiary.content,
+          author: {
+            username: userInfo.value.username || '当前用户',
+            avatar: userInfo.value.avatar || require('@/assets/belog.jpg')
+          },
+          createTime: Date.now(),
+          images: imageUrl ? [imageUrl] : [],
+          video: videoUrl,
+          commentsCount: 0,
+          likes: 0,
+          favorites: 0,
+          views: 1,
+          heat: 10, // 初始热度
+          isLiked: false,
+          isFavorited: false,
+          userRating: 0,
+          avgRating: 0,
+          location: locationOptions.value.find(item => item.value === newDiary.location)?.label || '',
+          tags: newDiary.tags,
+          privacy: newDiary.privacy
+        }
+
+        // 添加到列表开头
+        diaryList.value.unshift(newDiaryObj)
+
+        // 关闭对话框
+        diaryDialogVisible.value = false
+        // 重置表单
+        resetForm()
+
+        // 显示成功消息
+        ElMessage.success('游记发布成功')
+
+        // 切换到日记标签页
+        activeTab.value = 'diaries'
+      } else {
+        ElMessage.error(response.data.message || '游记发布失败')
+      }
+    } catch (error) {
+      console.error('游记发布失败:', error)
+
+      // 详细记录错误信息
+      if (error.response) {
+        // 服务器返回了错误状态码
+        console.error('错误响应数据:', error.response.data)
+        console.error('错误状态码:', error.response.status)
+        console.error('错误响应头:', error.response.headers)
+
+        // 显示服务器返回的错误信息
+        const errorMsg = error.response.data?.message || error.response.data?.error || '服务器错误'
+        ElMessage.error(`游记发布失败: ${errorMsg} (状态码: ${error.response.status})`)
+      } else if (error.request) {
+        // 请求已发送但没有收到响应
+        console.error('请求未收到响应:', error.request)
+        ElMessage.error('游记发布失败: 服务器无响应')
+      } else {
+        // 请求设置时出现错误
+        console.error('请求错误:', error.message)
+        ElMessage.error(`游记发布失败: ${error.message}`)
+      }
+    } finally {
+      // 结束提交状态
+      submittingDiary.value = false
+    }
+  })
+}
+
+// 创建地点数据
+const createLocation = async (name) => {
+  try {
+    console.log(`尝试创建地点: ${name}`)
+    const response = await axios.post('http://localhost:5000/api/locations', {
+      name: name,
+      description: `${name}的描述`,
+      latitude: 0, // 默认值
+      longitude: 0 // 默认值
+    })
+
+    console.log('创建地点响应:', response.data)
+
+    if (response.data.code === 0 && response.data.data && response.data.data.location_id) {
+      console.log(`成功创建地点: ${name}, ID: ${response.data.data.location_id}`)
+      return {
+        value: response.data.data.location_id,
+        label: name
+      }
+    } else {
+      console.error('创建地点失败:', response.data)
+      return null
+    }
+  } catch (error) {
+    console.error(`创建地点 ${name} 失败:`, error)
+    return null
+  }
+}
+
+// 确保数据库中有地点数据
+const ensureLocationsExist = async () => {
+  try {
+    console.log('确保数据库中有地点数据')
+
+    // 先获取现有地点
+    const response = await axios.get('http://localhost:5000/api/locations')
+    console.log('现有地点列表:', response.data)
+
+    // 如果没有地点数据，创建默认地点
+    if (response.data.code === 0 && (!response.data.data || response.data.data.length === 0)) {
+      console.log('数据库中没有地点数据，创建默认地点')
+
+      const defaultLocations = ['北京', '上海', '广州', '深圳', '杭州']
+      const createdLocations = []
+
+      // 逐个创建地点
+      for (const name of defaultLocations) {
+        const location = await createLocation(name)
+        if (location) {
+          createdLocations.push(location)
+        }
+      }
+
+      console.log('创建的默认地点:', createdLocations)
+
+      // 更新地点选项
+      if (createdLocations.length > 0) {
+        locationOptions.value = createdLocations
+        return true
+      }
+    }
+
+    return false
+  } catch (error) {
+    console.error('确保地点数据存在时出错:', error)
+    return false
+  }
 }
 
 // 获取地点列表
 const fetchLocations = async () => {
   try {
+    console.log('开始获取地点列表')
     const response = await axios.get('http://localhost:5000/api/locations')
-    if (response.data.code === 0 && response.data.data) {
+    console.log('地点列表响应:', response.data)
+
+    if (response.data.code === 0 && response.data.data && response.data.data.length > 0) {
+      // 确保每个地点都有正确的location_id
       locationOptions.value = response.data.data.map(location => ({
         value: location.location_id,
         label: location.name
@@ -1562,10 +1725,10 @@ const handleAvatarChange = async (event) => {
     console.log("没有选择文件")
     return
   }
-  console.log("vue中的函数失败1")
+  console.log("开始处理头像更新")
   const file = event.target.files[0]
   if (!file) {
-      console.log("No file selected."); // 新增日志
+      console.log("No file selected.");
       return;
   }
   if (!userInfo.value.id) {
@@ -1578,68 +1741,69 @@ const handleAvatarChange = async (event) => {
   console.log("File Name:", file.name);
   console.log("File Size:", file.size);
   console.log("File Type:", file.type);
-  // --- 新增结束 ---
 
   try {
-    console.log("vue中的函数失败2")
+    console.log("准备FormData")
     const formData = new FormData();
     formData.append('user_id', userInfo.value.id);
     formData.append('avatar', file);
 
-    // --- 新增：尝试记录 FormData 内容 (部分浏览器支持) ---
     console.log("FormData entries:");
     for (let [key, value] of formData.entries()) {
-        // 注意：对于文件，这里可能只打印出 File 对象信息，而不是内容
         console.log(`  ${key}:`, value);
     }
-    // --- 新增结束 ---
 
-    console.log("Calling updateAvatar API..."); // 新增日志
+    console.log("Calling updateAvatar API...");
     const response = await updateAvatar(formData);
-    console.log("updateAvatar API response:", response); // 新增日志
+    console.log("updateAvatar API response:", response);
 
-    // --- 修改：根据实际响应结构更新头像 ---
-    // 假设后端成功响应结构为 { code: 0, data: { avatar_url: '...' } }
+    // 根据实际响应结构更新头像
     if (response && response.code === 0 && response.data && response.data.avatar_url) {
       const newAvatarPath = response.data.avatar_url; // 获取新的相对路径
       userInfo.value.avatar = newAvatarPath; // 更新 userInfo
-      ElMessage.success('头像更新成功');
 
-      // 更新 localStorage (确保结构一致)
-      const currentUser = JSON.parse(localStorage.getItem('currentUser') || '{}');
-      if (currentUser.id === userInfo.value.id) {
-          currentUser.avatar = newAvatarPath; // 使用相同的路径更新
-          localStorage.setItem('currentUser', JSON.stringify(currentUser));
+      // 1. 更新 Vuex store (优先使用)
+      if (store.getters.isAuthenticated) {
+        const user = { ...store.getters.currentUser, avatar: newAvatarPath };
+        store.commit('SET_USER', user);
+        console.log('已更新Vuex store中的头像');
       }
+
+      // 2. 更新 localStorage (兼容旧版本)
+      const currentUser = JSON.parse(localStorage.getItem('currentUser') || '{}');
+      if (currentUser.id === userInfo.value.id || currentUser.user_id === userInfo.value.id) {
+          currentUser.avatar = newAvatarPath;
+          localStorage.setItem('currentUser', JSON.stringify(currentUser));
+          console.log('已更新localStorage中的头像');
+      }
+
+      // 3. 触发全局事件，通知其他组件更新头像
+      window.dispatchEvent(new CustomEvent('user-avatar-updated', {
+        detail: { avatar: newAvatarPath }
+      }));
+      console.log('已触发user-avatar-updated事件');
+
+      ElMessage.success('头像更新成功');
     } else {
-      // 处理后端返回的错误或非预期结构
       console.error('头像更新失败，响应:', response);
-      // --- 修改：优先显示后端返回的 message ---
       ElMessage.error(response?.message || '头像更新失败：服务器响应异常');
     }
-    // --- 修改结束 ---
 
   } catch (error) {
-    console.log("vue中的函数失败 - Error caught:", error); // 记录捕获的原始错误对象
-    // --- 新增：记录更详细的错误信息 ---
+    console.log("头像更新失败 - Error caught:", error);
     if (error.response) {
-        // 请求已发出，服务器用状态码响应（非 2xx）
-        console.error("Error Response Data:", error.response.data); // 后端返回的具体错误信息可能在这里
+        console.error("Error Response Data:", error.response.data);
         console.error("Error Response Status:", error.response.status);
         console.error("Error Response Headers:", error.response.headers);
-        // 尝试显示后端返回的错误消息
         const backendMessage = error.response.data?.message || error.response.data?.error || '服务器响应错误';
         ElMessage.error(`头像更新失败: ${backendMessage} (状态码: ${error.response.status})`);
     } else if (error.request) {
-        // 请求已发出，但没有收到响应
         console.error("Error Request:", error.request);
         ElMessage.error('头像更新失败：服务器无响应');
     } else {
-        // 设置请求时触发了错误
         console.error('Error Message:', error.message);
         ElMessage.error(error.message || '头像更新失败：请求设置错误');
     }
-    // --- 新增结束 ---
   }
 }
 
@@ -1781,10 +1945,7 @@ const handleLogout = async () => {
   background-color: rgba(255, 255, 255, 1);
   box-shadow: 0 4px 16px 0 rgba(0, 0, 0, 0.15);
 }
-.avatar-wrapper {
-  position: relative;
-  display: inline-block;
-}
+/* 移除重复的avatar-wrapper定义 */
 :deep(.el-card) {
   border-radius: 0 !important;
   border: none !important;
@@ -1802,13 +1963,36 @@ const handleLogout = async () => {
   margin-top: 60px;
   overflow-y: auto; /* 允许垂直滚动 */
   overflow-x: hidden; /* 禁止水平滚动 */
+  padding: 0 20px; /* 添加两侧内边距 */
 }
 
-.user-card,
+/* 左右布局容器 */
+.user-layout {
+  display: flex;
+  gap: 20px; /* 恢复间距 */
+  max-width: 1400px; /* 整体最大宽度 */
+  margin: 0 auto;
+  height: calc(100vh - 80px); /* 减去顶部导航和边距 */
+}
+
+/* 左侧个人信息卡片 */
+.user-card {
+  width: 300px !important; /* 增加固定宽度 */
+  flex-shrink: 0 !important; /* 防止压缩 */
+  height: fit-content !important; /* 适应内容高度 */
+  position: sticky !important;
+  top: 20px !important; /* 距离顶部的距离 */
+  margin: 0 !important;
+  padding: 0 !important;
+  border: none !important; /* 移除边框 */
+}
+
+/* 右侧内容区域 */
 .diary-container {
-  width: 100vw;
+  flex: 1; /* 占据剩余空间 */
+  min-width: 0; /* 防止溢出 */
   margin: 0;
-  padding: 0;
+  padding: 0; /* 移除内边距 */
 }
 .user-tabs {
   margin-top: 20px;
@@ -2048,7 +2232,8 @@ const handleLogout = async () => {
 }
 .diary-container {
   width: 100%;
-  margin: -4px 0 0; /* 轻微重叠实现无缝衔接 */
+  max-width: 1000px; /* 限制最大宽度 */
+  margin: -4px auto 0; /* 轻微重叠实现无缝衔接，并居中 */
   padding: 0;
   position: relative;
 }
@@ -2069,7 +2254,6 @@ const handleLogout = async () => {
   left: 0;
   width: 100%;
   height: 100%;
-  background-image: url('@/assets/usercenterdiary.png');
   background-size: cover;
   background-position: center;
   filter: blur(8px);
@@ -2082,6 +2266,8 @@ const handleLogout = async () => {
   border: none !important;
   box-shadow: none !important;
   min-height: 800px;
+  width: 100%; /* 占满容器宽度 */
+  padding: 0 !important; /* 移除内边距 */
 }
 .content-card::before {
   content: "";
@@ -2111,7 +2297,6 @@ const handleLogout = async () => {
   left: 0;
   width: 100%;
   height: 100%; /* ✅ 让它和容器一样高，避免高度问题 */
-  background-image: url('@/assets/usercenterdiary.png');
   background-size: cover;
   background-position: top center;
   filter: blur(10px); /* ✅ 虚化 */
@@ -2119,9 +2304,21 @@ const handleLogout = async () => {
   pointer-events: none; /* ✅ 避免遮挡交互 */
 }
 .avatar-wrapper {
-  position: relative;
-  display: inline-block;
-  margin-right: 16px; /* 确保有足够空间 */
+  position: relative !important;
+  display: inline-block !important;
+  margin: 0 0 10px 0 !important; /* 强制上下间距，左对齐 */
+  animation: avatarMoveUp 1s ease-out forwards !important; /* 添加上移动画 */
+}
+
+@keyframes avatarMoveUp {
+  0% {
+    transform: translateY(50px);
+    opacity: 0;
+  }
+  100% {
+    transform: translateY(0);
+    opacity: 1;
+  }
 }
 
 .avatar-uploader .avatar {
@@ -2187,7 +2384,7 @@ const handleLogout = async () => {
 .user-basic p {
   margin-top: 8px; /* 增加一些顶部间距 */
   font-size: 14px;
-  color: whight;
+  color: black;
 }
 
 .user-basic .email-placeholder {
@@ -2202,50 +2399,62 @@ const handleLogout = async () => {
 }
 
 .user-card {
-  background-image: url('@/assets/usercenterback.jpg');
-  background-size: cover;
-  background-position: center;
-  background-repeat: no-repeat;
-  position: relative;
-  color: white;
+  background-size: cover !important;
+  background-position: center !important;
+  background-repeat: no-repeat !important;
+  position: relative !important;
+  color: #000 !important;
+  max-width: 300px !important; /* 减小最大宽度 */
+  margin: 0 !important; /* 取消居中显示 */
+  /* color: white; */
 }
 
-.user-info-bar {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  flex-wrap: wrap;
+.user-info-centered {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: flex-start !important; /* 强制左对齐 */
+  justify-content: space-between !important; /* 保持两端对齐，使按钮靠下 */
+  padding: 30px 15px !important;
+  text-align: left !important; /* 强制文本左对齐 */
+  height: 100% !important;
+  min-height: 400px !important; /* 确保有足够的高度 */
 }
 
-.user-left el-avatar {
-  margin-right: 16px;
+.user-profile {
+  display: flex !important;
+  flex-direction: column !important; /* 保持垂直排列 */
+  align-items: flex-start !important; /* 强制左对齐 */
+  gap: 20px !important;
+  width: 100% !important;
+  margin-bottom: 0 !important; /* 移除底部间距 */
 }
 
-.user-left {
-  display: flex;
-  align-items: center;
-  gap: 24px;
+.user-basic {
+  text-align: left !important; /* 强制左对齐 */
+  animation: fadeIn 1.2s ease-out forwards !important; /* 稍微延迟一点，让头像先动画 */
+  width: 100% !important;
 }
 
-.user-right {
-  display: flex;
-  gap: 40px;
-}
-
-.stat-item {
-  text-align: center;
-}
-
-.stat-item h3 {
+.user-basic h2 {
   margin: 0;
-  font-size: 20px;
-  color: black;
+  font-size: 24px;
+  font-weight: bold;
+  color: #333;
 }
 
-.stat-item p {
-  margin: 4px 0 0;
-  font-size: 14px;
-  color: black;
+.user-basic p {
+  margin: 8px 0 0;
+  font-size: 16px;
+  color: #666;
+}
+
+@keyframes fadeIn {
+  0% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
 }
 
 .user-header {
@@ -2282,10 +2491,24 @@ const handleLogout = async () => {
   margin: 0;
 }
 .user-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 15px;
-  margin: 20px 0;
+  display: flex !important;
+  flex-direction: row !important; /* 保持水平排列 */
+  justify-content: flex-start !important; /* 强制左对齐 */
+  gap: 20px !important; /* 按钮之间的间距 */
+  width: 100% !important; /* 占满容器宽度 */
+  margin: 20px 0 0 0 !important; /* 增加顶部间距 */
+  animation: fadeInUp 1.5s ease-out forwards !important; /* 按钮最后出现 */
+}
+
+@keyframes fadeInUp {
+  0% {
+    transform: translateY(20px);
+    opacity: 0;
+  }
+  100% {
+    transform: translateY(0);
+    opacity: 1;
+  }
 }
 .user-stats {
   display: flex;
@@ -2325,26 +2548,51 @@ const handleLogout = async () => {
   height: 200px;
 }
 .xhs-button {
-  border-radius: 20px;
-  font-size: 16px;
-  padding: 10px 20px;
-  font-weight: 500;
-  backdrop-filter: blur(5px);
-  transition: all 0.3s ease;
+  border-radius: 8px !important;
+  font-size: 14px !important;
+  padding: 8px 20px !important;
+  font-weight: 500 !important;
+  backdrop-filter: blur(5px) !important;
+  transition: all 0.3s ease !important;
+  position: relative !important;
+  overflow: hidden !important;
+  z-index: 1 !important;
+  width: 150px !important; /* 强制增加宽度，使按钮更长 */
 }
+
+.xhs-button::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -100%;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.2), transparent);
+  transition: all 0.6s ease;
+  z-index: -1;
+}
+
+.xhs-button:hover::before {
+  left: 100%;
+}
+
 .xhs-button.primary {
-  background-color: rgba(64, 158, 255, 0.2);
-  border: 1px solid #409EFF;
+  background-color: #409EFF;
+  color: white;
+  border: none;
+  box-shadow: 0 4px 10px rgba(64, 158, 255, 0.3);
 }
+
 .xhs-button.danger {
-  background-color: rgba(255, 255, 255, 0.3);
+  background-color: white;
   color: #409EFF;
   border: 1px solid #409EFF;
+  box-shadow: 0 4px 10px rgba(64, 158, 255, 0.1);
 }
+
 .xhs-button:hover {
-  opacity: 0.85;
-  transform: translateY(-1px);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+  transform: translateY(-3px);
+  box-shadow: 0 6px 15px rgba(0, 0, 0, 0.15);
 }
 
 
@@ -2495,6 +2743,80 @@ const handleLogout = async () => {
   font-size: 20px;
 }
 
+.video-upload-container {
+  width: 100%;
+  margin-bottom: 10px;
+}
+
+.video-upload-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 120px;
+  border: 1px dashed #d9d9d9;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: border-color 0.3s;
+  background-color: #fafafa;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.video-upload-button:hover {
+  border-color: #409EFF;
+  color: #409EFF;
+}
+
+.video-preview {
+  width: 100%;
+  margin-top: 10px;
+}
+
+.preview-video {
+  width: 100%;
+  max-height: 300px;
+  border-radius: 4px;
+  object-fit: contain;
+  background-color: #000;
+}
+
+.video-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 8px;
+}
+
+/* 自定义图片上传样式 */
+.custom-upload-container {
+  width: 100%;
+}
+
+.upload-item {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+
+.upload-image {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.upload-actions {
+  position: absolute;
+  top: 0;
+  right: 0;
+  padding: 5px;
+  background-color: rgba(0, 0, 0, 0.5);
+  border-radius: 0 0 0 4px;
+}
+
+.delete-icon {
+  color: #fff;
+  cursor: pointer;
+}
 
 
 
