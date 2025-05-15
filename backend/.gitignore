@@ -83,7 +83,7 @@ ehthumbs.db
 *.secret
 .env.local
 .env.*.local
-config.py
+
 
 # 开发环境文件
 .venv/

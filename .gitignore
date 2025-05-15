@@ -135,15 +135,10 @@ temp/
 **/.ipynb_checkpoints
 
 # ===== 项目特定忽略规则 =====
-# 忽略backend目录下的generated文件夹
-backend/generated/
+
 
 # 忽略文档（如果需要共享文档，请移除此行）
 # /documents/
-
-# 忽略刚刚修改的文件
-frontend_logged/travel_system_logged/src/views/DiaryDetail.vue
-backend/wsgi.py
 
 # 忽略非核心代码文件
 **/test/
