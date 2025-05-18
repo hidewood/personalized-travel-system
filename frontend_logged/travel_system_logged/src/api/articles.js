@@ -39,12 +39,38 @@ export const article = {
 
   // 设置文章评分
   setArticleScore(userId, articleId, score) {
-    return axios.post('/api/article-scores', { user_id: userId, article_id: articleId, score });
+    return axios.post('/api/article_score', { user_id: userId, article_id: articleId, score });
   },
 
   // 获取文章平均评分
   getArticleAverageScore(articleId) {
-    return axios.get(`/api/articles/${articleId}/average-score`);
+    return axios.get(`/api/article_score/get_average_score/${articleId}`);
+  },
+
+  // 获取用户对文章的评分
+  getUserArticleScore(userId, articleId) {
+    return axios.post('/api/article_score/get_user_score', { user_id: userId, article_id: articleId });
+  },
+
+  // 添加文章评论
+  addArticleComment(userId, articleId, content) {
+    return axios.post('/api/article_comments', {
+      user_id: userId,
+      article_id: articleId,
+      content
+    });
+  },
+
+  // 获取文章评论
+  getArticleComments(articleId) {
+    return axios.get(`/api/article_comments/${articleId}`);
+  },
+
+  // 删除文章评论
+  deleteArticleComment(commentId, userId) {
+    return axios.delete(`/api/article_comments/${commentId}`, {
+      data: { user_id: userId }
+    });
   }
 };
 
@@ -95,5 +121,28 @@ export const favorite = {
   // 获取用户收藏列表
   getUserFavorites(userId) {
     return axios.get(`/api/users/${userId}/favorites`);
+  }
+};
+
+// 点赞相关API
+export const like = {
+  // 点赞文章
+  likeArticle(userId, articleId) {
+    return axios.post('http://localhost:5000/api/article_like', { user_id: userId, article_id: articleId });
+  },
+
+  // 取消点赞
+  unlikeArticle(userId, articleId) {
+    return axios.post('http://localhost:5000/api/article_like/unlike', { user_id: userId, article_id: articleId });
+  },
+
+  // 检查是否已点赞
+  checkLike(userId, articleId) {
+    return axios.post('http://localhost:5000/api/article_like/check', { user_id: userId, article_id: articleId });
+  },
+
+  // 获取文章点赞数
+  getLikeCount(articleId) {
+    return axios.get(`http://localhost:5000/api/article_like/count/${articleId}`);
   }
 };

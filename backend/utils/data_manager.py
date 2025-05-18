@@ -73,6 +73,11 @@ class DataManager:
             self._locations = [location.to_dict() for location in locations]
             print(f"转换为字典列表后有 {len(self._locations)} 个景点")
 
+            # 确保评分是整数
+            for loc in self._locations:
+                if 'evaluation' in loc and loc['evaluation'] is not None:
+                    loc['evaluation'] = int(round(loc['evaluation']))
+
             # 检查是否包含北京邮电大学
             bupt_locations = [loc for loc in self._locations if loc.get('name') == '北京邮电大学']
             print(f"其中包含 {len(bupt_locations)} 个北京邮电大学")

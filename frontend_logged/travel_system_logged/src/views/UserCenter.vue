@@ -143,19 +143,19 @@
                         <div class="stats-row">
                           <div class="stat-item">
                             <el-icon class="up-icon"><CaretTop /></el-icon>
-                            <span>{{ diary.likes || 156 }}</span>
+                            <span>{{ diary.likes_count || 0 }}</span>
                           </div>
                           <div class="stat-item">
                             <el-icon><Star /></el-icon>
-                            <span>{{ diary.favorites || 78 }}</span>
+                            <span>{{ diary.favorites_count || 0 }}</span>
                           </div>
                           <div class="stat-item">
                             <el-icon><Message /></el-icon>
-                            <span>{{ diary.commentsCount || 24 }}</span>
+                            <span>{{ diary.comments_count || 0 }}</span>
                           </div>
                           <div class="stat-item">
                             <el-icon><View /></el-icon>
-                            <span>{{ diary.views || 1245 }}</span>
+                            <span>{{ diary.popularity || 0 }}</span>
                           </div>
                         </div>
                       </div>
@@ -607,13 +607,12 @@ import { useStore } from 'vuex' // 导入useStore
 import { getCurrentUser, logout } from '@/api/auth'
 import defaultAvatar from '@/assets/belog.jpg';
 import { format } from 'date-fns'
-import { Document, Star, ChatDotRound, ThumbsUp, Location, Message, Plus, Delete, InfoFilled, VideoCamera, Refresh, CaretTop, View } from '@element-plus/icons-vue'
+import { Document, Star, ChatDotRound, Location, Message, Plus, Delete, InfoFilled, VideoCamera, Refresh, CaretTop, View } from '@element-plus/icons-vue'
 import axios from 'axios'
 //import CustomThumbsUp from '@/components/CustomThumbsUp.vue'
 
 // 调试：检查图标组件是否正确导入
-console.log('ThumbsUp 图标组件:', ThumbsUp)
-console.log('所有导入的图标组件:', { Document, Star, ChatDotRound, ThumbsUp, Location, Message, Plus, Delete, InfoFilled, VideoCamera, Refresh })
+console.log('所有导入的图标组件:', { Document, Star, ChatDotRound, Location, Message, Plus, Delete, InfoFilled, VideoCamera, Refresh })
 const postMemoryDialogVisible = ref(false)
 const newMemory = reactive({
   title: '',
@@ -623,17 +622,17 @@ const newMemory = reactive({
   videoUrls: []  // 存储上传成功后的视频 URL
 })
 
+// 标签选项 - 与数据库中的地点类型关键词匹配
 const tagOptions = [
-  { value: '美食', label: '美食' },
-  { value: '风景', label: '风景' },
-  { value: '文化', label: '文化' },
-  { value: '历史', label: '历史' },
-  { value: '购物', label: '购物' },
-  { value: '徒步', label: '徒步' },
-  { value: '自驾', label: '自驾' },
-  { value: '摄影', label: '摄影' },
-  { value: '亲子', label: '亲子' },
-  { value: '情侣', label: '情侣' }
+  { value: '大学', label: '大学' },
+  { value: '公园', label: '公园' },
+  { value: '动物园', label: '动物园' },
+  { value: '古建筑', label: '古建筑' },
+  { value: '文化古迹', label: '文化古迹' },
+  { value: '自然景观', label: '自然景观' },
+  { value: '旅游景点', label: '旅游景点' },
+  { value: '游乐园', label: '游乐园' },
+  { value: '寺庙', label: '寺庙' }
 ]
 
 // --- 新增：处理游记发布提交 ---
@@ -653,11 +652,30 @@ const tagOptions = [
 const diaryList = ref([])
 
 const formatDate = (timestamp) => {
-  return format(new Date(timestamp), 'yyyy-MM-dd HH:mm')
+  if (!timestamp) return '未知时间';
+
+  // 检查timestamp是否是ISO格式的字符串（带有Z或+00:00的UTC时间）
+  if (typeof timestamp === 'string' && (timestamp.includes('Z') || timestamp.includes('+00:00'))) {
+    // 这是ISO格式的UTC时间字符串，直接创建Date对象会自动转换为本地时间
+    return format(new Date(timestamp), 'yyyy-MM-dd HH:mm');
+  }
+
+  // 对于时间戳或其他格式的时间，创建Date对象并格式化
+  const date = new Date(timestamp);
+
+  // 检查日期是否有效
+  if (isNaN(date.getTime())) {
+    console.error('无效的时间戳:', timestamp);
+    return '未知时间';
+  }
+
+  return format(date, 'yyyy-MM-dd HH:mm');
 }
 
 // 查看详情
 const handleViewClick = (diary) => {
+  // 直接跳转到详情页，不增加浏览量
+  // 浏览量将在详情页加载时更新一次
   router.push(`/diary/detail/${diary.id}`)
 }
 
@@ -671,31 +689,28 @@ const getLocationName = (locationId) => {
 // 根据标题生成默认标签
 const getDefaultTags = (title) => {
   // 如果标题包含某些关键词，返回相应的标签
- // const tags = []
-
   // 检查标题中是否包含地点关键词
   const locationKeywords = {
-    '大理': ['大理', '古城', '风景'],
-    '丽江': ['丽江', '古城', '旅游'],
-    '北京': ['北京', '城市', '文化'],
-    '上海': ['上海', '城市', '现代'],
-    '广州': ['广州', '美食', '城市'],
-    '深圳': ['深圳', '科技', '现代'],
-    '杭州': ['杭州', '西湖', '风景'],
-    '成都': ['成都', '美食', '休闲'],
-    '西安': ['西安', '历史', '文化'],
-    '三亚': ['三亚', '海滩', '度假']
+    '大学': ['大学', '文化古迹'],
+    '公园': ['公园', '自然景观'],
+    '动物园': ['动物园', '旅游景点'],
+    '古建筑': ['古建筑', '文化古迹'],
+    '古迹': ['文化古迹', '古建筑'],
+    '自然': ['自然景观', '旅游景点'],
+    '景点': ['旅游景点', '自然景观'],
+    '游乐园': ['游乐园', '旅游景点'],
+    '寺庙': ['寺庙', '文化古迹']
   }
 
   // 遍历地点关键词，检查标题中是否包含
-  for (const [location, locationTags] of Object.entries(locationKeywords)) {
-    if (title.includes(location)) {
+  for (const [keyword, locationTags] of Object.entries(locationKeywords)) {
+    if (title.toLowerCase().includes(keyword.toLowerCase())) {
       return locationTags
     }
   }
 
-  // 如果没有匹配到地点，返回一些通用标签
-  return ['旅行', '风景', '游记']
+  // 如果没有匹配到关键词，返回一些通用标签
+  return ['旅游景点', '自然景观']
 }
 
 const editProfileDialogVisible = ref(false)
@@ -1110,19 +1125,79 @@ async function fetchFavorites() {
   if (!userInfo.value.id) return
   loadingFavorites.value = true
   try {
-    const res = await fetch(`http://localhost:5000/api/favorites/list/${userInfo.value.id}`)
-    const data = await res.json()
-    if (data.code === 0 && data.data && data.data.favorites) {
-      favorites.value = data.data.favorites
-      userStats.favorites = favorites.value.length
-    } else {
-      favorites.value = []
+    console.log('获取用户收藏，用户ID:', userInfo.value.id);
+
+    // 获取文章收藏
+    const articleResponse = await axios.get(`http://localhost:5000/api/favorites/list/${userInfo.value.id}`);
+    console.log('获取用户文章收藏响应:', articleResponse);
+
+    // 获取地点收藏
+    const locationResponse = await axios.get(`http://localhost:5000/api/location_favorite/user/${userInfo.value.id}`);
+    console.log('获取用户地点收藏响应:', locationResponse);
+
+    // 处理文章收藏
+    let articleFavorites = [];
+    if (articleResponse.data && articleResponse.data.code === 0 &&
+        articleResponse.data.data && articleResponse.data.data.favorites) {
+      articleFavorites = articleResponse.data.data.favorites.map(item => {
+        console.log('处理文章收藏项:', item);
+
+        return {
+          id: item.article_id,
+          article_id: item.article_id,
+          type: 'article', // 标记为文章类型
+          title: item.title || '无标题',
+          content: item.content || '无内容',
+          author: {
+            username: item.author || '未知作者',
+            avatar: item.author_avatar ? getFullImageUrl(item.author_avatar) : require('@/assets/belog.jpg')
+          },
+          author_name: item.author || '未知作者', // 添加author_name字段以兼容前端显示
+          createTime: item.created_at ? new Date(item.created_at).getTime() : Date.now(),
+          favorited_at: item.favorited_at ? new Date(item.favorited_at).getTime() : Date.now(),
+          images: item.image_url ? [getFullImageUrl(item.image_url)] : [],
+          commentsCount: item.comments_count || 0,
+          likes: item.likes_count || 0,
+          favorites: item.favorites_count || 0,
+          views: item.popularity || 0,
+          location: item.location_name || ''
+        };
+      });
     }
+
+    // 处理地点收藏
+    let locationFavorites = [];
+    if (locationResponse.data && locationResponse.data.code === 0 &&
+        locationResponse.data.data && locationResponse.data.data.favorites) {
+      locationFavorites = locationResponse.data.data.favorites.map(item => {
+        console.log('处理地点收藏项:', item);
+
+        return {
+          id: item.location_id,
+          location_id: item.location_id,
+          type: 'location', // 标记为地点类型
+          title: item.name || '未知地点',
+          content: item.description || '无描述',
+          createTime: item.created_at ? new Date(item.created_at).getTime() : Date.now(),
+          favorited_at: item.favorited_at ? new Date(item.favorited_at).getTime() : Date.now(),
+          images: item.image_url ? [getFullImageUrl(item.image_url)] : [],
+          evaluation: item.evaluation || 0,
+          popularity: item.popularity || 0,
+          address: item.address || '',
+          keyword: item.keyword || ''
+        };
+      });
+    }
+
+    // 合并文章和地点收藏
+    favorites.value = [...articleFavorites, ...locationFavorites];
+    userStats.favorites = favorites.value.length;
+    console.log('处理后的收藏数据:', favorites.value);
   } catch (e) {
-    console.error('获取收藏失败:', e)
-    favorites.value = []
+    console.error('获取收藏失败:', e);
+    favorites.value = [];
   } finally {
-    loadingFavorites.value = false
+    loadingFavorites.value = false;
   }
 }
 
@@ -1133,19 +1208,33 @@ async function fetchComments() {
   if (!userInfo.value.id) return
   loadingComments.value = true
   try {
-    const res = await fetch(`http://localhost:5000/api/comments/user/${userInfo.value.id}`)
-    const data = await res.json()
-    if (data.code === 0 && data.data && data.data.comments) {
-      comments.value = data.data.comments
-      userStats.comments = comments.value.length
+    console.log('获取用户评论，用户ID:', userInfo.value.id);
+
+    // 使用正确的API路径
+    const response = await axios.get(`http://localhost:5000/api/article_comment/user/${userInfo.value.id}`);
+    console.log('获取用户评论响应:', response);
+
+    if (response.data && response.data.code === 0 && response.data.data) {
+      // 处理返回的评论数据
+      comments.value = response.data.data.map(comment => ({
+        id: comment.comment_id,
+        article_id: comment.article_id,
+        article_title: comment.article_title || '未知文章',
+        article_content: comment.article_content || '无内容',
+        content: comment.content || '无内容',
+        created_at: comment.created_at || new Date().toISOString()
+      }));
+      userStats.comments = comments.value.length;
+      console.log('处理后的评论数据:', comments.value);
     } else {
-      comments.value = []
+      comments.value = [];
+      console.log('未获取到评论数据或数据格式不正确');
     }
   } catch (e) {
-    console.error('获取评论失败:', e)
-    comments.value = []
+    console.error('获取评论失败:', e);
+    comments.value = [];
   } finally {
-    loadingComments.value = false
+    loadingComments.value = false;
   }
 }
 
@@ -1156,13 +1245,35 @@ async function fetchLikes() {
   if (!userInfo.value.id) return
   loadingLikes.value = true
   try {
-    const res = await fetch(`http://localhost:5000/api/likes/user/${userInfo.value.id}`)
-    const data = await res.json()
-    if (data.code === 0 && data.data && data.data.likes) {
-      likes.value = data.data.likes
+    // 使用正确的API路由获取用户点赞的文章
+    const userId = userInfo.value.id
+    const response = await axios.get(`http://localhost:5000/api/article_like/user/${userId}`)
+    console.log('获取用户点赞响应:', response)
+
+    if (response.data && response.data.code === 0 && response.data.data) {
+      // 处理返回的点赞文章数据
+      likes.value = response.data.data.map(article => ({
+        id: article.article_id,
+        article_id: article.article_id,
+        title: article.title || '无标题',
+        content: article.content || '无内容',
+        author: {
+          username: article.author || '未知作者',
+          avatar: article.author_avatar ? getFullImageUrl(article.author_avatar) : require('@/assets/belog.jpg')
+        },
+        createTime: article.created_at ? new Date(article.created_at).getTime() : Date.now(),
+        liked_at: article.liked_at ? new Date(article.liked_at).getTime() : Date.now(),
+        images: article.image_url ? [getFullImageUrl(article.image_url)] : [],
+        commentsCount: article.comments_count || 0,
+        likes: article.likes_count || 0,
+        favorites: article.favorites_count || 0,
+        views: article.popularity || 0
+      }))
       userStats.likes = likes.value.length
+      console.log('处理后的点赞数据:', likes.value)
     } else {
       likes.value = []
+      console.log('未获取到点赞数据或数据格式不正确')
     }
   } catch (e) {
     console.error('获取点赞失败:', e)
@@ -1220,11 +1331,13 @@ async function fetchDiaries() {
             createTime: article.created_at ? new Date(article.created_at).getTime() : Date.now(),
             images: article.image_url ? [getFullImageUrl(article.image_url)] : [],
             video: article.video_url ? getFullImageUrl(article.video_url) : null,
-            commentsCount: article.comments_count || 0,
-            likes: article.likes_count || 0,
+            comments_count: article.comments_count || 0,
+            likes_count: article.likes_count || 0,
+            favorites_count: article.favorites_count || 0,
+            popularity: article.popularity || 0,
             location_id: article.location_id || null,
             location_name: article.location_name || getLocationName(article.location_id),
-            rating: article.rating || 4, // 默认评分为4
+            rating: article.evaluation || 4, // 使用文章评分
             author_id: article.user_id || userInfo.value.id,
             author_name: article.username || (article.user_id === userInfo.value.id ? userInfo.value.username : '未知作者')
           };
@@ -1278,54 +1391,149 @@ const handleTabChange = (tab) => {
 
 // 查看详情方法
 const viewFavoriteDetail = (item) => {
-  if (item.location_id) {
-    router.push(`/location/${item.location_id}`)
-  } else if (item.article_id) {
-    router.push(`/diary/detail/${item.article_id}`)
+  console.log('查看收藏详情:', item);
+
+  // 根据类型字段判断
+  if (item.type === 'article') {
+    const articleId = item.article_id || item.id;
+    console.log('跳转到文章详情页:', articleId);
+    router.push(`/diary/detail/${articleId}`);
+    return;
   }
+
+  if (item.type === 'location') {
+    const locationId = item.location_id || item.id;
+    console.log('跳转到地点详情页:', locationId);
+    router.push(`/location/${locationId}`);
+    return;
+  }
+
+  // 如果没有类型字段，尝试根据ID判断
+  if (item.article_id) {
+    console.log('跳转到文章详情页:', item.article_id);
+    router.push(`/diary/detail/${item.article_id}`);
+    return;
+  }
+
+  if (item.location_id) {
+    console.log('跳转到地点详情页:', item.location_id);
+    router.push(`/location/${item.location_id}`);
+    return;
+  }
+
+  // 如果都没有，尝试使用id字段
+  if (item.id) {
+    // 根据item的属性判断是文章还是地点
+    if (item.title && item.content && !item.address) {
+      console.log('使用id跳转到文章详情页:', item.id);
+      router.push(`/diary/detail/${item.id}`);
+    } else {
+      console.log('使用id跳转到地点详情页:', item.id);
+      router.push(`/location/${item.id}`);
+    }
+    return;
+  }
+
+  console.error('无法确定收藏项的类型，无法跳转:', item);
+  ElMessage.warning('无法查看详情，收藏项信息不完整');
 }
 
 const viewCommentDetail = (comment) => {
-  if (comment.location_id) {
-    router.push(`/location/${comment.location_id}`)
-  } else if (comment.article_id) {
-    router.push(`/diary/detail/${comment.article_id}`)
+  console.log('查看评论详情:', comment);
+
+  // 检查是否有文章ID
+  if (comment.article_id) {
+    console.log('跳转到文章详情页:', comment.article_id);
+    router.push(`/diary/detail/${comment.article_id}`);
+    return;
   }
+
+  // 检查是否有地点ID
+  if (comment.location_id) {
+    console.log('跳转到地点详情页:', comment.location_id);
+    router.push(`/location/${comment.location_id}`);
+    return;
+  }
+
+  console.error('无法确定评论项的类型，无法跳转:', comment);
+  ElMessage.warning('无法查看详情，评论项信息不完整');
 }
 
 const viewLikeDetail = (item) => {
-  if (item.location_id) {
-    router.push(`/location/${item.location_id}`)
-  } else if (item.article_id) {
-    router.push(`/diary/detail/${item.article_id}`)
+  console.log('查看点赞详情:', item);
+
+  // 检查是否有文章ID
+  if (item.article_id) {
+    console.log('跳转到文章详情页:', item.article_id);
+    router.push(`/diary/detail/${item.article_id}`);
+    return;
   }
+
+  // 检查是否有地点ID
+  if (item.location_id) {
+    console.log('跳转到地点详情页:', item.location_id);
+    router.push(`/location/${item.location_id}`);
+    return;
+  }
+
+  // 如果都没有，尝试使用id字段
+  if (item.id) {
+    console.log('使用id跳转到文章详情页:', item.id);
+    router.push(`/diary/detail/${item.id}`);
+    return;
+  }
+
+  console.error('无法确定点赞项的类型，无法跳转:', item);
+  ElMessage.warning('无法查看详情，点赞项信息不完整');
 }
 
 // 取消收藏
 const removeFavorite = async (item) => {
   try {
-    const res = await fetch(`http://localhost:5000/api/favorites/remove`, {
+    console.log('取消收藏项:', item);
+
+    // 判断是文章收藏还是景点收藏
+    let endpoint, requestData;
+
+    if (item.location_id && !item.article_id) {
+      // 景点收藏
+      endpoint = 'http://localhost:5000/api/location_favorite/unfavorite';
+      requestData = {
+        user_id: userInfo.value.id,
+        location_id: item.location_id
+      };
+      console.log('取消景点收藏:', requestData);
+    } else {
+      // 文章收藏
+      endpoint = 'http://localhost:5000/api/favorites/remove';
+      requestData = {
+        user_id: userInfo.value.id,
+        article_id: item.article_id
+      };
+      console.log('取消文章收藏:', requestData);
+    }
+
+    const res = await fetch(endpoint, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json'
       },
-      body: JSON.stringify({
-        user_id: userInfo.value.id,
-        location_id: item.location_id,
-        article_id: item.article_id
-      })
-    })
-    const data = await res.json()
+      body: JSON.stringify(requestData)
+    });
+
+    const data = await res.json();
+    console.log('取消收藏响应:', data);
+
     if (data.code === 0) {
-      ElMessage.success('取消收藏成功')
+      ElMessage.success('取消收藏成功');
       // 重新获取收藏列表
-      fetchFavorites()
+      fetchFavorites();
     } else {
-      ElMessage.error(data.message || '取消收藏失败')
+      ElMessage.error(data.message || '取消收藏失败');
     }
   } catch (e) {
-    console.error('取消收藏失败:', e)
-    ElMessage.error('取消收藏失败，请稍后再试')
+    console.error('取消收藏失败:', e);
+    ElMessage.error('取消收藏失败，请稍后再试');
   }
 }
 

@@ -19,6 +19,10 @@ from routes.favorites import favorites_bp
 from routes.location_favorites import location_favorites_bp
 from routes.recommend import recommend_bp
 from routes.advanced_recommend import advanced_recommend_bp
+from routes.location_rating import location_rating_bp
+from routes.location_favorite import location_favorite_bp
+from routes.article_comment import article_comment_bp
+from routes.article_like import article_like_bp
 
 def create_app():
     app = Flask(__name__)
@@ -55,10 +59,15 @@ def create_app():
     app.register_blueprint(article_bp, url_prefix='/api/articles')
     app.register_blueprint(article_score_bp, url_prefix='/api/article_score')
     app.register_blueprint(upload_bp, url_prefix='/api/upload')
+    # 注册收藏相关蓝图
     app.register_blueprint(favorites_bp, url_prefix='/api/favorites')
     app.register_blueprint(location_favorites_bp, url_prefix='/api/location-favorites')
     app.register_blueprint(recommend_bp, url_prefix='/api/recommend')
     app.register_blueprint(advanced_recommend_bp, url_prefix='/api/advanced-recommend')
+    app.register_blueprint(location_rating_bp, url_prefix='/api/locations')
+    app.register_blueprint(location_favorite_bp, url_prefix='/api/location_favorite')
+    app.register_blueprint(article_comment_bp, url_prefix='/api/article_comment')
+    app.register_blueprint(article_like_bp, url_prefix='/api/article_like')
 
     @app.route('/uploads/<path:filename>')
     def serve_uploaded_file(filename):

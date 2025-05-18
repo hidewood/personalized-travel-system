@@ -5,9 +5,11 @@ Aligned with Java version's ArticleServiceImpl
 import json
 import heapq
 from typing import Dict, List, Any, Tuple
-from models.article import Article, ArticleScore
+from models.article import Article, ArticleScore, ArticleFavorite
 from models.user import User
 from models.location import Location
+from models.article_like import ArticleLike
+from models.article_comment import ArticleComment
 from utils.database import db
 
 class HuffmanNode:
@@ -220,6 +222,11 @@ class ArticleService:
             huffman_codes = json.loads(article.huffman_codes)
             content = self.decompress_text(article.content, huffman_codes)
 
+            # 获取点赞、收藏和评论数量
+            likes_count = ArticleLike.query.filter_by(article_id=article_id).count()
+            favorites_count = ArticleFavorite.query.filter_by(article_id=article_id).count()
+            comments_count = ArticleComment.query.filter_by(article_id=article_id).count()
+
             return {
                 'article_id': article.article_id,
                 'user_id': article.user_id,
@@ -233,7 +240,10 @@ class ArticleService:
                 'image_url': article.image_url,
                 'video_url': article.video_url,
                 'created_at': article.created_at.isoformat() if article.created_at else None,
-                'updated_at': article.updated_at.isoformat() if article.updated_at else None
+                'updated_at': article.updated_at.isoformat() if article.updated_at else None,
+                'likes_count': likes_count,
+                'favorites_count': favorites_count,
+                'comments_count': comments_count
             }
         except Exception as e:
             print(f"Error getting article: {e}")
