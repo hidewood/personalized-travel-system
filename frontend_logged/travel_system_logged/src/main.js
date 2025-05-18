@@ -7,6 +7,13 @@ import store from './store' // 导入Vuex store
 import * as ElementPlusIconsVue from '@element-plus/icons-vue'
 import 'process/browser'
 import './shims/resize-observer'
+import axios from 'axios'
+
+// 配置Axios
+axios.defaults.withCredentials = true // 允许跨域请求携带凭证
+// 移除错误的请求头设置
+// Access-Control-Allow-Origin 是响应头，不应该在请求中设置
+
 window.process = { env: { NODE_ENV: 'development' } } // 添加环境变量模拟
 
 import { Plus, Message, Star, ThumbsUp } from '@element-plus/icons-vue'

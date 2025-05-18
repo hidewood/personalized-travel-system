@@ -371,11 +371,28 @@ const fetchRecommendations = async () => {
       // 处理返回的景点数据
       allAttractions.value = response.data.recommendations.map(item => {
         // 构建完整的图片URL
-        const imageUrl = item.image_url && item.image_url.startsWith('/uploads')
-          ? `http://localhost:5000${item.image_url}`
-          : item.image_url && !item.image_url.includes('default_location.jpg')
-            ? `http://localhost:5000/uploads/locations/${item.location_id}.jpg`
-            : forbiddenCityImg;
+        let imageUrl;
+
+        // 调试输出
+        console.log(`处理景点 ${item.name} 的图片URL:`, item.image_url);
+
+        if (item.image_url && item.image_url.startsWith('/uploads')) {
+          // 如果是以/uploads开头的相对路径
+          imageUrl = `http://localhost:5000${item.image_url}`;
+          console.log('使用相对路径:', imageUrl);
+        } else if (item.image_url && item.image_url.startsWith('http')) {
+          // 如果已经是完整URL
+          imageUrl = item.image_url;
+          console.log('使用完整URL:', imageUrl);
+        } else if (item.location_id) {
+          // 尝试使用基于ID的图片路径
+          imageUrl = `http://localhost:5000/uploads/locations/${item.location_id}.jpg`;
+          console.log('使用ID路径:', imageUrl);
+        } else {
+          // 使用默认图片
+          imageUrl = forbiddenCityImg;
+          console.log('使用默认图片');
+        }
 
         return {
           ...item,
@@ -610,11 +627,28 @@ const handleConfirmFilter = async () => {
       // 处理返回的景点数据
       allAttractions.value = response.data.recommendations.map(item => {
         // 构建完整的图片URL
-        const imageUrl = item.image_url && item.image_url.startsWith('/uploads')
-          ? `http://localhost:5000${item.image_url}`
-          : item.image_url && !item.image_url.includes('default_location.jpg')
-            ? `http://localhost:5000/uploads/locations/${item.location_id}.jpg`
-            : forbiddenCityImg;
+        let imageUrl;
+
+        // 调试输出
+        console.log(`筛选后处理景点 ${item.name} 的图片URL:`, item.image_url);
+
+        if (item.image_url && item.image_url.startsWith('/uploads')) {
+          // 如果是以/uploads开头的相对路径
+          imageUrl = `http://localhost:5000${item.image_url}`;
+          console.log('使用相对路径:', imageUrl);
+        } else if (item.image_url && item.image_url.startsWith('http')) {
+          // 如果已经是完整URL
+          imageUrl = item.image_url;
+          console.log('使用完整URL:', imageUrl);
+        } else if (item.location_id) {
+          // 尝试使用基于ID的图片路径
+          imageUrl = `http://localhost:5000/uploads/locations/${item.location_id}.jpg`;
+          console.log('使用ID路径:', imageUrl);
+        } else {
+          // 使用默认图片
+          imageUrl = forbiddenCityImg;
+          console.log('使用默认图片');
+        }
 
         return {
           ...item,

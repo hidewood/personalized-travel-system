@@ -1,10 +1,9 @@
 <template>
   <div class="page-container">
-  <div class="user-layout">
-    <!-- 左侧：个人信息卡片 -->
-    <el-card class="user-card">
+    <div class="user-layout">
+      <!-- 左侧：个人信息卡片 -->
+      <el-card class="user-card">
       <div class="user-info-centered" style="display: flex !important; flex-direction: column !important; align-items: flex-start !important; text-align: left !important; justify-content: space-between !important;">
-        <!-- 头像 + 名字邮箱 -->
         <div class="user-profile" style="display: flex !important; flex-direction: column !important; align-items: flex-start !important; width: 100% !important;">
           <div class="avatar-wrapper" style="position: relative !important; display: inline-block !important; margin: 0 0 10px 0 !important;">
             <el-avatar v-if="avatarUrl"
@@ -15,9 +14,7 @@
             />
             <div class="add-icon" @click="handleAddDiary">
               <svg viewBox="0 0 1024 1024" width="20" height="20" fill="white">
-                <!-- 垂直线（保持不变） -->
                 <path d="M474 152m50 0q50 0 50 50v620q0 50-50 50t-50-50V202q0-50 50-50Z" />
-                <!-- 水平线（左边加长） -->
                 <path d="M10 474m50 0q50 0 50 50t-50 50h824q50 0 50-50t-50-50H150Z" />
               </svg>
             </div>
@@ -80,11 +77,6 @@
                     <div class="diary-content">
                       <h2 class="diary-title">{{ diary.title }}</h2>
 
-                      <!-- 地点信息 -->
-                      <div class="diary-location" v-if="diary.location_name">
-                        <el-icon><Location /></el-icon>
-                        <span>{{ diary.location_name }}</span>
-                      </div>
 
                       <!-- 标签区域 -->
                       <div class="diary-tags">
@@ -386,22 +378,52 @@
           </el-form-item>
 
           <el-form-item label="标签" prop="tags">
-            <el-select
-              v-model="newDiary.tags"
-              multiple
-              filterable
-              allow-create
-              default-first-option
-              placeholder="请选择或创建标签"
-              style="width: 100%"
-            >
-              <el-option
-                v-for="item in tagOptions"
-                :key="item.value"
-                :label="item.label"
-                :value="item.value"
-              ></el-option>
-            </el-select>
+            <!-- 自定义标签选择器 -->
+            <div class="custom-tag-selector">
+              <div class="tag-input-container">
+                <input
+                  type="text"
+                  v-model="tagInput"
+                  @keyup.enter="addCustomTag"
+                  placeholder="添加我的标签..."
+                  class="tag-input"
+                />
+                <el-button type="primary" size="small" @click="addCustomTag">添加</el-button>
+              </div>
+
+              <div class="tag-options">
+                <p class="tag-section-title">选择预设标签:</p>
+                <div class="preset-tags">
+                  <el-tag
+                    v-for="item in tagOptions"
+                    :key="item.value"
+                    class="preset-tag"
+                    @click="addPresetTag(item.value)"
+                    :class="{ 'selected': newDiary.tags.includes(item.value) }"
+                    effect="light"
+                  >
+                    {{ item.label }}
+                  </el-tag>
+                </div>
+              </div>
+
+              <div class="selected-tags" v-if="newDiary.tags && newDiary.tags.length > 0">
+                <p class="tag-section-title">已选标签:</p>
+                <div class="tags-container">
+                  <el-tag
+                    v-for="tag in newDiary.tags"
+                    :key="tag"
+                    closable
+                    @close="removeTag(tag)"
+                    effect="light"
+                    type="info"
+                    class="selected-tag"
+                  >
+                    {{ tag }}
+                  </el-tag>
+                </div>
+              </div>
+            </div>
           </el-form-item>
 
           <el-form-item label="内容" prop="content">
@@ -512,6 +534,7 @@
       </el-dialog>
     </el-card>
   </div>
+  <!-- <el-card> -->
   <el-dialog
   v-model="editProfileDialogVisible"
   title="编辑个人资料"
@@ -589,12 +612,8 @@
       </span>
     </template>
   </el-dialog>
-
-
-
-
-
-     </div>
+      <!-- </el-card> -->
+    </div>
   </div>
 </template>
 
@@ -609,9 +628,6 @@ import defaultAvatar from '@/assets/belog.jpg';
 import { format } from 'date-fns'
 import { Document, Star, ChatDotRound, ThumbsUp, Location, Message, Plus, Delete, InfoFilled, VideoCamera, Refresh, CaretTop, View } from '@element-plus/icons-vue'
 import axios from 'axios'
-//import CustomThumbsUp from '@/components/CustomThumbsUp.vue'
-
-// 调试：检查图标组件是否正确导入
 console.log('ThumbsUp 图标组件:', ThumbsUp)
 console.log('所有导入的图标组件:', { Document, Star, ChatDotRound, ThumbsUp, Location, Message, Plus, Delete, InfoFilled, VideoCamera, Refresh })
 const postMemoryDialogVisible = ref(false)
@@ -670,10 +686,6 @@ const getLocationName = (locationId) => {
 
 // 根据标题生成默认标签
 const getDefaultTags = (title) => {
-  // 如果标题包含某些关键词，返回相应的标签
- // const tags = []
-
-  // 检查标题中是否包含地点关键词
   const locationKeywords = {
     '大理': ['大理', '古城', '风景'],
     '丽江': ['丽江', '古城', '旅游'],
@@ -768,12 +780,6 @@ const submitEditProfile = async () => {
 
   // 首先验证旧密码是否正确
   try {
-    // 这里应该调用验证密码的API
-    // 为了演示，我们先模拟一个验证过程
-    // 实际项目中应该替换为真实的API调用
-
-    // 模拟密码验证 - 假设正确密码是"123456"
-    // 在实际项目中，这里应该是一个API调用
     const isPasswordCorrect = editForm.oldPassword === "123456"
 
     if (!isPasswordCorrect) {
@@ -835,21 +841,7 @@ const submitEditProfile = async () => {
     // 密码单独处理（如有接口）
     if (editForm.password) {
       try {
-        // 这里需要添加修改密码的API调用
-        // 示例：
-        // const res = await updatePassword({
-        //   user_id: userInfo.value.id,
-        //   old_password: editForm.oldPassword,
-        //   new_password: editForm.password
-        // })
-        // if (res.code === 0) {
-        //   hasUpdates = true
-        // } else {
-        //   ElMessage.error(res.message || '密码更新失败')
-        //   return
-        // }
 
-        // 临时提示
         console.log('密码更新功能待实现')
         hasUpdates = true // 临时设置为true，实际应该根据API返回结果设置
       } catch (error) {
@@ -874,15 +866,6 @@ const submitEditProfile = async () => {
     ElMessage.error('更新个人资料失败，请稍后重试')
   }
 }
-
-
-
-
-
-
-
-
-
 const router = useRouter()
 const store = useStore() // 初始化store
 
@@ -1394,6 +1377,9 @@ const locationOptions = ref([
 
 // 打开添加日记对话框
 const handleAddDiary = () => {
+  // 重置表单
+  resetForm()
+  // 打开对话框
   diaryDialogVisible.value = true
 }
 
@@ -1548,6 +1534,36 @@ const removeVideo = () => {
   }
 }
 
+// 标签输入
+const tagInput = ref('')
+
+// 添加自定义标签
+const addCustomTag = () => {
+  const tag = tagInput.value.trim()
+  if (tag && !newDiary.tags.includes(tag)) {
+    newDiary.tags.push(tag)
+  }
+  tagInput.value = '' // 清空输入框
+}
+
+// 添加预设标签
+const addPresetTag = (tag) => {
+  if (!newDiary.tags.includes(tag)) {
+    newDiary.tags.push(tag)
+  } else {
+    // 如果已经选择了该标签，则移除它
+    removeTag(tag)
+  }
+}
+
+// 移除标签
+const removeTag = (tag) => {
+  const index = newDiary.tags.indexOf(tag)
+  if (index !== -1) {
+    newDiary.tags.splice(index, 1)
+  }
+}
+
 // 清空所有图片
 // const clearAllImages = () => {
 //   console.log('清空所有图片')
@@ -1676,7 +1692,15 @@ const handlePostSubmit = () => {
           // 上传图片
           const formData = new FormData()
           formData.append('file', file)
-          const uploadRes = await axios.post('http://localhost:5000/api/upload/image', formData)
+          // 获取token
+          const token = localStorage.getItem('token') || localStorage.getItem('authToken')
+
+          const uploadRes = await axios.post('http://localhost:5000/api/upload/image', formData, {
+            headers: {
+              'Content-Type': 'multipart/form-data',
+              'Authorization': token ? `Bearer ${token}` : undefined
+            }
+          })
           if (uploadRes.data.code === 0) {
             imageUrl = uploadRes.data.data.url
           }
@@ -1696,7 +1720,15 @@ const handlePostSubmit = () => {
 
           console.log('准备上传视频:', newDiary.video.name, newDiary.video.size, newDiary.video.type)
 
-          const videoUploadRes = await axios.post('http://localhost:5000/api/upload/video', videoFormData)
+          // 获取token
+          const token = localStorage.getItem('token') || localStorage.getItem('authToken')
+
+          const videoUploadRes = await axios.post('http://localhost:5000/api/upload/video', videoFormData, {
+            headers: {
+              'Content-Type': 'multipart/form-data',
+              'Authorization': token ? `Bearer ${token}` : undefined
+            }
+          })
           console.log('视频上传响应:', videoUploadRes.data)
 
           if (videoUploadRes.data.code === 0) {
@@ -1726,7 +1758,18 @@ const handlePostSubmit = () => {
       }
 
       // 提交文章数据
-      const response = await axios.post('http://localhost:5000/api/articles', articleData)
+      console.log('准备提交文章数据:', articleData)
+
+      // 获取token
+      const token = localStorage.getItem('token') || localStorage.getItem('authToken')
+
+      // 使用axios实例发送请求，确保正确设置headers
+      const response = await axios.post('http://localhost:5000/api/articles', articleData, {
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': token ? `Bearer ${token}` : undefined
+        }
+      })
 
       if (response.data.code === 0) {
         // 创建新游记对象（用于前端显示）
@@ -3201,5 +3244,116 @@ const handleLogout = async () => {
   color: #fff;
 }
 
+/* 标签选择下拉框样式 */
+.tag-select-dropdown {
+  max-height: 300px !important;
+  overflow-y: auto !important;
+}
+
+.tag-select-dropdown .el-select-dropdown__item {
+  height: auto !important;
+  padding: 8px 20px !important;
+  line-height: 1.5 !important;
+  white-space: normal !important;
+}
+
+/* 修复标签显示样式 */
+.el-select__tags-text {
+  display: inline-block !important;
+  max-width: 100% !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+  color: #606266 !important; /* 确保文字颜色可见 */
+}
+
+.el-select .el-tag {
+  margin: 2px 4px 2px 0 !important;
+  max-width: 100% !important;
+  background-color: #f0f2f5 !important; /* 浅灰色背景 */
+  color: #606266 !important; /* 深灰色文字 */
+  border: 1px solid #e4e7ed !important; /* 浅灰色边框 */
+  display: inline-flex !important;
+  align-items: center !important;
+}
+
+/* 确保标签文字可见 */
+.el-tag__content {
+  color: #606266 !important;
+  display: inline-block !important;
+  max-width: 100% !important;
+}
+
+/* 强制覆盖 Element Plus 的标签样式 */
+.el-select__tags .el-tag {
+  background-color: #f0f2f5 !important;
+  color: #606266 !important;
+  border-color: #e4e7ed !important;
+  margin: 2px 4px 2px 0 !important;
+  height: 24px !important;
+  line-height: 22px !important;
+  padding: 0 8px !important;
+}
+
+.el-select__tags .el-tag .el-tag__close {
+  color: #909399 !important;
+  right: -2px !important;
+}
+
+.el-select__tags .el-tag span {
+  color: #606266 !important;
+  font-size: 12px !important;
+  line-height: 1.5 !important;
+  display: inline !important;
+  max-width: none !important;
+}
+
+/* 修复标签选择器内部样式 */
+.el-select .el-select__wrapper {
+  padding: 0 4px !important;
+}
+
+.el-select .el-select__tags-text {
+  display: inline !important;
+  color: #606266 !important;
+}
+
+/* 确保标签在选择框内部可见 */
+.el-select-dropdown__item.selected {
+  color: #409EFF !important;
+  font-weight: bold !important;
+}
+
+.el-select .el-select__tags {
+  padding: 2px !important;
+  flex-wrap: wrap !important;
+}
+
+/* 修复标签关闭按钮 */
+.el-tag__close {
+  color: #909399 !important;
+  background-color: transparent !important;
+}
+
+/* 已选标签样式 */
+.selected-tags {
+  margin-top: 10px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.selected-tags span {
+  font-size: 14px;
+  color: #606266;
+}
+
+.selected-tags .el-tag {
+  margin: 2px;
+  background-color: #f0f2f5 !important;
+  color: #606266 !important;
+  border: 1px solid #e4e7ed !important;
+}
 
 </style>

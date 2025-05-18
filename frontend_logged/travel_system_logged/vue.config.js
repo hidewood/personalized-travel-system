@@ -1,7 +1,4 @@
 const { defineConfig } = require('@vue/cli-service')
-// module.exports = defineConfig({
-//   transpileDependencies: true
-// })
 
 module.exports = {
   devServer: {
@@ -13,13 +10,13 @@ module.exports = {
       '/api': {
         target: 'http://localhost:5000', // 后端API地址
         changeOrigin: true, // 允许跨域
-        ws: true // 允许websocket
+        ws: true, // 允许websocket
+        pathRewrite: {
+          '^/api': '/api' // 不重写路径
+        }
       }
     }
-  }
-}
-
-module.exports = {
+  },
   configureWebpack: {
     externals: {
       AMap: 'AMap'
