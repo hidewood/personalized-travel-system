@@ -139,7 +139,7 @@
                           </div>
                           <div class="stat-item">
                             <el-icon><Star /></el-icon>
-                            <span>{{ diary.favorites_count || 0 }}</span>
+                            <span>{{ diary.favorites || 0 }}</span>
                           </div>
                           <div class="stat-item">
                             <el-icon><Message /></el-icon>
@@ -628,15 +628,9 @@ import defaultAvatar from '@/assets/belog.jpg';
 import { format } from 'date-fns'
 import { Document, Star, ChatDotRound, Location, Message, Plus, Delete, InfoFilled, VideoCamera, Refresh, CaretTop, View } from '@element-plus/icons-vue'
 import axios from 'axios'
-<<<<<<< HEAD
-console.log('ThumbsUp 图标组件:', ThumbsUp)
-console.log('所有导入的图标组件:', { Document, Star, ChatDotRound, ThumbsUp, Location, Message, Plus, Delete, InfoFilled, VideoCamera, Refresh })
-=======
-//import CustomThumbsUp from '@/components/CustomThumbsUp.vue'
 
 // 调试：检查图标组件是否正确导入
-console.log('所有导入的图标组件:', { Document, Star, ChatDotRound, Location, Message, Plus, Delete, InfoFilled, VideoCamera, Refresh })
->>>>>>> 05e682e81c65ea5fac547357f48e9724628ec7ff
+console.log('所有导入的图标组件:', { Document, Star, ChatDotRound, Location, Message, Plus, Delete, InfoFilled, VideoCamera, Refresh, CaretTop, View })
 const postMemoryDialogVisible = ref(false)
 const newMemory = reactive({
   title: '',
@@ -712,11 +706,8 @@ const getLocationName = (locationId) => {
 
 // 根据标题生成默认标签
 const getDefaultTags = (title) => {
-<<<<<<< HEAD
-=======
   // 如果标题包含某些关键词，返回相应的标签
   // 检查标题中是否包含地点关键词
->>>>>>> 05e682e81c65ea5fac547357f48e9724628ec7ff
   const locationKeywords = {
     '大学': ['大学', '文化古迹'],
     '公园': ['公园', '自然景观'],
