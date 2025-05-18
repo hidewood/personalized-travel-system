@@ -1,9 +1,9 @@
 from utils.database import db
-from datetime import datetime
+import datetime
 
 def get_utc_now():
-    """Get current UTC time"""
-    return datetime.utcnow()
+    """Get current UTC time in a timezone-aware format"""
+    return datetime.datetime.now(datetime.timezone.utc)
 
 class LocationFavorite(db.Model):
     """

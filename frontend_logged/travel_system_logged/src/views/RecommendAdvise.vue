@@ -137,7 +137,7 @@
 </template>
 
 <script setup>
-import { ref, onMounted, reactive, computed } from 'vue';
+import { ref, onMounted, reactive, computed, onActivated } from 'vue';
 import { useRouter } from 'vue-router';
 import {
   ElButton, ElDrawer, ElCheckTag, ElEmpty, ElMessage, vLoading,
@@ -715,13 +715,17 @@ const viewDetail = async (locationId) => {
         // 如果Vuex中没有，尝试从localStorage获取
         const currentUser = localStorage.getItem('currentUser');
         if (currentUser) {
-          const userData = JSON.parse(currentUser);
-          userId = userData.user_id || userData.userId;
+          try {
+            const userData = JSON.parse(currentUser);
+            userId = userData.user_id || userData.userId;
 
-          // 同步到Vuex
-          const token = localStorage.getItem('token');
-          if (token && userData) {
-            store.dispatch('login', { user: userData, token });
+            // 同步到Vuex
+            const token = localStorage.getItem('token');
+            if (token && userData) {
+              store.dispatch('login', { user: userData, token });
+            }
+          } catch (e) {
+            console.warn('解析用户信息失败:', e);
           }
         }
       }
@@ -731,22 +735,25 @@ const viewDetail = async (locationId) => {
       console.warn('无法获取用户ID:', error);
     }
 
-    // 如果用户已登录，更新浏览计数
-    if (userId) {
-      try {
-        await updateLocationBrowseCount(locationId, { user_id: userId });
-        console.log(`已更新地点 ${locationId} 的浏览计数`);
-      } catch (error) {
-        console.error('更新浏览计数失败:', error);
-        // 继续执行，不影响用户体验
-      }
-    }
-
-    // 跳转到详情页
+    // 先跳转到详情页，不等待浏览计数更新
+    console.log(`跳转到地点详情页: ${locationId}`);
     router.push({
       name: 'LocationDetail',
       params: { id: locationId }
     });
+
+    // 如果用户已登录，异步更新浏览计数（不阻塞页面跳转）
+    if (userId) {
+      setTimeout(async () => {
+        try {
+          const response = await updateLocationBrowseCount(locationId, { user_id: userId });
+          console.log(`已更新地点 ${locationId} 的浏览计数:`, response);
+        } catch (error) {
+          console.error('更新浏览计数失败:', error);
+          // 不影响用户体验，静默失败
+        }
+      }, 100);
+    }
   } catch (error) {
     console.error('跳转到详情页失败:', error);
     ElMessage.error('无法查看详情，请稍后再试');
@@ -828,6 +835,12 @@ onMounted(async () => {
   await refreshCache(false);
 
   // 获取初始数据
+  fetchRecommendations();
+});
+
+// 当页面被激活时重新获取数据（从详情页返回时）
+onActivated(() => {
+  console.log('RecommendAdvise 页面被激活，重新获取数据');
   fetchRecommendations();
 });
 

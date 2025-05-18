@@ -1,15 +1,15 @@
 from flask import Blueprint, request, jsonify, current_app
-from models.article import Article, ArticleScore, ArticleFavorite
+from models.article import Article, ArticleFavorite
 from models.user import User
 from models.location import Location
+from models.article_like import ArticleLike
+from models.article_comment import ArticleComment
 from services.article_service import ArticleService
 from utils.database import db
-from utils.response import success, error, unauthorized
+from utils.response import success, error
 import json
 import os
 import uuid
-import traceback
-from werkzeug.utils import secure_filename
 
 article_bp = Blueprint('article', __name__)
 
@@ -458,6 +458,11 @@ def get_user_articles(user_id):
                 print(f"Error decompressing article {article.article_id}: {e}")
                 content = "内容解压失败"
 
+            # 获取点赞、收藏和评论数量
+            likes_count = ArticleLike.query.filter_by(article_id=article.article_id).count()
+            favorites_count = ArticleFavorite.query.filter_by(article_id=article.article_id).count()
+            comments_count = ArticleComment.query.filter_by(article_id=article.article_id).count()
+
             result.append({
                 'article_id': article.article_id,
                 'user_id': article.user_id,
@@ -470,7 +475,10 @@ def get_user_articles(user_id):
                 'image_url': article.image_url,
                 'video_url': article.video_url,
                 'created_at': article.created_at.isoformat() if article.created_at else None,
-                'updated_at': article.updated_at.isoformat() if article.updated_at else None
+                'updated_at': article.updated_at.isoformat() if article.updated_at else None,
+                'likes_count': likes_count,
+                'favorites_count': favorites_count,
+                'comments_count': comments_count
             })
 
         return success(result, 'User articles retrieved successfully')

@@ -28,7 +28,7 @@ class Location(db.Model):
             'type': self.type,
             'keyword': self.keyword,
             'popularity': self.popularity,
-            'evaluation': self.evaluation,
+            'evaluation': round(self.evaluation) if self.evaluation is not None else 0,  # 四舍五入为整数
             'image_url': self.image_url,
             'description': self.description,
             'address': self.address

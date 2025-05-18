@@ -58,13 +58,9 @@
             <div class="diary-content">
               <h2 class="diary-title">{{ diary.title }}</h2>
 
-              <!-- 地点和标签信息 -->
-              <div class="diary-meta-info" v-if="diary.location || (diary.tags && diary.tags.length)">
-                <div class="diary-location" v-if="diary.location">
-                  <el-icon><Location /></el-icon>
-                  <span>{{ diary.location }}</span>
-                </div>
-                <div class="diary-tags" v-if="diary.tags && diary.tags.length">
+              <!-- 标签信息 -->
+              <div class="diary-meta-info" v-if="diary.tags && diary.tags.length">
+                <div class="diary-tags">
                   <span class="diary-tag" v-for="(tag, index) in diary.tags" :key="index">
                     {{ tag }}
                   </span>
@@ -102,7 +98,7 @@
                   <span>{{ diary.views }}</span>
                 </div>
                 <div class="heat-indicator">
-                  <el-icon><Hot /></el-icon>
+                  <el-icon><i class="el-icon-hot-water"></i></el-icon>
                   <el-progress
                     :percentage="diary.heat"
                     :color="getHeatColor(diary.heat)"
@@ -194,6 +190,8 @@
               default-first-option
               placeholder="请选择或创建标签"
               style="width: 100%"
+              collapse-tags
+              collapse-tags-tooltip
             >
               <el-option
                 v-for="item in tagOptions"
@@ -270,7 +268,7 @@
 
 <script setup>
 import { ref, reactive, computed, onMounted } from 'vue'
-import { Plus, Message, Star, View, Hot, CaretTop, Search, Delete, InfoFilled, Location } from '@element-plus/icons-vue'
+import { Plus, Message, Star, View, CaretTop, Search, Delete, InfoFilled } from '@element-plus/icons-vue'
 import { format } from 'date-fns'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { useRouter } from 'vue-router'
@@ -301,103 +299,34 @@ const fetchArticles = async () => {
       direction: 'desc'
     };
 
+    console.log('获取文章列表，参数:', params);
+
     if (searchQuery.value) {
       // 如果有搜索关键词，使用搜索API
+      console.log('使用搜索API，关键词:', searchQuery.value);
       const res = await articleApi.searchArticlesByTitle(searchQuery.value);
-      if (res.data.code === 0) {
+      console.log('搜索结果:', res);
+      if (res.data && res.data.code === 0) {
         processArticles(res.data.data);
       } else {
-        ElMessage.error(res.data.message || '获取文章列表失败');
+        ElMessage.error(res.data?.message || '获取文章列表失败');
       }
     } else {
       // 否则获取所有文章
+      console.log('获取所有文章');
       const res = await articleApi.getArticles(params);
-      if (res.data.code === 0) {
+      console.log('获取文章结果:', res);
+      if (res.data && res.data.code === 0) {
         processArticles(res.data.data);
       } else {
-        ElMessage.error(res.data.message || '获取文章列表失败');
+        ElMessage.error(res.data?.message || '获取文章列表失败');
       }
     }
   } catch (error) {
     console.error('获取文章列表失败:', error);
     ElMessage.error('获取文章列表失败，请稍后重试');
-
-    // 如果API调用失败，使用模拟数据（仅用于开发测试）
-    diaryList.value = [
-      {
-        id: 1,
-        title: '云南大理古城漫游',
-        content: '这次的大理之行让我深深着迷。大理古城位于云南省大理白族自治州大理市，是中国历史文化名城，也是著名的旅游胜地。古城始建于明洪武十五年（公元1382年），距今已有600多年历史。古城呈方形，东西宽约2公里，南北长约2公里，城墙高7.5米，厚6米，周长约6公里。古城内街道呈"棋盘式"格局，青石板铺就的街道纵横交错，形成了"一街三市四段八廓"的格局。古城内有许多历史遗迹和文化景观，如五华楼、大理文庙、大理古城博物馆等。此外，古城内还有许多特色小店、咖啡馆和酒吧，可以品尝到当地的特色美食和饮品。大理古城的夜景也非常美丽，灯光璀璨，古色古香的建筑在灯光的映衬下更显韵味。',
-        author: {
-          username: '旅行达人',
-          avatar: require('@/assets/belog.jpg')
-        },
-        createTime: Date.now() - 86400000 * 2,
-        images: [
-          require('@/assets/dali1.webp'),
-          require('@/assets/dali2.webp')
-        ],
-        commentsCount: 24,
-        likes: 156,
-        favorites: 78,
-        views: 1245,
-        heat: 85,
-        isLiked: false,
-        isFavorited: false,
-        userRating: 0,
-        avgRating: 4.5,
-        location: '大理',
-        tags: ['风景', '文化', '古城']
-      },
-      {
-        id: 2,
-        title: '北京故宫一日游',
-        content: '故宫，又名紫禁城，位于北京市中心，是明清两代的皇宫，也是世界上现存规模最大、保存最为完整的木质结构古建筑之一。故宫始建于明成祖永乐四年（1406年），永乐十八年（1420年）建成，占地面积约72万平方米，建筑面积约15万平方米，有大小宫殿七十多座，房屋九千余间。故宫分为外朝和内廷两部分，外朝以太和殿、中和殿、保和殿三大殿为中心，是皇帝举行大典和处理朝政的地方；内廷以乾清宫、交泰殿、坤宁宫后三宫为中心，是皇帝和后妃居住的地方。故宫的建筑布局严谨，体现了中国古代建筑的精髓，是中国古代宫廷建筑的典范。',
-        author: {
-          username: '历史爱好者',
-          avatar: require('@/assets/belog.jpg')
-        },
-        createTime: Date.now() - 86400000 * 5,
-        images: [
-          require('@/assets/dali1.webp')
-        ],
-        commentsCount: 36,
-        likes: 210,
-        favorites: 95,
-        views: 2300,
-        heat: 92,
-        isLiked: true,
-        isFavorited: false,
-        userRating: 4,
-        avgRating: 4.7,
-        location: '北京',
-        tags: ['历史', '文化', '建筑']
-      },
-      {
-        id: 3,
-        title: '杭州西湖之旅',
-        content: '西湖，位于浙江省杭州市西面，是中国大陆首批国家重点风景名胜区和中国十大风景名胜之一。西湖三面环山，面积约6.39平方千米，东西宽约2.8千米，南北长约3.2千米，绕湖一周近15千米。湖中被孤山、白堤、苏堤、杨公堤分隔，按面积大小分别为外西湖、西里湖、北里湖、小南湖及岳湖等五片水面，苏堤、白堤越过湖面，小瀛洲、湖心亭、阮公墩三个小岛鼎立于外西湖湖心，夕照山的雷峰塔与宝石山的保俶塔隔湖相映，由此形成了"一山、二塔、三岛、三堤、五湖"的基本格局。',
-        author: {
-          username: '自然风光控',
-          avatar: require('@/assets/belog.jpg')
-        },
-        createTime: Date.now() - 86400000 * 10,
-        images: [
-          require('@/assets/dali2.webp')
-        ],
-        commentsCount: 18,
-        likes: 98,
-        favorites: 45,
-        views: 876,
-        heat: 65,
-        isLiked: false,
-        isFavorited: true,
-        userRating: 5,
-        avgRating: 4.2,
-        location: '杭州',
-        tags: ['风景', '摄影', '自然']
-      }
-    ];
+    // 出错时设置空列表，不再使用模拟数据
+    diaryList.value = [];
   } finally {
     loading.value = false;
   }
@@ -411,33 +340,46 @@ const processArticles = (data) => {
     return;
   }
 
+  console.log('处理文章数据:', data);
   total.value = data.total || data.articles.length;
 
   // 将API返回的文章数据转换为前端需要的格式
   diaryList.value = data.articles.map(article => {
+    console.log('处理文章数据:', article);
+
+    // 定义标签
+    let tags = [];
+
+    // 计算热度百分比 (0-100)
+    const heat = article.popularity ? Math.min(Math.max(article.popularity, 0), 100) : 0;
+
+    // 处理评分 (0-5)
+    const avgRating = article.evaluation ? Math.min(Math.max(article.evaluation / 20, 0), 5) : 0;
+
     return {
       id: article.article_id,
       title: article.title,
-      content: article.content || '',
+      content: article.content || '暂无内容',
       author: {
         username: article.username || '未知用户',
         avatar: article.user_avatar || require('@/assets/belog.jpg')
       },
       createTime: article.created_at ? new Date(article.created_at).getTime() : Date.now(),
       images: article.image_url ? [article.image_url] : [],
-      commentsCount: 0, // 后端暂无评论功能
-      likes: article.popularity || 0,
-      favorites: 0, // 需要单独获取
-      views: article.popularity || 0,
-      heat: article.popularity || 0,
-      isLiked: false, // 需要单独获取
-      isFavorited: false, // 需要单独获取
-      userRating: 0, // 需要单独获取
-      avgRating: article.evaluation || 0,
-      location: article.location_name || '',
-      tags: [] // 后端暂无标签功能
+      commentsCount: article.comments_count || 0, // 评论数量
+      likes: article.likes_count || 0, // 点赞数量
+      favorites: article.favorites_count || 0, // 收藏数量
+      views: article.popularity || 0, // 浏览量
+      heat: heat, // 热度百分比
+      isLiked: article.is_liked || false,
+      isFavorited: article.is_favorited || false,
+      userRating: article.user_rating || 0,
+      avgRating: avgRating, // 平均评分
+      tags: tags // 标签
     };
   });
+
+  console.log('处理后的文章列表:', diaryList.value);
 };
 
 // 表单引用
@@ -484,18 +426,17 @@ const locationOptions = ref([
   { value: 10, label: '大理' }
 ])
 
-// 标签选项
+// 标签选项 - 与数据库中的地点类型关键词匹配
 const tagOptions = [
-  { value: '美食', label: '美食' },
-  { value: '风景', label: '风景' },
-  { value: '文化', label: '文化' },
-  { value: '历史', label: '历史' },
-  { value: '购物', label: '购物' },
-  { value: '徒步', label: '徒步' },
-  { value: '自驾', label: '自驾' },
-  { value: '摄影', label: '摄影' },
-  { value: '亲子', label: '亲子' },
-  { value: '情侣', label: '情侣' }
+  { value: '大学', label: '大学' },
+  { value: '公园', label: '公园' },
+  { value: '动物园', label: '动物园' },
+  { value: '古建筑', label: '古建筑' },
+  { value: '文化古迹', label: '文化古迹' },
+  { value: '自然景观', label: '自然景观' },
+  { value: '旅游景点', label: '旅游景点' },
+  { value: '游乐园', label: '游乐园' },
+  { value: '寺庙', label: '寺庙' }
 ]
 
 // 图片上传处理

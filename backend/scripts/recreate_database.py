@@ -194,6 +194,89 @@ def main():
     else:
         print(colorize("SQL文件导入成功!", "green"))
 
+    # 创建评分和收藏表
+    print(colorize("正在创建评分和收藏表...", "yellow"))
+    rating_favorite_tables_sql = """
+    -- 创建地点评分表
+    CREATE TABLE IF NOT EXISTS location_ratings (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        user_id INT NOT NULL,
+        location_id INT NOT NULL,
+        rating INT NOT NULL,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+        UNIQUE KEY uix_user_location_rating (user_id, location_id),
+        FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE,
+        FOREIGN KEY (location_id) REFERENCES locations(location_id) ON DELETE CASCADE
+    );
+
+    -- 创建地点收藏表
+    CREATE TABLE IF NOT EXISTS location_favorites (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        user_id INT NOT NULL,
+        location_id INT NOT NULL,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE KEY uix_user_location_favorite (user_id, location_id),
+        FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE,
+        FOREIGN KEY (location_id) REFERENCES locations(location_id) ON DELETE CASCADE
+    );
+
+    -- 创建文章评分表
+    CREATE TABLE IF NOT EXISTS article_scores (
+        score_id INT AUTO_INCREMENT PRIMARY KEY,
+        article_id INT NOT NULL,
+        user_id INT NOT NULL,
+        score TINYINT NOT NULL CHECK (score BETWEEN 1 AND 5),
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+        FOREIGN KEY (article_id) REFERENCES articles(article_id) ON DELETE CASCADE,
+        FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE,
+        UNIQUE KEY unique_article_user_score (article_id, user_id)
+    );
+
+    -- 创建文章评论表
+    CREATE TABLE IF NOT EXISTS article_comments (
+        comment_id INT AUTO_INCREMENT PRIMARY KEY,
+        article_id INT NOT NULL,
+        user_id INT NOT NULL,
+        content TEXT NOT NULL,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+        FOREIGN KEY (article_id) REFERENCES articles(article_id) ON DELETE CASCADE,
+        FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE,
+        INDEX idx_article_id (article_id),
+        INDEX idx_user_id (user_id)
+    );
+
+    -- 创建文章收藏表（如果不存在）
+    CREATE TABLE IF NOT EXISTS article_favorites (
+        favorite_id INT AUTO_INCREMENT PRIMARY KEY,
+        article_id INT NOT NULL,
+        user_id INT NOT NULL,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY (article_id) REFERENCES articles(article_id) ON DELETE CASCADE,
+        FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE,
+        UNIQUE KEY unique_article_user_favorite (article_id, user_id)
+    );
+
+    -- 添加索引以提高查询性能
+    CREATE INDEX idx_location_ratings_user_id ON location_ratings(user_id);
+    CREATE INDEX idx_location_ratings_location_id ON location_ratings(location_id);
+    CREATE INDEX idx_location_favorites_user_id ON location_favorites(user_id);
+    CREATE INDEX idx_location_favorites_location_id ON location_favorites(location_id);
+    CREATE INDEX idx_article_scores_user_id ON article_scores(user_id);
+    CREATE INDEX idx_article_scores_article_id ON article_scores(article_id);
+    CREATE INDEX idx_article_favorites_user_id ON article_favorites(user_id);
+    CREATE INDEX idx_article_favorites_article_id ON article_favorites(article_id);
+    """
+
+    success, output = run_mysql_command(rating_favorite_tables_sql, mysql_params, args.db_name)
+    if not success:
+        print(colorize(f"警告: 创建评分和收藏表时出错: {output}", "yellow"))
+        print(colorize("继续执行...", "yellow"))
+    else:
+        print(colorize("评分和收藏表创建成功!", "green"))
+
     # 询问是否优化AUTO_INCREMENT值
     optimize_auto_increment = input(colorize("是否优化表的AUTO_INCREMENT值？(y/n): ", "yellow")).strip().lower()
     if optimize_auto_increment == 'y':

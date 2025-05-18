@@ -56,6 +56,92 @@ export function updateLocationBrowseCount(locationId, data) {
 }
 
 /**
+ * 对地点进行评分
+ * @param {Object} data - 评分数据
+ * @param {number} data.location_id - 地点ID
+ * @param {number} data.user_id - 用户ID
+ * @param {number} data.rating - 评分（1-5）
+ * @returns {Promise} - 返回评分结果的Promise
+ */
+export function rateLocation(data) {
+  return request({
+    url: '/api/locations/rate',
+    method: 'post',
+    data
+  });
+}
+
+/**
+ * 获取用户对地点的评分
+ * @param {number} userId - 用户ID
+ * @param {number} locationId - 地点ID
+ * @returns {Promise} - 返回用户评分的Promise
+ */
+export function getUserRating(userId, locationId) {
+  return request({
+    url: `/api/locations/user/${userId}/location/${locationId}`,
+    method: 'get'
+  });
+}
+
+/**
+ * 收藏地点
+ * @param {Object} data - 收藏数据
+ * @param {number} data.location_id - 地点ID
+ * @param {number} data.user_id - 用户ID
+ * @returns {Promise} - 返回收藏结果的Promise
+ */
+export function favoriteLocation(data) {
+  return request({
+    url: '/api/location_favorite/favorite',
+    method: 'post',
+    data
+  });
+}
+
+/**
+ * 取消收藏地点
+ * @param {Object} data - 取消收藏数据
+ * @param {number} data.location_id - 地点ID
+ * @param {number} data.user_id - 用户ID
+ * @returns {Promise} - 返回取消收藏结果的Promise
+ */
+export function unfavoriteLocation(data) {
+  return request({
+    url: '/api/location_favorite/unfavorite',
+    method: 'post',
+    data
+  });
+}
+
+/**
+ * 检查地点是否已收藏
+ * @param {Object} data - 检查数据
+ * @param {number} data.location_id - 地点ID
+ * @param {number} data.user_id - 用户ID
+ * @returns {Promise} - 返回检查结果的Promise
+ */
+export function checkFavorite(data) {
+  return request({
+    url: '/api/location_favorite/check',
+    method: 'post',
+    data
+  });
+}
+
+/**
+ * 获取用户收藏的所有地点
+ * @param {number} userId - 用户ID
+ * @returns {Promise} - 返回用户收藏地点的Promise
+ */
+export function getUserFavorites(userId) {
+  return request({
+    url: `/api/location_favorite/user/${userId}`,
+    method: 'get'
+  });
+}
+
+/**
  * 搜索地点
  * @param {Object} params - 搜索参数
  * @param {string} params.keyword - 搜索关键词
