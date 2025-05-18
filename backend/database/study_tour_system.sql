@@ -198,6 +198,7 @@ INSERT INTO `edges` (`edge_id`, `src_id`, `dest_id`, `weight`, `crowding`, `is_r
 INSERT INTO `edges` (`edge_id`, `src_id`, `dest_id`, `weight`, `crowding`, `is_rideable`) VALUES (2812, 17, 99, 287, 1, b'0');
 INSERT INTO `edges` (`edge_id`, `src_id`, `dest_id`, `weight`, `crowding`, `is_rideable`) VALUES (2813, 17, 102, 380, 1, b'0');
 INSERT INTO `edges` (`edge_id`, `src_id`, `dest_id`, `weight`, `crowding`, `is_rideable`) VALUES (2814, 18, 19, 60, 1, b'0');
+INSERT INTO `edges` (`edge_id`, `src_id`, `dest_id`, `weight`, `crowding`, `is_rideable`) VALUES (2815, 18, 35, 100, 1, b'0');
 INSERT INTO `edges` (`edge_id`, `src_id`, `dest_id`, `weight`, `crowding`, `is_rideable`) VALUES (2816, 18, 60, 136, 1, b'0');
 INSERT INTO `edges` (`edge_id`, `src_id`, `dest_id`, `weight`, `crowding`, `is_rideable`) VALUES (2817, 18, 81, 100, 1, b'0');
 INSERT INTO `edges` (`edge_id`, `src_id`, `dest_id`, `weight`, `crowding`, `is_rideable`) VALUES (2818, 18, 92, 283, 1, b'0');
@@ -240,8 +241,15 @@ INSERT INTO `edges` (`edge_id`, `src_id`, `dest_id`, `weight`, `crowding`, `is_r
 INSERT INTO `edges` (`edge_id`, `src_id`, `dest_id`, `weight`, `crowding`, `is_rideable`) VALUES (2855, 28, 82, 207, 1, b'0');
 INSERT INTO `edges` (`edge_id`, `src_id`, `dest_id`, `weight`, `crowding`, `is_rideable`) VALUES (2856, 28, 100, 18, 1, b'0');
 INSERT INTO `edges` (`edge_id`, `src_id`, `dest_id`, `weight`, `crowding`, `is_rideable`) VALUES (2857, 28, 103, 75, 1, b'0');
+INSERT INTO `edges` (`edge_id`, `src_id`, `dest_id`, `weight`, `crowding`, `is_rideable`) VALUES (2858, 28, 104, 85, 1, b'0');
+INSERT INTO `edges` (`edge_id`, `src_id`, `dest_id`, `weight`, `crowding`, `is_rideable`) VALUES (2859, 29, 30, 65, 1, b'0');
+INSERT INTO `edges` (`edge_id`, `src_id`, `dest_id`, `weight`, `crowding`, `is_rideable`) VALUES (2860, 29, 31, 55, 1, b'0');
 INSERT INTO `edges` (`edge_id`, `src_id`, `dest_id`, `weight`, `crowding`, `is_rideable`) VALUES (2861, 29, 56, 45, 0.5, b'0');
 INSERT INTO `edges` (`edge_id`, `src_id`, `dest_id`, `weight`, `crowding`, `is_rideable`) VALUES (2862, 29, 67, 17, 0.5, b'0');
+INSERT INTO `edges` (`edge_id`, `src_id`, `dest_id`, `weight`, `crowding`, `is_rideable`) VALUES (2863, 29, 68, 25, 0.5, b'0');
+INSERT INTO `edges` (`edge_id`, `src_id`, `dest_id`, `weight`, `crowding`, `is_rideable`) VALUES (2864, 29, 69, 35, 0.5, b'0');
+INSERT INTO `edges` (`edge_id`, `src_id`, `dest_id`, `weight`, `crowding`, `is_rideable`) VALUES (2865, 30, 31, 45, 1, b'0');
+INSERT INTO `edges` (`edge_id`, `src_id`, `dest_id`, `weight`, `crowding`, `is_rideable`) VALUES (2866, 30, 32, 55, 1, b'0');
 INSERT INTO `edges` (`edge_id`, `src_id`, `dest_id`, `weight`, `crowding`, `is_rideable`) VALUES (2867, 30, 86, 22, 1, b'0');
 INSERT INTO `edges` (`edge_id`, `src_id`, `dest_id`, `weight`, `crowding`, `is_rideable`) VALUES (2868, 30, 87, 30, 1, b'0');
 INSERT INTO `edges` (`edge_id`, `src_id`, `dest_id`, `weight`, `crowding`, `is_rideable`) VALUES (2869, 31, 85, 22, 1, b'0');
@@ -300,7 +308,22 @@ INSERT INTO `edges` (`edge_id`, `src_id`, `dest_id`, `weight`, `crowding`, `is_r
 INSERT INTO `edges` (`edge_id`, `src_id`, `dest_id`, `weight`, `crowding`, `is_rideable`) VALUES (2922, 50, 108, 116, 1, b'0');
 INSERT INTO `edges` (`edge_id`, `src_id`, `dest_id`, `weight`, `crowding`, `is_rideable`) VALUES (2923, 51, 52, 32, 0.5, b'0');
 INSERT INTO `edges` (`edge_id`, `src_id`, `dest_id`, `weight`, `crowding`, `is_rideable`) VALUES (2926, 51, 67, 5, 0.5, b'0');
+INSERT INTO `edges` (`edge_id`, `src_id`, `dest_id`, `weight`, `crowding`, `is_rideable`) VALUES (2927, 51, 68, 15, 0.5, b'0');
+INSERT INTO `edges` (`edge_id`, `src_id`, `dest_id`, `weight`, `crowding`, `is_rideable`) VALUES (2928, 51, 69, 25, 0.5, b'0');
+INSERT INTO `edges` (`edge_id`, `src_id`, `dest_id`, `weight`, `crowding`, `is_rideable`) VALUES (2929, 52, 51, 35, 0.5, b'0');
+INSERT INTO `edges` (`edge_id`, `src_id`, `dest_id`, `weight`, `crowding`, `is_rideable`) VALUES (2930, 52, 52, 45, 0.5, b'0');
 INSERT INTO `edges` (`edge_id`, `src_id`, `dest_id`, `weight`, `crowding`, `is_rideable`) VALUES (2931, 52, 53, 18, 0.5, b'0');
+INSERT INTO `edges` (`edge_id`, `src_id`, `dest_id`, `weight`, `crowding`, `is_rideable`) VALUES (2932, 52, 54, 28, 0.5, b'0');
+INSERT INTO `edges` (`edge_id`, `src_id`, `dest_id`, `weight`, `crowding`, `is_rideable`) VALUES (2933, 52, 55, 38, 0.5, b'0');
+INSERT INTO `edges` (`edge_id`, `src_id`, `dest_id`, `weight`, `crowding`, `is_rideable`) VALUES (2934, 53, 54, 48, 0.5, b'0');
+INSERT INTO `edges` (`edge_id`, `src_id`, `dest_id`, `weight`, `crowding`, `is_rideable`) VALUES (2935, 53, 55, 58, 0.5, b'0');
+INSERT INTO `edges` (`edge_id`, `src_id`, `dest_id`, `weight`, `crowding`, `is_rideable`) VALUES (2936, 53, 56, 68, 0.5, b'0');
+INSERT INTO `edges` (`edge_id`, `src_id`, `dest_id`, `weight`, `crowding`, `is_rideable`) VALUES (2937, 53, 57, 78, 0.5, b'0');
+INSERT INTO `edges` (`edge_id`, `src_id`, `dest_id`, `weight`, `crowding`, `is_rideable`) VALUES (2938, 53, 58, 88, 0.5, b'0');
+INSERT INTO `edges` (`edge_id`, `src_id`, `dest_id`, `weight`, `crowding`, `is_rideable`) VALUES (2939, 53, 59, 98, 0.5, b'0');
+INSERT INTO `edges` (`edge_id`, `src_id`, `dest_id`, `weight`, `crowding`, `is_rideable`) VALUES (2940, 53, 60, 108, 0.5, b'0');
+INSERT INTO `edges` (`edge_id`, `src_id`, `dest_id`, `weight`, `crowding`, `is_rideable`) VALUES (2941, 53, 61, 118, 0.5, b'0');
+INSERT INTO `edges` (`edge_id`, `src_id`, `dest_id`, `weight`, `crowding`, `is_rideable`) VALUES (2942, 53, 62, 128, 0.5, b'0');
 INSERT INTO `edges` (`edge_id`, `src_id`, `dest_id`, `weight`, `crowding`, `is_rideable`) VALUES (2943, 53, 95, 19, 0.5, b'0');
 INSERT INTO `edges` (`edge_id`, `src_id`, `dest_id`, `weight`, `crowding`, `is_rideable`) VALUES (2944, 54, 63, 420, 1, b'0');
 INSERT INTO `edges` (`edge_id`, `src_id`, `dest_id`, `weight`, `crowding`, `is_rideable`) VALUES (2945, 54, 64, 107, 1, b'0');
@@ -308,7 +331,11 @@ INSERT INTO `edges` (`edge_id`, `src_id`, `dest_id`, `weight`, `crowding`, `is_r
 INSERT INTO `edges` (`edge_id`, `src_id`, `dest_id`, `weight`, `crowding`, `is_rideable`) VALUES (2947, 54, 101, 372, 1, b'0');
 INSERT INTO `edges` (`edge_id`, `src_id`, `dest_id`, `weight`, `crowding`, `is_rideable`) VALUES (2948, 54, 104, 465, 1, b'0');
 INSERT INTO `edges` (`edge_id`, `src_id`, `dest_id`, `weight`, `crowding`, `is_rideable`) VALUES (2949, 55, 92, 18, 1, b'0');
+INSERT INTO `edges` (`edge_id`, `src_id`, `dest_id`, `weight`, `crowding`, `is_rideable`) VALUES (2950, 55, 93, 28, 1, b'0');
 INSERT INTO `edges` (`edge_id`, `src_id`, `dest_id`, `weight`, `crowding`, `is_rideable`) VALUES (2951, 56, 75, 53, 0.5, b'0');
+INSERT INTO `edges` (`edge_id`, `src_id`, `dest_id`, `weight`, `crowding`, `is_rideable`) VALUES (2952, 56, 76, 63, 0.5, b'0');
+INSERT INTO `edges` (`edge_id`, `src_id`, `dest_id`, `weight`, `crowding`, `is_rideable`) VALUES (2953, 57, 58, 73, 1, b'0');
+INSERT INTO `edges` (`edge_id`, `src_id`, `dest_id`, `weight`, `crowding`, `is_rideable`) VALUES (2954, 57, 59, 83, 1, b'0');
 INSERT INTO `edges` (`edge_id`, `src_id`, `dest_id`, `weight`, `crowding`, `is_rideable`) VALUES (2955, 57, 105, 21, 1, b'0');
 INSERT INTO `edges` (`edge_id`, `src_id`, `dest_id`, `weight`, `crowding`, `is_rideable`) VALUES (2956, 58, 59, 314, 1, b'0');
 INSERT INTO `edges` (`edge_id`, `src_id`, `dest_id`, `weight`, `crowding`, `is_rideable`) VALUES (2957, 58, 80, 100, 1, b'0');
@@ -342,6 +369,10 @@ INSERT INTO `edges` (`edge_id`, `src_id`, `dest_id`, `weight`, `crowding`, `is_r
 INSERT INTO `edges` (`edge_id`, `src_id`, `dest_id`, `weight`, `crowding`, `is_rideable`) VALUES (2985, 65, 93, 40, 1, b'0');
 INSERT INTO `edges` (`edge_id`, `src_id`, `dest_id`, `weight`, `crowding`, `is_rideable`) VALUES (2986, 66, 76, 22, 0.8, b'1');
 INSERT INTO `edges` (`edge_id`, `src_id`, `dest_id`, `weight`, `crowding`, `is_rideable`) VALUES (2987, 66, 77, 16, 0.8, b'1');
+INSERT INTO `edges` (`edge_id`, `src_id`, `dest_id`, `weight`, `crowding`, `is_rideable`) VALUES (2988, 67, 68, 26, 0.8, b'1');
+INSERT INTO `edges` (`edge_id`, `src_id`, `dest_id`, `weight`, `crowding`, `is_rideable`) VALUES (2989, 67, 69, 36, 0.8, b'1');
+INSERT INTO `edges` (`edge_id`, `src_id`, `dest_id`, `weight`, `crowding`, `is_rideable`) VALUES (2990, 67, 70, 46, 0.8, b'1');
+INSERT INTO `edges` (`edge_id`, `src_id`, `dest_id`, `weight`, `crowding`, `is_rideable`) VALUES (2991, 68, 69, 56, 0.8, b'1');
 INSERT INTO `edges` (`edge_id`, `src_id`, `dest_id`, `weight`, `crowding`, `is_rideable`) VALUES (2992, 68, 78, 18, 0.8, b'1');
 INSERT INTO `edges` (`edge_id`, `src_id`, `dest_id`, `weight`, `crowding`, `is_rideable`) VALUES (2993, 68, 79, 35, 0.8, b'1');
 INSERT INTO `edges` (`edge_id`, `src_id`, `dest_id`, `weight`, `crowding`, `is_rideable`) VALUES (2994, 69, 79, 32, 0.8, b'1');
@@ -356,6 +387,8 @@ INSERT INTO `edges` (`edge_id`, `src_id`, `dest_id`, `weight`, `crowding`, `is_r
 INSERT INTO `edges` (`edge_id`, `src_id`, `dest_id`, `weight`, `crowding`, `is_rideable`) VALUES (3003, 74, 86, 99, 1, b'0');
 INSERT INTO `edges` (`edge_id`, `src_id`, `dest_id`, `weight`, `crowding`, `is_rideable`) VALUES (3004, 75, 76, 40, 0.8, b'1');
 INSERT INTO `edges` (`edge_id`, `src_id`, `dest_id`, `weight`, `crowding`, `is_rideable`) VALUES (3005, 75, 87, 99, 1, b'0');
+INSERT INTO `edges` (`edge_id`, `src_id`, `dest_id`, `weight`, `crowding`, `is_rideable`) VALUES (3006, 75, 88, 89, 1, b'0');
+INSERT INTO `edges` (`edge_id`, `src_id`, `dest_id`, `weight`, `crowding`, `is_rideable`) VALUES (3007, 76, 77, 79, 1, b'0');
 INSERT INTO `edges` (`edge_id`, `src_id`, `dest_id`, `weight`, `crowding`, `is_rideable`) VALUES (3008, 76, 88, 99, 1, b'0');
 INSERT INTO `edges` (`edge_id`, `src_id`, `dest_id`, `weight`, `crowding`, `is_rideable`) VALUES (3009, 77, 78, 6, 0.8, b'1');
 INSERT INTO `edges` (`edge_id`, `src_id`, `dest_id`, `weight`, `crowding`, `is_rideable`) VALUES (3010, 77, 96, 189, 1, b'0');
@@ -385,6 +418,7 @@ INSERT INTO `edges` (`edge_id`, `src_id`, `dest_id`, `weight`, `crowding`, `is_r
 INSERT INTO `edges` (`edge_id`, `src_id`, `dest_id`, `weight`, `crowding`, `is_rideable`) VALUES (3035, 90, 97, 288, 1, b'0');
 INSERT INTO `edges` (`edge_id`, `src_id`, `dest_id`, `weight`, `crowding`, `is_rideable`) VALUES (3036, 90, 107, 403, 1, b'0');
 INSERT INTO `edges` (`edge_id`, `src_id`, `dest_id`, `weight`, `crowding`, `is_rideable`) VALUES (3037, 90, 108, 84, 1, b'0');
+INSERT INTO `edges` (`edge_id`, `src_id`, `dest_id`, `weight`, `crowding`, `is_rideable`) VALUES (3038, 91, 92, 94, 1, b'0');
 INSERT INTO `edges` (`edge_id`, `src_id`, `dest_id`, `weight`, `crowding`, `is_rideable`) VALUES (3039, 92, 99, 372, 1, b'0');
 INSERT INTO `edges` (`edge_id`, `src_id`, `dest_id`, `weight`, `crowding`, `is_rideable`) VALUES (3040, 92, 102, 465, 1, b'0');
 INSERT INTO `edges` (`edge_id`, `src_id`, `dest_id`, `weight`, `crowding`, `is_rideable`) VALUES (3041, 92, 0, 60, 1, b'0');
@@ -445,6 +479,8 @@ CREATE TABLE `locations` (
   PRIMARY KEY (`location_id`)
 ) ENGINE=InnoDB AUTO_INCREMENT=202 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
+-- ----------------------------
+-- Records of locations
 -- ----------------------------
 BEGIN;
 INSERT INTO `locations` (`location_id`, `name`, `type`, `keyword`, `popularity`, `evaluation`, `image_url`, `description`, `address`) VALUES (1, '清华大学', 0, '大学', 50, 19, '/uploads/locations/1_清华大学.jpg', '中国顶尖学府，理工科实力雄厚，校园环境优美。', '北京市海淀区双清路30号');

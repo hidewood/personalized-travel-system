@@ -1,5 +1,7 @@
 import os
-from flask import Flask, jsonify, send_from_directory
+import logging
+from logging.handlers import RotatingFileHandler
+from flask import Flask, jsonify, send_from_directory, request
 from flask_cors import CORS
 from config import Config  # 使用相对导入
 from utils.database import db
@@ -7,7 +9,6 @@ from routes.auth import auth_bp
 from routes.user import user_bp
 from flask_migrate import Migrate
 from utils.response import server_error
-import os
 # 蓝图注册
 from routes.ai_generator import ai_bp
 from routes.location import location_bp
@@ -28,16 +29,61 @@ def create_app():
     # 文件上传配置
     # app.config['UPLOAD_FOLDER'] = 'uploads'
     # app.config['MAX_CONTENT_LENGTH'] = 50 * 1024 * 1024  # 50MB限制
+
+    # 确保上传目录存在
     os.makedirs(app.config['UPLOAD_FOLDER'], exist_ok=True)
+
+    # 确保locations目录存在
+    locations_dir = os.path.join(app.config['UPLOAD_FOLDER'], 'locations')
+    os.makedirs(locations_dir, exist_ok=True)
+
+    # 确保其他必要的目录存在
+    os.makedirs(os.path.join(app.config['UPLOAD_FOLDER'], 'avatars'), exist_ok=True)
+    os.makedirs(os.path.join(app.config['UPLOAD_FOLDER'], 'images'), exist_ok=True)
+    os.makedirs(os.path.join(app.config['UPLOAD_FOLDER'], 'videos'), exist_ok=True)
     # 增强CORS配置
     CORS(app, resources={
         r"/api/*": {
             "origins": ["http://localhost:8080"],
-            "methods": ["GET", "POST", "PUT", "DELETE"],
-            "allow_headers": ["Content-Type", "Authorization"],
-            "supports_credentials":True,
+            "methods": ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
+            "allow_headers": ["Content-Type", "Authorization", "X-Requested-With", "Accept"],
+            "supports_credentials": True,
+            "expose_headers": ["Content-Type", "Authorization"]
         }
     })
+
+    # 设置日志 - 使用绝对路径
+    LOG_DIR = os.path.join(BASE_DIR, 'logs')
+    if not os.path.exists(LOG_DIR):
+        os.mkdir(LOG_DIR)
+
+    LOG_FILE = os.path.join(LOG_DIR, 'app.log')
+    file_handler = RotatingFileHandler(LOG_FILE, maxBytes=10240, backupCount=10)
+    file_handler.setFormatter(logging.Formatter(
+        '%(asctime)s %(levelname)s: %(message)s [in %(pathname)s:%(lineno)d]'
+    ))
+    file_handler.setLevel(logging.INFO)
+    app.logger.addHandler(file_handler)
+    app.logger.setLevel(logging.INFO)
+    app.logger.info(f'应用启动，日志文件位置: {LOG_FILE}')
+
+    # 同时输出到控制台
+    console_handler = logging.StreamHandler()
+    console_handler.setFormatter(logging.Formatter(
+        '%(asctime)s %(levelname)s: %(message)s'
+    ))
+    console_handler.setLevel(logging.INFO)
+    app.logger.addHandler(console_handler)
+
+    # 添加请求日志中间件
+    @app.before_request
+    def log_request_info():
+        print(f"收到请求: {request.method} {request.path}")
+        print(f"查询参数: {dict(request.args)}")
+        if request.is_json:
+            print(f"JSON数据: {request.get_json()}")
+        elif request.form:
+            print(f"表单数据: {dict(request.form)}")
 
     # 初始化数据库
     db.init_app(app)
@@ -60,9 +106,6 @@ def create_app():
     app.register_blueprint(recommend_bp, url_prefix='/api/recommend')
     app.register_blueprint(advanced_recommend_bp, url_prefix='/api/advanced-recommend')
 
-    @app.route('/uploads/<path:filename>')
-    def serve_uploaded_file(filename):
-     return send_from_directory(app.config['UPLOAD_FOLDER'], filename)
     # 注册全局错误处理器
     @app.errorhandler(404)
     def not_found(error):
