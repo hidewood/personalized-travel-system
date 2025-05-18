@@ -4,15 +4,15 @@
     <div class="search-container">
       <div class="search-form">
         <div class="form-item">
-          <label>搜索方式</label>
+          <label>查询方式</label>
           <el-radio-group v-model="searchMode" class="search-mode-group">
-            <el-radio :label="'type'">按类型搜索</el-radio>
-            <el-radio :label="'name'">按名称搜索</el-radio>
+            <el-radio :label="'type'">按类型查询</el-radio>
+            <el-radio :label="'name'">按名称查询</el-radio>
           </el-radio-group>
         </div>
 
         <div class="form-item" v-if="searchMode === 'name'">
-          <label>名称搜索</label>
+          <label>名称查询</label>
           <div class="input-group">
             <el-input
               v-model="nameQuery"
@@ -34,7 +34,7 @@
               @click="searchPlaces"
               :loading="loading"
             >
-              搜索
+              查询
             </el-button>
           </div>
         </div>
@@ -62,14 +62,14 @@
               @click="searchPlaces"
               :loading="loading"
             >
-              搜索
+              查询
             </el-button>
           </div>
         </div>
 
         <!-- 距离选择器 -->
         <div class="form-item">
-          <label>搜索距离 ({{ distance }}米)</label>
+          <label>查询距离 ({{ distance }}米)</label>
           <el-slider
             v-model="distance"
             :min="500"
@@ -81,7 +81,7 @@
       </div>
     </div>
 
-    <!-- 搜索结果 -->
+    <!-- 查询结果 -->
     <div v-if="showResults" class="results-section">
       <div class="result-count">找到 {{ places.length }} 个场所</div>
 
@@ -158,9 +158,9 @@ export default {
   setup() {
     const router = useRouter()
 
-    // 搜索参数
-    const searchMode = ref('type') // 默认使用类型搜索
-    const nameQuery = ref('') // 名称搜索字段
+    // 查询参数
+    const searchMode = ref('type') // 默认使用类型查询
+    const nameQuery = ref('') // 名称查询字段
     const type = ref(null)
     const distance = ref(1000)
     const defaultCoords = {
@@ -175,7 +175,7 @@ export default {
     //   y: 400
     // }
 
-    // 监听搜索模式变化
+    // 监听查询模式变化
     watch(searchMode, (newMode) => {
       if (newMode === 'type') {
         nameQuery.value = ''; // 清空名称
@@ -184,14 +184,14 @@ export default {
       }
     })
 
-    // 搜索状态
+    // 查询状态
     const loading = ref(false)
     const places = ref([])
     const showResults = ref(false)
 
-    // 搜索场所
+    // 查询场所
     const searchPlaces = async () => {
-      // 验证搜索条件
+      // 验证查询条件
       if (searchMode.value === 'name' && !nameQuery.value.trim()) {
         ElMessage.warning('请输入场所名称')
         return
@@ -207,7 +207,7 @@ export default {
       places.value = []
 
       try {
-        // 使用合理的搜索半径
+        // 使用合理的查询半径
         const searchDistance = distance.value // 使用用户设置的距离
 
         // 使用数据库中的坐标范围，尝试多个不同的坐标点
@@ -220,26 +220,26 @@ export default {
           { x: 150, y: 350 }   // 向下偏移
         ]
 
-        // 使用第一个坐标点进行搜索
+        // 使用第一个坐标点进行查询
         let x = searchCoords[0].x
         let y = searchCoords[0].y
 
         // 构建URL，包含基本参数
         let url = `http://localhost:5000/api/path/spots?x=${x}&y=${y}&distance=${searchDistance}`
 
-        // 根据搜索模式添加不同的参数
+        // 根据查询模式添加不同的参数
         if (searchMode.value === 'type' && type.value !== null) {
           url += `&type=${type.value}`
         } else if (searchMode.value === 'name' && nameQuery.value.trim()) {
           // 确保名称参数正确编码
           const encodedName = encodeURIComponent(nameQuery.value.trim())
           url += `&name=${encodedName}`
-          console.log('搜索名称:', nameQuery.value.trim())
+          console.log('查询名称:', nameQuery.value.trim())
           console.log('编码后的名称参数:', encodedName)
         }
 
         console.log('API请求URL:', url)
-        console.log('搜索参数:', {
+        console.log('查询参数:', {
           坐标: `(${x}, ${y})`,
           距离: searchDistance,
           名称: nameQuery.value.trim(),
@@ -256,26 +256,26 @@ export default {
         const data = await response.json()
         console.log('API响应数据:', data)
 
-        // 如果是按名称搜索且没有找到结果，使用专门的名称搜索API
+        // 如果是按名称查询且没有找到结果，使用专门的名称查询API
         if (data.length === 0 && searchMode.value === 'name') {
-          console.log('常规搜索未找到结果，尝试使用专门的名称搜索API...')
+          console.log('常规查询未找到结果，尝试使用专门的名称查询API...')
 
-          // 使用专门的名称搜索API，传递坐标以便计算距离
+          // 使用专门的名称查询API，传递坐标以便计算距离
           const nameSearchUrl = `http://localhost:5000/api/path/search-by-name?name=${encodeURIComponent(nameQuery.value.trim())}&x=${x}&y=${y}`
 
-          console.log('名称搜索API请求URL:', nameSearchUrl)
+          console.log('名称查询API请求URL:', nameSearchUrl)
 
           try {
             const nameSearchResponse = await fetch(nameSearchUrl)
             if (nameSearchResponse.ok) {
               const nameSearchData = await nameSearchResponse.json()
-              console.log('名称搜索API响应数据:', nameSearchData)
+              console.log('名称查询API响应数据:', nameSearchData)
 
               if (nameSearchData.length > 0) {
-                console.log(`名称搜索API找到 ${nameSearchData.length} 个匹配场所`)
+                console.log(`名称查询API找到 ${nameSearchData.length} 个匹配场所`)
                 data.push(...nameSearchData)
               } else {
-                console.log('名称搜索API未找到匹配场所')
+                console.log('名称查询API未找到匹配场所')
 
                 // 如果专门的API也没找到，尝试获取所有顶点进行匹配
                 console.log('尝试获取所有顶点进行匹配...')
@@ -289,7 +289,7 @@ export default {
                 // 打印所有顶点的名称，用于调试
                 console.log("所有顶点:", allVerticesData.vertices.map(v => v.name))
 
-                // 查找所有包含搜索词的顶点
+                // 查找所有包含查询词的顶点
                 const matchingVertices = allVerticesData.vertices.filter(v => {
                   if (!v.name) return false;
                   const lowerName = v.name.toLowerCase();
@@ -327,7 +327,7 @@ export default {
               }
             }
           } catch (error) {
-            console.error('名称搜索API请求失败:', error)
+            console.error('名称查询API请求失败:', error)
           }
         }
 
@@ -347,7 +347,7 @@ export default {
         // 按距离排序
         uniqueData.sort((a, b) => a.distance - b.distance);
 
-        // 如果是按名称搜索，先显示所有匹配的结果，不考虑距离限制
+        // 如果是按名称查询，先显示所有匹配的结果，不考虑距离限制
         if (searchMode.value === 'name') {
           // 先显示所有匹配的结果
           places.value = uniqueData;
@@ -366,7 +366,7 @@ export default {
             ElMessage.info('未找到符合条件的场所');
           }
         } else {
-          // 按类型搜索时，过滤掉超出用户设定距离的结果
+          // 按类型查询时，过滤掉超出用户设定距离的结果
           const filteredData = uniqueData.filter(place => place.distance <= distance.value);
 
           places.value = filteredData;
@@ -384,8 +384,8 @@ export default {
           }
         }
       } catch (error) {
-        console.error('搜索场所失败:', error)
-        ElMessage.error('搜索场所失败: ' + error.message)
+        console.error('查询场所失败:', error)
+        ElMessage.error('查询场所失败: ' + error.message)
       } finally {
         loading.value = false
       }
@@ -518,7 +518,7 @@ export default {
   max-width: 300px;
 }
 
-/* 搜索提示样式 */
+/* 查询提示样式 */
 .search-tips {
   font-size: 0.9em;
   color: #909399;
