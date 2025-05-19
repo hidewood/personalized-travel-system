@@ -17,18 +17,36 @@
         <!-- 功能卡片区域 -->
         <div class="features">
           <h2 class="section-title">我们的服务</h2>
-          <div class="feature-cards-container">
-            <el-card class="feature-card" v-for="feature in features" :key="feature.id">
-              <div class="icon-container">
-                <component :is="feature.icon" />
-              </div>
-              <h3>{{ feature.title }}</h3>
-              <p>{{ feature.description }}</p>
-              <el-button type="primary" @click="goTo(feature.route)">
-                立即使用
-                <el-icon><ArrowRight /></el-icon>
-              </el-button>
-            </el-card>
+          <div class="feature-cards-grid">
+            <!-- 第一行卡片 -->
+            <div class="feature-cards-row">
+              <el-card class="feature-card" v-for="feature in features.slice(0, 3)" :key="feature.id">
+                <div class="icon-container">
+                  <component :is="feature.icon" />
+                </div>
+                <h3>{{ feature.title }}</h3>
+                <p>{{ feature.description }}</p>
+                <el-button type="primary" @click="goTo(feature.route)">
+                  立即使用
+                  <el-icon><ArrowRight /></el-icon>
+                </el-button>
+              </el-card>
+            </div>
+
+            <!-- 第二行卡片 -->
+            <div class="feature-cards-row">
+              <el-card class="feature-card" v-for="feature in features.slice(3, 6)" :key="feature.id">
+                <div class="icon-container">
+                  <component :is="feature.icon" />
+                </div>
+                <h3>{{ feature.title }}</h3>
+                <p>{{ feature.description }}</p>
+                <el-button type="primary" @click="goTo(feature.route)">
+                  立即使用
+                  <el-icon><ArrowRight /></el-icon>
+                </el-button>
+              </el-card>
+            </div>
           </div>
         </div>
       </main>
@@ -49,6 +67,7 @@
     Position,
     Ticket,
     Notebook,
+    KnifeFork,
     ArrowRight
   } from '@element-plus/icons-vue';
 
@@ -103,6 +122,13 @@
     },
     {
       id: 5,
+      icon: KnifeFork,
+      title: '美食推荐',
+      description: '发现当地特色美食，享受舌尖上的旅行',
+      route: '/food'
+    },
+    {
+      id: 6,
       icon: Notebook,
       title: '游记社区',
       description: '分享精彩旅行故事，获取真实旅行体验',
@@ -172,29 +198,17 @@
     pointer-events: none;
   }
 
-  .feature-cards-container {
+  .feature-cards-grid {
     display: flex;
-    flex-wrap: nowrap;
+    flex-direction: column;
+    gap: 30px;
+    padding-top: 10px;
+  }
+
+  .feature-cards-row {
+    display: flex;
     justify-content: space-between;
     gap: 20px;
-    overflow-x: auto;
-    padding-bottom: 15px; /* 为滚动条留出空间 */
-    padding-top: 10px;
-    scrollbar-width: thin;
-    scrollbar-color: #ddd transparent;
-  }
-
-  .feature-cards-container::-webkit-scrollbar {
-    height: 6px;
-  }
-
-  .feature-cards-container::-webkit-scrollbar-track {
-    background: transparent;
-  }
-
-  .feature-cards-container::-webkit-scrollbar-thumb {
-    background-color: #ddd;
-    border-radius: 10px;
   }
 
   .section-title {
@@ -222,14 +236,12 @@
 
   .feature-card {
     flex: 1;
-    min-width: 200px;
-    max-width: 280px;
+    width: calc(33.33% - 14px); /* 三等分减去间距 */
     display: flex;
     flex-direction: column;
     justify-content: space-between;
     padding: 2rem;
     transition: all 0.3s ease;
-    margin-bottom: 1.5rem;
     border-radius: 12px;
     border: none;
     box-shadow: 0 8px 20px rgba(0,0,0,0.08);
@@ -406,29 +418,37 @@
 
 /* 响应式调整 */
 @media (max-width: 1200px) {
-  .feature-cards-container {
-    justify-content: center;
+  .feature-cards-row {
     flex-wrap: wrap;
+    justify-content: center;
   }
 
   .feature-card {
-    min-width: 220px;
-    max-width: 300px;
+    width: calc(50% - 20px); /* 两列布局 */
+    margin-bottom: 20px;
   }
 }
 
 @media (max-width: 768px) {
   .feature-card {
-    min-width: 200px;
-    max-width: 100%;
-    margin: 0 10px 20px;
+    width: 100%;
+    max-width: 400px;
+    margin-bottom: 20px;
+  }
+
+  .feature-cards-row {
+    flex-direction: column;
+    align-items: center;
   }
 }
 
 @media (max-width: 480px) {
-  .feature-cards-container {
-    flex-direction: column;
-    align-items: center;
+  .feature-cards-grid {
+    gap: 15px;
+  }
+
+  .feature-cards-row {
+    gap: 15px;
   }
 
   .feature-card {

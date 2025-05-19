@@ -42,6 +42,10 @@
             <el-icon><Ticket /></el-icon>
             <span>机票预订</span>
           </el-menu-item>
+          <el-menu-item index="food" class="menu-item">
+            <el-icon><KnifeFork /></el-icon>
+            <span>美食推荐</span>
+          </el-menu-item>
           <el-menu-item index="diary" class="menu-item">
             <el-icon><Notebook /></el-icon>
             <span>游记社区</span>
@@ -110,7 +114,8 @@ import {
   Location,
   Position,
   Ticket,
-  Notebook
+  Notebook,
+  KnifeFork
 } from '@element-plus/icons-vue'
 const backendBaseUrl = 'http://localhost:5000'; // 后端地址
 import defaultAvatar from '@/assets/belog.jpg';
@@ -133,6 +138,8 @@ const updateActiveMenu = () => {
     activeMenu.value = 'search'
   } else if (path.includes('/flight')) {
     activeMenu.value = 'flight'
+  } else if (path.includes('/food')) {
+    activeMenu.value = 'food'
   } else if (path.includes('/diary')) {
     activeMenu.value = 'diary'
   } else if (path === '/home') {
@@ -165,6 +172,9 @@ const handleMenuSelect = (key) => {
       break
     case 'flight':
       router.push('/flight')
+      break
+    case 'food':
+      router.push('/food')
       break
     case 'diary':
       router.push('/diary')

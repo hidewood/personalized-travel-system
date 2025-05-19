@@ -66,6 +66,20 @@ const routes = [
     component: () => import('@/views/FlightBooking.vue'),
   },
   {
+    path: '/food',
+    name: 'FoodRecommend',
+    component: () => import('@/views/FoodRecommend.vue'),
+  },
+  {
+    path: '/food/detail/:id',
+    name: 'FoodDetail',
+    component: () => import('@/views/FoodDetail.vue'),
+    props: true,
+    meta: {
+      title: '美食详情'
+    }
+  },
+  {
     path: '/location/:id',
     name: 'LocationDetail',
     component: () => import('@/views/LocationDetail.vue'),

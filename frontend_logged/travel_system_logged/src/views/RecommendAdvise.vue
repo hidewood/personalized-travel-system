@@ -8,39 +8,47 @@
           <el-tab-pane label="全部景点" name="all"></el-tab-pane>
           <el-tab-pane label="热门景点" name="popularity"></el-tab-pane>
           <el-tab-pane label="高评分景点" name="rating"></el-tab-pane>
-          <el-tab-pane label="基于内容推荐" name="content" :disabled="!isUserLoggedIn"></el-tab-pane>
           <el-tab-pane label="协同过滤推荐" name="collaborative" :disabled="!isUserLoggedIn"></el-tab-pane>
-          <el-tab-pane label="混合推荐" name="hybrid" :disabled="!isUserLoggedIn"></el-tab-pane>
-          <el-tab-pane label="高级混合推荐" name="advanced-hybrid" :disabled="!isUserLoggedIn"></el-tab-pane>
+          <!-- <el-tab-pane label="混合推荐" name="hybrid" :disabled="!isUserLoggedIn"></el-tab-pane>
+          <el-tab-pane label="高级混合推荐" name="advanced-hybrid" :disabled="!isUserLoggedIn"></el-tab-pane> -->
         </el-tabs>
       </div>
 
-      <!-- 筛选按钮 (美化版) -->
-      <div class="filter-button-container">
+      <!-- 搜索按钮 -->
+      <div class="search-button-container">
         <el-button
           type="primary"
-          @click="drawerVisible = true"
-          icon="Filter"
-          class="filter-button"
+          @click="searchPanelVisible = !searchPanelVisible"
+          icon="Search"
+          class="search-button"
           size="large"
           :round="true"
         >
-          筛选
+          搜索
         </el-button>
       </div>
     </div>
 
-    <el-drawer
-      v-model="drawerVisible"
-      title="景点筛选条件"
-      direction="ltr"
-      :with-header="true"
-      size="350px"
-      :modal="false"
-    >
-      <div class="drawer-content">
-        <div class="filter-section">
-          <h4>景点类型</h4>
+    <!-- 搜索和筛选面板 (页面内) -->
+    <div v-if="searchPanelVisible" class="search-filter-panel">
+      <div class="search-box">
+        <h4>景点搜索</h4>
+        <el-input
+          v-model="searchKeyword"
+          placeholder="输入景点名称或关键词搜索"
+          prefix-icon="Search"
+          clearable
+          @keyup.enter="handleSearch"
+        >
+          <template #append>
+            <el-button @click="handleSearch">搜索</el-button>
+          </template>
+        </el-input>
+      </div>
+
+      <div class="filter-section">
+        <h4>景点类型</h4>
+        <div class="keyword-tags-container">
           <el-check-tag
             v-for="tag in availableKeywords.type"
             :key="tag"
@@ -51,40 +59,31 @@
             {{ tag }}
           </el-check-tag>
         </div>
+      </div>
 
-        <div class="filter-section">
-          <h4>排序方式</h4>
-          <el-radio-group v-model="sortOrder" class="sort-radio-group">
-            <el-radio :label="0">按人气排序</el-radio>
-            <el-radio :label="1">按评分排序</el-radio>
-          </el-radio-group>
+      <!-- 混合推荐权重设置 (仅在混合推荐模式下显示) -->
+      <div v-if="recommendationType === 'hybrid' || recommendationType === 'advanced-hybrid'" class="filter-section">
+        <h4>推荐权重设置</h4>
+        <div class="weight-slider">
+          <span>内容推荐权重:</span>
+          <el-slider v-model="weights.content" :min="0" :max="2" :step="0.1" :format-tooltip="formatWeight"></el-slider>
         </div>
-
-        <!-- 混合推荐权重设置 (仅在混合推荐模式下显示) -->
-        <div v-if="recommendationType === 'hybrid' || recommendationType === 'advanced-hybrid'" class="filter-section">
-          <h4>推荐权重设置</h4>
-          <div class="weight-slider">
-            <span>内容推荐权重:</span>
-            <el-slider v-model="weights.content" :min="0" :max="2" :step="0.1" :format-tooltip="formatWeight"></el-slider>
-          </div>
-          <div class="weight-slider">
-            <span>协同过滤权重:</span>
-            <el-slider v-model="weights.collaborative" :min="0" :max="2" :step="0.1" :format-tooltip="formatWeight"></el-slider>
-          </div>
-          <div class="weight-slider">
-            <span>热度权重:</span>
-            <el-slider v-model="weights.popularity" :min="0" :max="2" :step="0.1" :format-tooltip="formatWeight"></el-slider>
-          </div>
+        <div class="weight-slider">
+          <span>协同过滤权重:</span>
+          <el-slider v-model="weights.collaborative" :min="0" :max="2" :step="0.1" :format-tooltip="formatWeight"></el-slider>
+        </div>
+        <div class="weight-slider">
+          <span>热度权重:</span>
+          <el-slider v-model="weights.popularity" :min="0" :max="2" :step="0.1" :format-tooltip="formatWeight"></el-slider>
         </div>
       </div>
-      <template #footer>
-        <div style="flex: auto">
-          <el-button type="primary" @click="handleConfirmFilter">确定</el-button>
-          <el-button @click="resetFilters">重置筛选</el-button>
-          <el-button @click="drawerVisible = false">取消</el-button>
-        </div>
-      </template>
-    </el-drawer>
+
+      <div class="filter-actions">
+        <el-button type="primary" @click="handleConfirmFilter">应用筛选</el-button>
+        <el-button @click="resetFilters">重置</el-button>
+        <el-button @click="searchPanelVisible = false">关闭</el-button>
+      </div>
+    </div>
 
     <div class="results-section">
       <!-- 推荐方式标题 -->
@@ -140,8 +139,8 @@
 import { ref, onMounted, reactive, computed, onActivated } from 'vue';
 import { useRouter } from 'vue-router';
 import {
-  ElButton, ElDrawer, ElCheckTag, ElEmpty, ElMessage, vLoading,
-  ElRadioGroup, ElRadio, ElSlider,
+  ElButton, ElCheckTag, ElEmpty, ElMessage, vLoading,
+  ElRadioGroup, ElRadio, ElSlider, ElInput,
   ElTabs, ElTabPane
 } from 'element-plus';
 import {
@@ -163,7 +162,8 @@ const filteredAttractions = ref([]);
 const router = useRouter();
 const store = useStore();
 const isLoading = ref(false);
-const drawerVisible = ref(false);
+const searchPanelVisible = ref(false);
+const searchKeyword = ref('');
 
 // 推荐相关变量
 const recommendationType = ref('smart'); // 默认为智能推荐
@@ -490,19 +490,37 @@ const filterKeywords = reactive({
 // 前端筛选逻辑
 const applyFrontendFilter = (dataToFilter) => {
   const selectedTypes = filterKeywords.type;
-
-  if (selectedTypes.length === 0) {
-    return dataToFilter; // 没有筛选条件，返回全部
-  }
+  const keyword = searchKeyword.value.trim().toLowerCase();
 
   return dataToFilter.filter(item => {
+    // 关键词搜索筛选
+    if (keyword && !(
+      (item.name && item.name.toLowerCase().includes(keyword)) ||
+      (item.address && item.address.toLowerCase().includes(keyword)) ||
+      (item.keyword && item.keyword.toLowerCase().includes(keyword))
+    )) {
+      return false;
+    }
+
     // 类型筛选
     if (selectedTypes.length > 0) {
       const itemKeywords = item.keyword ? item.keyword.split(',').map(k => k.trim()) : [];
       return selectedTypes.some(selectedType => itemKeywords.includes(selectedType));
     }
+
     return true;
   });
+};
+
+// 处理搜索
+const handleSearch = () => {
+  // 应用前端筛选
+  filteredAttractions.value = applyFrontendFilter(allAttractions.value);
+
+  // 如果搜索结果为空，显示提示
+  if (filteredAttractions.value.length === 0 && allAttractions.value.length > 0) {
+    ElMessage.info('没有找到符合搜索条件的景点');
+  }
 };
 
 // 切换关键词选中状态
@@ -528,6 +546,11 @@ const handleConfirmFilter = async () => {
     // 添加关键词筛选
     if (filterKeywords.type.length > 0) {
       queryParams.keyword = filterKeywords.type.join(',');
+    }
+
+    // 添加搜索关键词
+    if (searchKeyword.value.trim()) {
+      queryParams.search = searchKeyword.value.trim();
     }
 
     // 添加排序方式
@@ -685,7 +708,13 @@ const handleConfirmFilter = async () => {
 
 // 重置筛选条件
 const resetFilters = () => {
+    // 重置搜索关键词
+    searchKeyword.value = '';
+
+    // 重置筛选类型
     filterKeywords.type = [];
+
+    // 重置排序方式
     sortOrder.value = 0;
 
     // 如果是混合推荐，重置权重
@@ -870,18 +899,63 @@ onActivated(() => {
   margin-right: 20px;
 }
 
-.filter-button-container {
+.search-button-container {
   margin-left: auto;
 }
 
-.filter-button {
+.search-button {
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
   transition: all 0.3s ease;
 }
 
-.filter-button:hover {
+.search-button:hover {
   transform: translateY(-2px);
   box-shadow: 0 6px 16px rgba(0, 0, 0, 0.15);
+}
+
+/* 搜索和筛选面板样式 */
+.search-filter-panel {
+  background-color: #f9f9f9;
+  border-radius: 8px;
+  padding: 20px;
+  margin-bottom: 25px;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.1);
+  animation: fadeIn 0.3s ease;
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(-10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.search-box {
+  margin-bottom: 20px;
+}
+
+.search-box h4 {
+  margin-top: 0;
+  margin-bottom: 12px;
+  font-size: 16px;
+  color: #303133;
+  font-weight: 600;
+}
+
+.keyword-tags-container {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.filter-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 20px;
+  padding-top: 15px;
+  border-top: 1px dashed #e0e0e0;
+}
+
+.filter-actions .el-button {
+  margin-left: 10px;
 }
 
 .recommendation-title {
@@ -910,20 +984,15 @@ onActivated(() => {
   border-radius: 3px;
 }
 
-.drawer-content {
-  padding: 0 20px;
-  height: calc(100% - 60px);
-  overflow-y: auto;
-}
-
 .filter-section {
   margin-bottom: 25px;
-  padding-bottom: 20px;
+  padding-bottom: 15px;
   border-bottom: 1px dashed #eaeaea;
 }
 
 .filter-section:last-child {
   border-bottom: none;
+  padding-bottom: 0;
 }
 
 .filter-section h4 {
@@ -935,8 +1004,8 @@ onActivated(() => {
 }
 
 .keyword-tag {
-  margin-right: 10px;
-  margin-bottom: 10px;
+  margin-right: 5px;
+  margin-bottom: 8px;
   cursor: pointer;
   transition: all 0.3s;
 }
@@ -971,13 +1040,6 @@ onActivated(() => {
 
 .category-section {
   margin-bottom: 30px;
-}
-
-/* 微调 Drawer Footer */
-.el-drawer__footer {
-  padding: 10px 20px;
-  border-top: 1px solid #ebeef5;
-  box-shadow: 0 -2px 12px 0 rgba(0,0,0,0.05);
 }
 
 .place-grid {
