@@ -140,8 +140,7 @@ import { ref, onMounted, reactive, computed, onActivated } from 'vue';
 import { useRouter } from 'vue-router';
 import {
   ElButton, ElCheckTag, ElEmpty, ElMessage, vLoading,
-  ElRadioGroup, ElRadio, ElSlider, ElInput,
-  ElTabs, ElTabPane
+  ElSlider, ElInput, ElTabs, ElTabPane
 } from 'element-plus';
 import {
   getPopularRecommendations, getTopRatedRecommendations,
