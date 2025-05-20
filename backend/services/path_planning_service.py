@@ -1,6 +1,5 @@
 """
 Path planning service
-Aligned with Java version's PathServiceImpl
 """
 from typing import List, Dict, Any, Tuple
 import heapq
