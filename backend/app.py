@@ -24,6 +24,8 @@ from routes.location_rating import location_rating_bp
 from routes.location_favorite import location_favorite_bp
 from routes.article_comment import article_comment_bp
 from routes.article_like import article_like_bp
+from routes.food import food_bp
+from routes.restaurant_user import restaurant_user_bp
 
 def create_app():
     app = Flask(__name__)
@@ -45,6 +47,10 @@ def create_app():
     os.makedirs(os.path.join(app.config['UPLOAD_FOLDER'], 'avatars'), exist_ok=True)
     os.makedirs(os.path.join(app.config['UPLOAD_FOLDER'], 'images'), exist_ok=True)
     os.makedirs(os.path.join(app.config['UPLOAD_FOLDER'], 'videos'), exist_ok=True)
+
+    # 确保餐馆相关目录存在
+    os.makedirs(os.path.join(app.config['UPLOAD_FOLDER'], 'restaurants'), exist_ok=True)
+    os.makedirs(os.path.join(app.config['UPLOAD_FOLDER'], 'restaurants', 'dishes'), exist_ok=True)
     # 增强CORS配置
     CORS(app, resources={
         r"/api/*": {
@@ -114,6 +120,8 @@ def create_app():
     app.register_blueprint(location_favorite_bp, url_prefix='/api/location_favorite')
     app.register_blueprint(article_comment_bp, url_prefix='/api/article_comment')
     app.register_blueprint(article_like_bp, url_prefix='/api/article_like')
+    app.register_blueprint(food_bp, url_prefix='/api/food')
+    app.register_blueprint(restaurant_user_bp, url_prefix='/api/restaurant')
 
     # 注册全局错误处理器
     @app.errorhandler(404)

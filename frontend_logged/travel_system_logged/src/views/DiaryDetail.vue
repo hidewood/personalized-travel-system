@@ -83,7 +83,7 @@
                 disabled
                 show-score
                 text-color="#ff9900"
-                score-template="{value} 分"
+                score-template="{value}"
               ></el-rate>
               <span class="rating-count">{{ diary.ratingCount || 0 }} 人评分</span>
             </div>
@@ -100,7 +100,7 @@
             </el-button>
             <el-button type="text" @click="handleFavorite">
               <el-icon :class="{ 'favorited-icon': isFavorited }"><Collection /></el-icon>
-              {{ isFavorited ? '已收藏' : '收藏' }}
+              {{ favoriteCount || 0 }} {{ isFavorited ? '已收藏' : '收藏' }}
             </el-button>
             <el-button type="text" @click="ratingDialogVisible = true">
               <el-icon><StarFilled /></el-icon>
@@ -179,13 +179,13 @@
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue';
+import { ref, onMounted, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { ElMessage } from 'element-plus';
 import { ArrowLeft, User, Calendar, View, Location, ChatDotRound, Collection, StarFilled, PictureFilled, ThumbUp } from '@element-plus/icons-vue';
 import axios from 'axios';
 import { getCurrentUser } from '@/api/auth';
-import { like } from '@/api/articles';
+import { article as articleApi, like, favorite } from '@/api/articles';
 
 const route = useRoute();
 const router = useRouter();
@@ -199,6 +199,7 @@ const currentUser = ref(null);
 const isFavorited = ref(false);
 const isLiked = ref(false);
 const likeCount = ref(0);
+const favoriteCount = ref(0);
 const ratingDialogVisible = ref(false);
 const userRating = ref(0);
 
@@ -273,32 +274,55 @@ const fetchDiaryDetail = async () => {
 
   try {
     const diaryId = route.params.id;
+    if (!diaryId) {
+      console.error('无效的日记ID');
+      error.value = true;
+      ElMessage.error('无效的日记ID');
+      loading.value = false;
+      return;
+    }
+
     console.log('获取日记详情，ID:', diaryId);
 
-    const response = await axios.get(`http://localhost:5000/api/articles/${diaryId}`);
+    // 使用API函数而不是直接使用axios
+    const response = await articleApi.getArticleById(diaryId);
     console.log('日记详情响应:', response);
 
     if (response.data && response.data.code === 0 && response.data.data) {
       diary.value = response.data.data;
       console.log('日记详情:', diary.value);
 
-      // 检查是否已收藏
-      checkIfFavorited();
+      // 确保内容字段存在
+      if (!diary.value.content) {
+        diary.value.content = diary.value.description || '暂无内容';
+      }
 
-      // 获取文章评论
-      fetchArticleComments();
+      // 依次执行后续操作，避免并发请求可能导致的问题
+      try {
+        // 检查是否已收藏
+        await checkIfFavorited();
 
-      // 获取用户评分
-      fetchUserRating();
+        // 获取文章评论
+        await fetchArticleComments();
 
-      // 检查是否已点赞
-      checkIfLiked();
+        // 获取用户评分
+        await fetchUserRating();
 
-      // 获取点赞数
-      fetchLikeCount();
+        // 从本地存储加载用户评分
+        loadUserRatingFromStorage();
+
+        // 检查是否已点赞
+        await checkIfLiked();
+
+        // 获取点赞数
+        await fetchLikeCount();
+      } catch (subError) {
+        console.error('获取附加信息失败:', subError);
+        // 继续显示主要内容，不影响页面渲染
+      }
     } else {
       error.value = true;
-      ElMessage.error('获取日记详情失败');
+      ElMessage.error(response.data?.message || '获取日记详情失败');
     }
   } catch (err) {
     console.error('获取日记详情失败:', err);
@@ -312,22 +336,48 @@ const fetchDiaryDetail = async () => {
 // 获取文章评论
 const fetchArticleComments = async () => {
   try {
-    if (!diary.value || !diary.value.article_id) return;
+    if (!diary.value || !diary.value.article_id) {
+      console.warn('无法获取评论：文章ID不存在');
+      return;
+    }
 
     console.log('获取文章评论，文章ID:', diary.value.article_id);
-    const response = await axios.get(`http://localhost:5000/api/article_comment/${diary.value.article_id}`);
+
+    // 使用API函数获取评论
+    const response = await articleApi.getArticleComments(diary.value.article_id);
     console.log('文章评论响应:', response);
 
     if (response.data && response.data.code === 0) {
       // 处理评论数据
       const comments = response.data.data || [];
-      diary.value.comments = comments.map(comment => ({
-        id: comment.comment_id,
-        username: comment.username || '未知用户',
-        avatar: comment.avatar || 'https://cube.elemecdn.com/3/7c/3ea6beec64369c2642b92c6726f1epng.png',
-        content: comment.content,
-        createTime: comment.created_at
-      }));
+
+      // 打印原始评论数据，帮助调试
+      console.log('原始评论数据:', JSON.stringify(comments));
+
+      // 确保comments是数组
+      if (Array.isArray(comments)) {
+        diary.value.comments = comments.map(comment => ({
+          id: comment.id || comment.comment_id,
+          username: comment.username || '未知用户',
+          avatar: comment.avatar || 'https://cube.elemecdn.com/3/7c/3ea6beec64369c2642b92c6726f1epng.png',
+          content: comment.content,
+          createTime: comment.created_at || comment.createTime
+        }));
+      } else if (comments.comments && Array.isArray(comments.comments)) {
+        // 处理可能的嵌套结构
+        diary.value.comments = comments.comments.map(comment => ({
+          id: comment.id || comment.comment_id,
+          username: comment.username || '未知用户',
+          avatar: comment.avatar || 'https://cube.elemecdn.com/3/7c/3ea6beec64369c2642b92c6726f1epng.png',
+          content: comment.content,
+          createTime: comment.created_at || comment.createTime
+        }));
+      } else {
+        console.warn('评论数据格式不正确:', comments);
+        diary.value.comments = [];
+      }
+
+      console.log('处理后的评论数据:', diary.value.comments);
     } else {
       console.warn('获取文章评论失败:', response.data?.message);
       diary.value.comments = [];
@@ -341,24 +391,67 @@ const fetchArticleComments = async () => {
 // 获取用户评分
 const fetchUserRating = async () => {
   try {
-    if (!currentUser.value || !diary.value || !diary.value.article_id) return;
+    if (!diary.value || !diary.value.article_id) {
+      console.warn('无法获取用户评分：文章ID不存在');
+      return;
+    }
 
-    // 确保用户ID存在
-    const userId = currentUser.value.user_id || currentUser.value.id;
-    if (!userId) return;
+    // 尝试从多个来源获取用户ID
+    let userId = null;
+    if (currentUser.value) {
+      userId = currentUser.value.user_id || currentUser.value.id;
+    }
+
+    if (!userId) {
+      userId = localStorage.getItem('userId');
+    }
+
+    if (!userId) {
+      console.warn('无法获取用户评分：用户ID不存在');
+      return;
+    }
 
     console.log('获取用户评分，用户ID:', userId, '文章ID:', diary.value.article_id);
-    const response = await axios.post(`http://localhost:5000/api/article_score/get_user_score`, {
-      user_id: userId,
-      article_id: diary.value.article_id
-    });
+
+    // 使用API函数获取用户评分
+    const response = await articleApi.getUserArticleScore(userId, diary.value.article_id);
     console.log('用户评分响应:', response);
 
     if (response.data && response.data.code === 0 && response.data.data) {
       userRating.value = response.data.data.score;
+      console.log('设置用户评分为:', userRating.value);
+
+      // 同时更新平均评分和评分人数
+      await fetchAverageRating();
     }
   } catch (error) {
     console.error('获取用户评分失败:', error);
+    // 继续执行，不影响页面渲染
+  }
+};
+
+// 获取平均评分和评分人数
+const fetchAverageRating = async () => {
+  try {
+    if (!diary.value || !diary.value.article_id) {
+      console.warn('无法获取平均评分：文章ID不存在');
+      return;
+    }
+
+    console.log('获取平均评分，文章ID:', diary.value.article_id);
+
+    // 使用API函数获取平均评分
+    const response = await articleApi.getArticleAverageScore(diary.value.article_id);
+    console.log('平均评分响应:', response);
+
+    if (response.data && response.data.code === 0 && response.data.data) {
+      diary.value.avgRating = response.data.data.average_score || 0;
+      diary.value.ratingCount = response.data.data.rating_count || 0;
+      console.log('更新平均评分为:', diary.value.avgRating, '评分人数:', diary.value.ratingCount);
+    }
+  } catch (error) {
+    console.error('获取平均评分失败:', error);
+    // 继续执行，不影响页面渲染
   }
 };
 
@@ -521,22 +614,55 @@ const submitComment = async () => {
   if (!newComment.value.trim()) return;
 
   try {
-    // 检查用户是否登录
-    if (!currentUser.value) {
-      const userResponse = await getCurrentUser();
-      if (userResponse && userResponse.status === 'success' && userResponse.user) {
-        currentUser.value = userResponse.user;
-      } else {
-        ElMessage.warning('请先登录后再评论');
-        router.push('/login');
-        return;
+    if (!diary.value || !diary.value.article_id) {
+      console.warn('无法提交评论：文章ID不存在');
+      ElMessage.warning('无法提交评论');
+      return;
+    }
+
+    // 尝试从多个来源获取用户ID
+    let userId = null;
+
+    // 1. 从currentUser对象获取
+    if (currentUser.value) {
+      userId = currentUser.value.user_id || currentUser.value.id;
+    }
+
+    // 2. 从localStorage获取
+    if (!userId) {
+      userId = localStorage.getItem('userId');
+    }
+
+    // 3. 尝试从localStorage获取用户信息
+    if (!userId && !currentUser.value) {
+      const userStr = localStorage.getItem('currentUser');
+      if (userStr) {
+        try {
+          currentUser.value = JSON.parse(userStr);
+          userId = currentUser.value.user_id || currentUser.value.id;
+        } catch (e) {
+          console.error('解析用户信息失败:', e);
+        }
       }
     }
 
-    // 确保用户ID存在
-    const userId = currentUser.value.user_id || currentUser.value.id;
+    // 4. 尝试获取当前用户
+    if (!userId || !currentUser.value) {
+      try {
+        const userResponse = await getCurrentUser();
+        if (userResponse && userResponse.status === 'success' && userResponse.user) {
+          currentUser.value = userResponse.user;
+          userId = currentUser.value.user_id || currentUser.value.id;
+        }
+      } catch (e) {
+        console.error('获取当前用户失败:', e);
+      }
+    }
+
+    // 如果仍然没有用户ID，提示登录
     if (!userId) {
-      ElMessage.warning('用户信息不完整，请重新登录');
+      console.warn('无法提交评论：用户ID不存在');
+      ElMessage.warning('请先登录后再评论');
       return;
     }
 
@@ -546,36 +672,36 @@ const submitComment = async () => {
       content: newComment.value
     });
 
-    // 调用API
-    const response = await axios.post('http://localhost:5000/api/article_comment', {
-      article_id: diary.value.article_id,
-      user_id: userId,
-      content: newComment.value
-    });
+    try {
+      // 使用API函数提交评论
+      const response = await articleApi.addArticleComment(userId, diary.value.article_id, newComment.value);
+      console.log('评论提交响应:', response);
 
-    console.log('评论提交响应:', response);
+      if (response.data && response.data.code === 0) {
+        // 确保comments是数组
+        if (!Array.isArray(diary.value.comments)) {
+          diary.value.comments = [];
+        }
 
-    if (response.data && response.data.code === 0) {
-      // 确保comments是数组
-      if (!Array.isArray(diary.value.comments)) {
-        diary.value.comments = [];
+        // 添加新评论到列表
+        diary.value.comments.unshift({
+          id: response.data.data.comment_id,
+          username: currentUser.value.username,
+          avatar: currentUser.value.avatar || 'https://cube.elemecdn.com/3/7c/3ea6beec64369c2642b92c6726f1epng.png',
+          content: newComment.value,
+          createTime: new Date()
+        });
+
+        // 清空评论框
+        newComment.value = '';
+
+        ElMessage.success('评论发表成功');
+      } else {
+        ElMessage.error(response.data?.message || '评论发表失败');
       }
-
-      // 添加新评论到列表
-      diary.value.comments.unshift({
-        id: response.data.data.comment_id,
-        username: currentUser.value.username,
-        avatar: currentUser.value.avatar || 'https://cube.elemecdn.com/3/7c/3ea6beec64369c2642b92c6726f1epng.png',
-        content: newComment.value,
-        createTime: new Date()
-      });
-
-      // 清空评论框
-      newComment.value = '';
-
-      ElMessage.success('评论发表成功');
-    } else {
-      ElMessage.error(response.data?.message || '评论发表失败');
+    } catch (apiError) {
+      console.error('API调用失败:', apiError);
+      ElMessage.error('评论发表失败，请稍后再试');
     }
   } catch (error) {
     console.error('评论发表失败:', error);
@@ -583,115 +709,274 @@ const submitComment = async () => {
   }
 };
 
+// 获取收藏数
+const fetchFavoriteCount = async () => {
+  try {
+    if (!diary.value || !diary.value.article_id) {
+      console.warn('无法获取收藏数：文章ID不存在');
+      return;
+    }
+
+    // 确保文章ID是数字类型
+    const articleId = parseInt(diary.value.article_id, 10);
+    if (!articleId || isNaN(articleId)) {
+      console.error('无效的文章ID:', diary.value.article_id);
+      return;
+    }
+
+    console.log('获取收藏数，文章ID:', articleId);
+
+    // 调用API获取收藏数
+    const response = await axios.get(`http://localhost:5000/api/favorites/count/${articleId}`);
+    console.log('收藏数响应:', response);
+
+    if (response.data && response.data.code === 0) {
+      favoriteCount.value = response.data.data.count;
+      console.log('文章收藏数:', favoriteCount.value);
+    }
+  } catch (error) {
+    console.error('获取收藏数失败:', error);
+  }
+};
+
 // 检查是否已收藏
 const checkIfFavorited = async () => {
   try {
-    // 检查用户是否登录
-    if (!currentUser.value) {
-      // 尝试从localStorage获取用户信息
+    if (!diary.value || !diary.value.article_id) {
+      console.warn('无法检查收藏状态：文章ID不存在');
+      return;
+    }
+
+    // 确保文章ID是数字类型
+    const articleId = parseInt(diary.value.article_id, 10);
+    if (!articleId || isNaN(articleId)) {
+      console.error('无效的文章ID:', diary.value.article_id);
+      return;
+    }
+
+    // 尝试从多个来源获取用户ID
+    let userId = null;
+
+    // 1. 从currentUser对象获取
+    if (currentUser.value) {
+      userId = currentUser.value.user_id || currentUser.value.id;
+    }
+
+    // 2. 从localStorage获取
+    if (!userId) {
+      userId = localStorage.getItem('userId');
+    }
+
+    // 3. 尝试从localStorage获取用户信息
+    if (!userId && !currentUser.value) {
       const userStr = localStorage.getItem('currentUser');
       if (userStr) {
         try {
           currentUser.value = JSON.parse(userStr);
+          userId = currentUser.value.user_id || currentUser.value.id;
         } catch (e) {
           console.error('解析用户信息失败:', e);
         }
       }
-
-      // 如果仍然没有用户信息，直接返回
-      if (!currentUser.value) {
-        return;
-      }
     }
 
-    // 确保用户ID存在 - 尝试多种可能的属性名
-    const userId = currentUser.value.user_id ||
-                  currentUser.value.id ||
-                  localStorage.getItem('userId');
-
+    // 如果仍然没有用户ID，直接返回
     if (!userId) {
-      console.error('无法获取用户ID，当前用户信息:', currentUser.value);
+      console.warn('无法检查收藏状态：用户ID不存在');
       return;
     }
 
-    console.log('检查收藏状态 - 用户ID:', userId, '文章ID:', diary.value.article_id);
+    // 确保userId是数字类型
+    userId = parseInt(userId, 10);
+    if (!userId || isNaN(userId)) {
+      console.error('无效的用户ID:', userId);
+      return;
+    }
 
-    // 调用API检查是否已收藏
-    const response = await axios.post(`http://localhost:5000/api/favorites/check`, {
-      user_id: userId,
-      article_id: diary.value.article_id
-    });
+    console.log('检查收藏状态 - 用户ID:', userId, '文章ID:', articleId);
 
-    console.log('收藏状态响应:', response);
+    // 使用API函数检查是否已收藏
+    try {
+      // 调用API检查是否已收藏
+      const response = await axios.post(`http://localhost:5000/api/favorites/check`, {
+        user_id: userId,
+        article_id: articleId
+      });
 
-    if (response.data && response.data.code === 0) {
-      isFavorited.value = response.data.data.is_favorite;
-      console.log('收藏状态:', isFavorited.value ? '已收藏' : '未收藏');
+      console.log('收藏状态响应:', response);
+
+      if (response.data && response.data.code === 0) {
+        isFavorited.value = response.data.data.is_favorite;
+        console.log('收藏状态:', isFavorited.value ? '已收藏' : '未收藏');
+      } else {
+        // 如果API返回错误，默认设置为未收藏
+        console.warn('API返回错误，默认设置为未收藏:', response.data);
+        isFavorited.value = false;
+      }
+
+      // 获取收藏数
+      await fetchFavoriteCount();
+    } catch (apiError) {
+      console.error('API调用失败:', apiError);
+      // API调用失败，默认设置为未收藏
+      isFavorited.value = false;
     }
   } catch (error) {
     console.error('检查收藏状态失败:', error);
+    // 继续执行，不影响页面渲染
+    // 默认设置为未收藏
+    isFavorited.value = false;
   }
 };
 
 // 收藏/取消收藏
 const handleFavorite = async () => {
   try {
-    // 检查用户是否登录
-    if (!currentUser.value) {
-      // 尝试从localStorage获取用户信息
+    if (!diary.value || !diary.value.article_id) {
+      console.warn('无法执行收藏操作：文章ID不存在');
+      ElMessage.warning('无法执行收藏操作');
+      return;
+    }
+
+    // 尝试从多个来源获取用户ID
+    let userId = null;
+
+    // 1. 从currentUser对象获取
+    if (currentUser.value) {
+      userId = currentUser.value.user_id || currentUser.value.id;
+    }
+
+    // 2. 从localStorage获取
+    if (!userId) {
+      userId = localStorage.getItem('userId');
+    }
+
+    // 3. 尝试从localStorage获取用户信息
+    if (!userId && !currentUser.value) {
       const userStr = localStorage.getItem('currentUser');
       if (userStr) {
         try {
           currentUser.value = JSON.parse(userStr);
+          userId = currentUser.value.user_id || currentUser.value.id;
         } catch (e) {
           console.error('解析用户信息失败:', e);
         }
       }
-
-      // 如果仍然没有用户信息，提示登录
-      if (!currentUser.value) {
-        ElMessage.warning('请先登录后再收藏');
-        router.push('/login');
-        return;
-      }
     }
 
-    // 确保用户ID存在 - 尝试多种可能的属性名
-    const userId = currentUser.value.user_id ||
-                  currentUser.value.id ||
-                  localStorage.getItem('userId');
-
+    // 如果仍然没有用户ID，提示登录
     if (!userId) {
-      console.error('无法获取用户ID，当前用户信息:', currentUser.value);
+      console.warn('无法执行收藏操作：用户ID不存在');
+      ElMessage.warning('请先登录后再收藏');
+      return;
+    }
+
+    // 确保用户ID和文章ID都是数字类型
+    const userIdNum = parseInt(userId, 10);
+    const articleIdNum = parseInt(diary.value.article_id, 10);
+
+    if (!userIdNum || isNaN(userIdNum)) {
+      console.error('无效的用户ID:', userId);
       ElMessage.warning('用户信息不完整，请重新登录');
       return;
     }
 
-    console.log('收藏操作 - 用户ID:', userId, '文章ID:', diary.value.article_id);
+    if (!articleIdNum || isNaN(articleIdNum)) {
+      console.error('无效的文章ID:', diary.value.article_id);
+      ElMessage.error('无法获取文章信息');
+      return;
+    }
 
-    // 更新UI
-    isFavorited.value = !isFavorited.value;
+    console.log('收藏操作 - 用户ID:', userIdNum, '文章ID:', articleIdNum);
 
-    // 调用API
-    const endpoint = isFavorited.value ? 'add' : 'remove';
-    const response = await axios.post(`http://localhost:5000/api/favorites/${endpoint}`, {
-      user_id: userId,
-      article_id: diary.value.article_id
-    });
+    // 保存当前收藏状态，用于在API调用失败时恢复
+    const originalFavoriteStatus = isFavorited.value;
 
-    console.log('收藏操作响应:', response);
+    // 更新UI前先确定要执行的操作
+    const willAddFavorite = !isFavorited.value;
 
-    if (response.data && response.data.code === 0) {
-      ElMessage.success(isFavorited.value ? '收藏成功' : '已取消收藏');
-    } else {
+    try {
+      let response;
+
+      if (willAddFavorite) {
+        // 添加收藏
+        // 先更新UI状态
+        isFavorited.value = true;
+
+        // 先检查是否已经收藏
+        const checkResponse = await axios.post('http://localhost:5000/api/favorites/check', {
+          user_id: userIdNum,
+          article_id: articleIdNum
+        });
+
+        console.log('检查收藏状态响应:', checkResponse);
+
+        if (checkResponse.data && checkResponse.data.code === 0 && checkResponse.data.data.is_favorite) {
+          // 已经收藏过了，直接显示成功
+          console.log('文章已经收藏过了');
+          ElMessage.success('收藏成功');
+          return;
+        }
+
+        response = await axios.post('http://localhost:5000/api/favorites/add', {
+          user_id: userIdNum,
+          article_id: articleIdNum
+        });
+        console.log('收藏响应:', response);
+
+        if (response.data && response.data.code === 0) {
+          ElMessage.success('收藏成功');
+          // 更新收藏数
+          await fetchFavoriteCount();
+        } else {
+          // 如果API调用失败，回滚UI更改
+          isFavorited.value = originalFavoriteStatus;
+          ElMessage.error(response.data?.message || '收藏失败');
+        }
+      } else {
+        // 取消收藏
+        // 先更新UI状态
+        isFavorited.value = false;
+
+        // 先检查是否已经收藏
+        const checkResponse = await axios.post('http://localhost:5000/api/favorites/check', {
+          user_id: userIdNum,
+          article_id: articleIdNum
+        });
+
+        console.log('检查收藏状态响应:', checkResponse);
+
+        if (checkResponse.data && checkResponse.data.code === 0 && !checkResponse.data.data.is_favorite) {
+          // 没有收藏过，直接显示成功
+          console.log('文章没有收藏过');
+          ElMessage.success('已取消收藏');
+          return;
+        }
+
+        response = await axios.post('http://localhost:5000/api/favorites/remove', {
+          user_id: userIdNum,
+          article_id: articleIdNum
+        });
+        console.log('取消收藏响应:', response);
+
+        if (response.data && response.data.code === 0) {
+          ElMessage.success('已取消收藏');
+          // 更新收藏数
+          await fetchFavoriteCount();
+        } else {
+          // 如果API调用失败，回滚UI更改
+          isFavorited.value = originalFavoriteStatus;
+          ElMessage.error(response.data?.message || '取消收藏失败');
+        }
+      }
+    } catch (apiError) {
+      console.error('API调用失败:', apiError);
       // 如果API调用失败，回滚UI更改
-      isFavorited.value = !isFavorited.value;
-      ElMessage.error(response.data?.message || (isFavorited.value ? '收藏失败' : '取消收藏失败'));
+      isFavorited.value = originalFavoriteStatus;
+      ElMessage.error(willAddFavorite ? '收藏失败' : '取消收藏失败');
     }
   } catch (error) {
     console.error('收藏操作失败:', error);
-    // 回滚UI更改
-    isFavorited.value = !isFavorited.value;
     ElMessage.error('收藏操作失败，请稍后再试');
   }
 };
@@ -699,22 +984,55 @@ const handleFavorite = async () => {
 // 提交评分
 const submitRating = async () => {
   try {
-    // 检查用户是否登录
-    if (!currentUser.value) {
-      const userResponse = await getCurrentUser();
-      if (userResponse && userResponse.status === 'success' && userResponse.user) {
-        currentUser.value = userResponse.user;
-      } else {
-        ElMessage.warning('请先登录后再评分');
-        router.push('/login');
-        return;
+    if (!diary.value || !diary.value.article_id) {
+      console.warn('无法提交评分：文章ID不存在');
+      ElMessage.warning('无法提交评分');
+      return;
+    }
+
+    // 尝试从多个来源获取用户ID
+    let userId = null;
+
+    // 1. 从currentUser对象获取
+    if (currentUser.value) {
+      userId = currentUser.value.user_id || currentUser.value.id;
+    }
+
+    // 2. 从localStorage获取
+    if (!userId) {
+      userId = localStorage.getItem('userId');
+    }
+
+    // 3. 尝试从localStorage获取用户信息
+    if (!userId && !currentUser.value) {
+      const userStr = localStorage.getItem('currentUser');
+      if (userStr) {
+        try {
+          currentUser.value = JSON.parse(userStr);
+          userId = currentUser.value.user_id || currentUser.value.id;
+        } catch (e) {
+          console.error('解析用户信息失败:', e);
+        }
       }
     }
 
-    // 确保用户ID存在
-    const userId = currentUser.value.user_id || currentUser.value.id;
+    // 4. 尝试获取当前用户
     if (!userId) {
-      ElMessage.warning('用户信息不完整，请重新登录');
+      try {
+        const userResponse = await getCurrentUser();
+        if (userResponse && userResponse.status === 'success' && userResponse.user) {
+          currentUser.value = userResponse.user;
+          userId = currentUser.value.user_id || currentUser.value.id;
+        }
+      } catch (e) {
+        console.error('获取当前用户失败:', e);
+      }
+    }
+
+    // 如果仍然没有用户ID，提示登录
+    if (!userId) {
+      console.warn('无法提交评分：用户ID不存在');
+      ElMessage.warning('请先登录后再评分');
       return;
     }
 
@@ -729,35 +1047,48 @@ const submitRating = async () => {
       score: userRating.value
     });
 
-    // 调用API
-    const response = await axios.post('http://localhost:5000/api/article_score', {
-      article_id: diary.value.article_id,
-      user_id: userId,
-      score: userRating.value
-    });
+    try {
+      // 直接使用axios调用API提交评分
+      const response = await axios.post('http://localhost:5000/api/article_score', {
+        user_id: userId,
+        article_id: diary.value.article_id,
+        score: userRating.value
+      });
 
-    console.log('评分提交响应:', response);
+      console.log('评分提交响应:', response);
 
-    if (response.data) {
-      // 获取最新的平均评分
-      try {
-        const avgResponse = await axios.get(`http://localhost:5000/api/article_score/get_average_score/${diary.value.article_id}`);
-        console.log('获取平均评分响应:', avgResponse);
+      if (response.data && response.data.code === 0) {
+        // 获取最新的平均评分和评分人数
+        await fetchAverageRating();
 
-        if (avgResponse.data && avgResponse.data.average_score) {
-          diary.value.avgRating = avgResponse.data.average_score;
+        // 保存评分到本地存储，以便在页面刷新后仍能显示
+        try {
+          // 获取现有的评分记录
+          let userRatings = localStorage.getItem('userRatings');
+          userRatings = userRatings ? JSON.parse(userRatings) : {};
+
+          // 更新当前文章的评分
+          userRatings[diary.value.article_id] = userRating.value;
+
+          // 保存回本地存储
+          localStorage.setItem('userRatings', JSON.stringify(userRatings));
+          console.log('用户评分已保存到本地存储');
+        } catch (err) {
+          console.error('保存评分到本地存储失败:', err);
         }
-      } catch (err) {
-        console.error('获取平均评分失败:', err);
+
+        // 使用Element Plus的正确方式显示成功消息
+        ElMessage({
+          type: 'success',
+          message: '评分提交成功，感谢您的反馈！'
+        });
+        ratingDialogVisible.value = false;
+      } else {
+        ElMessage.error(response.data?.message || '评分提交失败');
       }
-
-      // 更新评分计数
-      diary.value.ratingCount = (diary.value.ratingCount || 0) + 1;
-
-      ElMessage.success('评分提交成功，感谢您的反馈！');
-      ratingDialogVisible.value = false;
-    } else {
-      ElMessage.error('评分提交失败');
+    } catch (apiError) {
+      console.error('API调用失败:', apiError);
+      ElMessage.error('评分提交失败，请稍后再试');
     }
   } catch (error) {
     console.error('评分提交失败:', error);
@@ -777,10 +1108,36 @@ const fetchCurrentUser = async () => {
   }
 };
 
+// 从本地存储中获取用户评分
+const loadUserRatingFromStorage = () => {
+  try {
+    if (!diary.value || !diary.value.article_id) return;
+
+    const userRatings = localStorage.getItem('userRatings');
+    if (userRatings) {
+      const ratings = JSON.parse(userRatings);
+      if (ratings[diary.value.article_id]) {
+        userRating.value = ratings[diary.value.article_id];
+        console.log('从本地存储加载用户评分:', userRating.value);
+      }
+    }
+  } catch (error) {
+    console.error('从本地存储加载用户评分失败:', error);
+  }
+};
+
 // 组件挂载时获取数据
 onMounted(() => {
   fetchDiaryDetail();
   fetchCurrentUser();
+
+  // 监听路由变化，确保在文章ID变化时重新加载数据
+  watch(() => route.params.id, (newId, oldId) => {
+    if (newId !== oldId) {
+      fetchDiaryDetail();
+      loadUserRatingFromStorage();
+    }
+  });
 });
 </script>
 

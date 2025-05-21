@@ -10,42 +10,106 @@
         <el-tab-pane label="智能推荐" name="smart"></el-tab-pane>
         <el-tab-pane label="热门美食" name="popularity"></el-tab-pane>
         <el-tab-pane label="高分美食" name="rating"></el-tab-pane>
-        <el-tab-pane label="特色美食" name="special"></el-tab-pane>
+        <el-tab-pane label="特色美食" name="special">
+          <template #label>
+            <el-tooltip content="评分4.0以上的高品质餐馆" placement="top">
+              <span>特色美食</span>
+            </el-tooltip>
+          </template>
+        </el-tab-pane>
+        <el-tab-pane label="附近美食" name="nearby"></el-tab-pane>
+        <el-tab-pane label="我收藏的餐馆" name="favorites"></el-tab-pane>
       </el-tabs>
 
       <div class="search-box">
-        <el-input
+        <el-autocomplete
           v-model="searchKeyword"
-          placeholder="搜索美食名称、菜系或地区"
+          :fetch-suggestions="querySearchAsync"
+          placeholder="搜索美食名称、菜系或菜品"
           prefix-icon="Search"
           clearable
+          @select="handleSelect"
           @keyup.enter="handleSearch"
-        />
+          :trigger-on-focus="false"
+          :highlight-first-item="true"
+        >
+          <template #default="{ item }">
+            <div class="suggestion-item">
+              <div class="suggestion-img" v-if="item.image_url">
+                <img :src="`http://localhost:5000${item.image_url}`" alt="" />
+              </div>
+              <div class="suggestion-info">
+                <div class="suggestion-name">{{ item.name }}</div>
+                <div class="suggestion-type">{{ item.cuisine_type }}</div>
+              </div>
+            </div>
+          </template>
+        </el-autocomplete>
         <el-button type="primary" @click="handleSearch">搜索</el-button>
+      </div>
+
+      <div class="sort-options">
+        <span class="filter-label">排序方式:</span>
+        <el-radio-group v-model="sortBy" @change="handleSortChange">
+          <el-radio-button label="popularity">人气</el-radio-button>
+          <el-radio-button label="rating">评分</el-radio-button>
+          <el-radio-button label="price">价格</el-radio-button>
+          <el-radio-button label="distance" v-if="recommendationType === 'nearby'">距离</el-radio-button>
+        </el-radio-group>
       </div>
 
       <div class="filter-tags">
         <span class="filter-label">菜系筛选:</span>
         <el-check-tag
           v-for="tag in cuisineTypes"
-          :key="tag.value"
-          :checked="selectedCuisineTypes.includes(tag.value)"
-          @change="(checked) => handleCuisineTypeChange(tag.value, checked)"
+          :key="tag"
+          :checked="selectedCuisineType === tag"
+          @change="(checked) => handleCuisineTypeChange(tag, checked)"
         >
-          {{ tag.label }}
+          {{ tag }}
         </el-check-tag>
       </div>
 
-      <div class="filter-tags">
-        <span class="filter-label">地区筛选:</span>
-        <el-check-tag
-          v-for="tag in regions"
-          :key="tag.value"
-          :checked="selectedRegions.includes(tag.value)"
-          @change="(checked) => handleRegionChange(tag.value, checked)"
-        >
-          {{ tag.label }}
-        </el-check-tag>
+      <div v-if="recommendationType === 'nearby'" class="location-filter">
+        <span class="filter-label">当前位置:</span>
+        <div class="location-description">
+          <p>在地图上，X坐标表示横向位置，Y坐标表示纵向位置，最大距离表示搜索范围（单位：米）。系统使用欧几里得距离计算公式：√[(x₂-x₁)²+(y₂-y₁)²] 来计算您与餐馆之间的直线距离。</p>
+        </div>
+        <div class="location-inputs">
+          <el-tooltip content="横向位置坐标" placement="top">
+            <el-input-number
+              v-model="locationX"
+              :min="-10000"
+              :max="10000"
+              placeholder="X坐标"
+              @change="handleLocationChange"
+            >
+              <template #prepend>X坐标</template>
+            </el-input-number>
+          </el-tooltip>
+          <el-tooltip content="纵向位置坐标" placement="top">
+            <el-input-number
+              v-model="locationY"
+              :min="-10000"
+              :max="10000"
+              placeholder="Y坐标"
+              @change="handleLocationChange"
+            >
+              <template #prepend>Y坐标</template>
+            </el-input-number>
+          </el-tooltip>
+          <el-tooltip content="搜索范围（单位：米）" placement="top">
+            <el-input-number
+              v-model="maxDistance"
+              :min="0"
+              :max="10000"
+              placeholder="最大距离"
+              @change="handleLocationChange"
+            >
+              <template #prepend>最大距离</template>
+            </el-input-number>
+          </el-tooltip>
+        </div>
       </div>
     </div>
 
@@ -54,9 +118,17 @@
         <div class="food-card" v-for="food in filteredFoods" :key="food.food_id" @click="goToFoodDetail(food.food_id)">
           <div class="food-image">
             <img :src="food.image_url || defaultFoodImage" :alt="food.name" />
+            <div v-if="food.is_favorite" class="favorite-badge">
+              <i class="el-icon-star-on"></i> 已收藏
+            </div>
           </div>
           <div class="food-info">
-            <h3>{{ food.name }}</h3>
+            <div class="food-title">
+              <h3>{{ food.name }}</h3>
+              <div v-if="food.is_favorite" class="favorite-icon">
+                <i class="el-icon-star-on"></i>
+              </div>
+            </div>
             <div class="food-tags">
               <el-tag size="small" type="success">{{ food.cuisine_type }}</el-tag>
               <el-tag size="small" type="info">{{ food.region }}</el-tag>
@@ -64,6 +136,11 @@
             <div class="food-rating">
               <el-rate v-model="food.rating" disabled text-color="#ff9900" />
               <span>{{ food.rating.toFixed(1) }}</span>
+            </div>
+            <div class="food-stats">
+              <el-tag size="small" type="info" effect="plain">
+                <i class="el-icon-view"></i> {{ food.number_of_view || 0 }}
+              </el-tag>
             </div>
             <p class="food-description">{{ food.description }}</p>
           </div>
@@ -82,7 +159,11 @@ import {
   getFoodRecommendations,
   getPopularFood,
   getSpecialFood,
-  searchFood
+  searchFood,
+  getNearbyFood,
+  getCuisineTypes,
+  getUserFavoriteRestaurants,
+  getRestaurantSuggestions
 } from '@/api/food';
 import defaultFoodImage from '@/assets/forbidden_city.jpg';
 
@@ -92,33 +173,28 @@ const allFoods = ref([]);
 const filteredFoods = ref([]);
 const recommendationType = ref('smart');
 const searchKeyword = ref('');
+const sortBy = ref('popularity');
+// 默认使用降序排序，不再提供给用户选择
+const sortOrder = ref('desc');
+const selectedCuisineType = ref('');
+const locationX = ref(500);  // 默认位置X坐标
+const locationY = ref(500);  // 默认位置Y坐标
+const maxDistance = ref(5000);  // 默认最大距离
 
 // 菜系类型选项
-const cuisineTypes = [
-  { label: '川菜', value: 'sichuan' },
-  { label: '粤菜', value: 'cantonese' },
-  { label: '鲁菜', value: 'shandong' },
-  { label: '苏菜', value: 'jiangsu' },
-  { label: '浙菜', value: 'zhejiang' },
-  { label: '闽菜', value: 'fujian' },
-  { label: '湘菜', value: 'hunan' },
-  { label: '徽菜', value: 'anhui' }
-];
+const cuisineTypes = ref([]);
 
-// 地区选项
-const regions = [
-  { label: '北京', value: 'beijing' },
-  { label: '上海', value: 'shanghai' },
-  { label: '广州', value: 'guangzhou' },
-  { label: '成都', value: 'chengdu' },
-  { label: '西安', value: 'xian' },
-  { label: '杭州', value: 'hangzhou' },
-  { label: '南京', value: 'nanjing' },
-  { label: '重庆', value: 'chongqing' }
-];
-
-const selectedCuisineTypes = ref([]);
-const selectedRegions = ref([]);
+// 获取菜系类型
+const fetchCuisineTypes = async () => {
+  try {
+    const response = await getCuisineTypes();
+    if (response.code === 0 && response.data) {
+      cuisineTypes.value = response.data;
+    }
+  } catch (error) {
+    console.error('获取菜系类型出错:', error);
+  }
+};
 
 // 处理推荐类型变化
 const handleRecommendationTypeChange = () => {
@@ -128,27 +204,56 @@ const handleRecommendationTypeChange = () => {
 // 处理菜系类型筛选变化
 const handleCuisineTypeChange = (value, checked) => {
   if (checked) {
-    selectedCuisineTypes.value.push(value);
+    selectedCuisineType.value = value;
   } else {
-    const index = selectedCuisineTypes.value.indexOf(value);
-    if (index !== -1) {
-      selectedCuisineTypes.value.splice(index, 1);
-    }
+    selectedCuisineType.value = '';
   }
-  applyFilters();
+  fetchFoods();
 };
 
-// 处理地区筛选变化
-const handleRegionChange = (value, checked) => {
-  if (checked) {
-    selectedRegions.value.push(value);
+// 处理排序变化
+const handleSortChange = () => {
+  // 如果是价格排序，使用升序；其他排序方式使用降序
+  if (sortBy.value === 'price') {
+    sortOrder.value = 'asc';
   } else {
-    const index = selectedRegions.value.indexOf(value);
-    if (index !== -1) {
-      selectedRegions.value.splice(index, 1);
-    }
+    sortOrder.value = 'desc';
   }
-  applyFilters();
+  fetchFoods();
+};
+
+// 处理位置变化
+const handleLocationChange = () => {
+  if (recommendationType.value === 'nearby') {
+    fetchFoods();
+  }
+};
+
+// 处理搜索建议
+const querySearchAsync = async (queryString, callback) => {
+  if (queryString.length < 1) {
+    callback([]);
+    return;
+  }
+
+  try {
+    const response = await getRestaurantSuggestions(queryString);
+    if (response.code === 0 && response.data) {
+      callback(response.data);
+    } else {
+      callback([]);
+    }
+  } catch (error) {
+    console.error('获取搜索建议出错:', error);
+    callback([]);
+  }
+};
+
+// 处理选择搜索建议
+const handleSelect = (item) => {
+  if (item && item.id) {
+    goToFoodDetail(item.id);
+  }
 };
 
 // 处理搜索
@@ -166,7 +271,10 @@ const fetchFoods = async () => {
   try {
     let response;
     const params = {
-      limit: 50
+      limit: 100, // 增加到100，确保返回所有60家餐馆
+      cuisine_type: selectedCuisineType.value,
+      sort_by: sortBy.value,
+      order: sortOrder.value
     };
 
     // 获取用户ID
@@ -198,16 +306,47 @@ const fetchFoods = async () => {
       case 'special':
         response = await getSpecialFood(params);
         break;
+      case 'nearby':
+        // 附近美食：使用位置信息
+        response = await getNearbyFood({
+          ...params,
+          location_x: locationX.value,
+          location_y: locationY.value,
+          max_distance: maxDistance.value
+        });
+        break;
+      case 'favorites':
+        // 我收藏的餐馆：获取用户收藏的餐馆
+        if (userId) {
+          response = await getUserFavoriteRestaurants(userId);
+        } else {
+          ElMessage.warning('请先登录后再查看收藏的餐馆');
+          recommendationType.value = 'smart'; // 切换回智能推荐
+          return fetchFoods(); // 重新获取数据
+        }
+        break;
       default:
         response = await getPopularFood(params);
     }
 
     if (response.code === 0 && response.data) {
+      // 转换餐馆数据
       allFoods.value = response.data.map(item => ({
         ...item,
-        image_url: item.image_url ? `http://localhost:5000${item.image_url}` : defaultFoodImage
+        food_id: item.id, // 确保food_id字段存在，用于路由跳转
+        rating: item.evaluation || 0, // 使用evaluation字段作为评分
+        image_url: item.image_url ? `http://localhost:5000${item.image_url}` : defaultFoodImage,
+        description: item.description || `${item.name}是一家提供${item.cuisine_type}的餐厅，平均价格${item.average_price}元/人。`,
+        is_favorite: false // 默认未收藏
       }));
-      applyFilters();
+
+      filteredFoods.value = [...allFoods.value];
+
+      // 如果用户已登录，检查每个餐馆是否已收藏
+      const userId = localStorage.getItem('userId');
+      if (userId) {
+        checkFavoriteStatus(userId);
+      }
     } else {
       ElMessage.error('获取美食数据失败');
     }
@@ -223,18 +362,40 @@ const fetchFoods = async () => {
 const searchFoods = async () => {
   loading.value = true;
   try {
-    const response = await searchFood({
+    const params = {
       keyword: searchKeyword.value,
-      cuisine_type: selectedCuisineTypes.value.join(','),
-      region: selectedRegions.value.join(',')
-    });
+      cuisine_type: selectedCuisineType.value,
+      sort_by: sortBy.value,
+      order: sortOrder.value,
+      limit: 100 // 增加到100，确保返回所有60家餐馆
+    };
+
+    // 如果是按距离排序，添加位置信息
+    if (sortBy.value === 'distance') {
+      params.location_x = locationX.value;
+      params.location_y = locationY.value;
+    }
+
+    const response = await searchFood(params);
 
     if (response.code === 0 && response.data) {
+      // 转换餐馆数据
       allFoods.value = response.data.map(item => ({
         ...item,
-        image_url: item.image_url ? `http://localhost:5000${item.image_url}` : defaultFoodImage
+        food_id: item.id, // 确保food_id字段存在，用于路由跳转
+        rating: item.evaluation || 0, // 使用evaluation字段作为评分
+        image_url: item.image_url ? `http://localhost:5000${item.image_url}` : defaultFoodImage,
+        description: item.description || `${item.name}是一家提供${item.cuisine_type}的餐厅，平均价格${item.average_price}元/人。`,
+        is_favorite: false // 默认未收藏
       }));
+
       filteredFoods.value = [...allFoods.value];
+
+      // 如果用户已登录，检查每个餐馆是否已收藏
+      const userId = localStorage.getItem('userId');
+      if (userId) {
+        checkFavoriteStatus(userId);
+      }
     } else {
       ElMessage.error('搜索美食失败');
     }
@@ -246,29 +407,85 @@ const searchFoods = async () => {
   }
 };
 
-// 应用筛选条件
-const applyFilters = () => {
-  filteredFoods.value = allFoods.value.filter(food => {
-    // 筛选菜系
-    if (selectedCuisineTypes.value.length > 0 && !selectedCuisineTypes.value.includes(food.cuisine_type)) {
-      return false;
-    }
-    // 筛选地区
-    if (selectedRegions.value.length > 0 && !selectedRegions.value.includes(food.region)) {
-      return false;
-    }
-    return true;
-  });
-};
-
 // 跳转到美食详情页
 const goToFoodDetail = (foodId) => {
   router.push(`/food/detail/${foodId}`);
 };
 
+// 添加位置筛选相关的样式
+const addLocationFilterStyles = () => {
+  const style = document.createElement('style');
+  style.textContent = `
+    .location-filter {
+      margin-top: 15px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      background-color: #f9f9f9;
+      padding: 15px;
+      border-radius: 8px;
+      border-left: 4px solid #ff7e5f;
+    }
+
+    .location-description {
+      margin-bottom: 10px;
+    }
+
+    .location-description p {
+      margin: 0;
+      font-size: 0.9rem;
+      color: #666;
+      line-height: 1.4;
+    }
+
+    .location-inputs {
+      display: flex;
+      gap: 15px;
+      flex-wrap: wrap;
+    }
+
+    .location-inputs .el-input-number {
+      width: 180px;
+    }
+
+    .sort-options {
+      margin-top: 15px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+  `;
+  document.head.appendChild(style);
+};
+
+// 检查餐馆收藏状态
+const checkFavoriteStatus = async (userId) => {
+  try {
+    // 获取用户收藏的餐馆列表
+    const response = await getUserFavoriteRestaurants(userId);
+    if (response.code === 0 && response.data) {
+      // 创建收藏餐馆ID集合
+      const favoriteIds = new Set(response.data.map(item => item.id));
+
+      // 更新餐馆收藏状态
+      allFoods.value.forEach(food => {
+        food.is_favorite = favoriteIds.has(food.food_id);
+      });
+
+      // 更新过滤后的餐馆列表
+      filteredFoods.value = [...allFoods.value];
+    }
+  } catch (error) {
+    console.error('检查餐馆收藏状态出错:', error);
+  }
+};
+
 // 页面加载时获取数据
 onMounted(() => {
+  fetchCuisineTypes();
   fetchFoods();
+  addLocationFilterStyles();
 });
 </script>
 
@@ -281,48 +498,267 @@ onMounted(() => {
 
 .banner {
   text-align: center;
-  margin-bottom: 30px;
-  padding: 40px 0;
+  margin-bottom: 40px;
+  padding: 80px 0;
   background: linear-gradient(135deg, #ff7e5f, #feb47b);
   color: white;
-  border-radius: 8px;
+  border-radius: 16px;
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.15);
+  position: relative;
+  overflow: hidden;
+  transition: all 0.5s ease;
+}
+
+.banner:hover {
+  transform: translateY(-5px);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.2);
+}
+
+.banner::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: url('https://img.freepik.com/free-photo/top-view-table-full-delicious-food-composition_23-2149141352.jpg') center/cover no-repeat;
+  opacity: 0.2;
+  z-index: 0;
+  transition: opacity 0.5s ease;
+}
+
+.banner:hover::before {
+  opacity: 0.3;
+}
+
+.banner::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: radial-gradient(circle at center, rgba(255,255,255,0.1) 0%, rgba(255,255,255,0) 70%);
+  z-index: 1;
+  opacity: 0;
+  transition: opacity 0.5s ease;
+}
+
+.banner:hover::after {
+  opacity: 1;
 }
 
 .banner h1 {
-  font-size: 2.5rem;
-  margin-bottom: 10px;
+  font-size: 3.5rem;
+  margin-bottom: 20px;
+  position: relative;
+  z-index: 2;
+  text-shadow: 2px 2px 8px rgba(0, 0, 0, 0.4);
+  font-weight: 800;
+  letter-spacing: 1px;
+  transition: transform 0.3s ease;
+}
+
+.banner:hover h1 {
+  transform: scale(1.05);
+}
+
+.banner p {
+  font-size: 1.3rem;
+  position: relative;
+  z-index: 2;
+  text-shadow: 1px 1px 4px rgba(0, 0, 0, 0.4);
+  max-width: 800px;
+  margin: 0 auto;
+  line-height: 1.6;
+  transition: transform 0.3s ease;
+}
+
+.banner:hover p {
+  transform: scale(1.05);
 }
 
 .filter-container {
-  margin-bottom: 20px;
-  padding: 20px;
-  background-color: #f9f9f9;
-  border-radius: 8px;
+  margin-bottom: 40px;
+  padding: 30px;
+  background-color: #ffffff;
+  border-radius: 16px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.06);
+  transition: all 0.4s ease;
+  position: relative;
+  overflow: hidden;
+  border-bottom: 4px solid transparent;
+  border-image: linear-gradient(to right, #ff7e5f, #feb47b);
+  border-image-slice: 1;
+}
+
+.filter-container:hover {
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.12);
+  transform: translateY(-5px);
+}
+
+.filter-container::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 4px;
+  background: linear-gradient(to right, #ff7e5f, #feb47b);
+  opacity: 0;
+  transition: opacity 0.4s ease;
+}
+
+.filter-container:hover::after {
+  opacity: 1;
 }
 
 .search-box {
   display: flex;
-  margin-bottom: 15px;
+  margin-bottom: 25px;
+  position: relative;
 }
 
-.search-box .el-input {
-  margin-right: 10px;
+.search-box .el-autocomplete {
+  flex: 1;
+  margin-right: 15px;
+}
+
+.search-box .el-button {
+  transition: all 0.3s ease;
+  font-weight: 600;
+  letter-spacing: 0.5px;
+  padding: 12px 24px;
+  border-radius: 8px;
+}
+
+.search-box .el-button:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(255, 126, 95, 0.3);
+}
+
+.suggestion-item {
+  display: flex;
+  align-items: center;
+  padding: 10px 0;
+  transition: all 0.2s ease;
+  border-radius: 8px;
+}
+
+.suggestion-item:hover {
+  background-color: #f9f9f9;
+  transform: translateX(5px);
+}
+
+.suggestion-img {
+  width: 50px;
+  height: 50px;
+  margin-right: 15px;
+  border-radius: 8px;
+  overflow: hidden;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+  transition: all 0.3s ease;
+}
+
+.suggestion-item:hover .suggestion-img {
+  transform: scale(1.05);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+}
+
+.suggestion-img img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.5s ease;
+}
+
+.suggestion-item:hover .suggestion-img img {
+  transform: scale(1.1);
+}
+
+.suggestion-info {
+  flex: 1;
+  transition: all 0.2s ease;
+}
+
+.suggestion-name {
+  font-weight: 600;
+  color: #333;
+  font-size: 1rem;
+  margin-bottom: 3px;
+  transition: color 0.2s ease;
+}
+
+.suggestion-item:hover .suggestion-name {
+  color: #ff7e5f;
+}
+
+.suggestion-type {
+  font-size: 0.85rem;
+  color: #777;
+  transition: color 0.2s ease;
+}
+
+.suggestion-item:hover .suggestion-type {
+  color: #555;
 }
 
 .filter-tags {
-  margin-top: 15px;
+  margin-top: 25px;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+  padding: 15px;
+  background-color: #f9f9f9;
+  border-radius: 12px;
+  position: relative;
+  transition: all 0.3s ease;
+}
+
+.filter-tags:hover {
+  background-color: #f5f5f5;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
 }
 
 .filter-label {
-  margin-right: 10px;
-  font-weight: bold;
+  margin-right: 15px;
+  font-weight: 600;
+  color: #444;
+  font-size: 1.05rem;
+  position: relative;
+  padding-left: 10px;
+}
+
+.filter-label::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 4px;
+  height: 18px;
+  background: linear-gradient(to bottom, #ff7e5f, #feb47b);
+  border-radius: 2px;
 }
 
 .el-check-tag {
-  margin: 0 5px 5px 0;
+  margin: 5px 8px 5px 0;
+  padding: 6px 12px;
+  border-radius: 20px;
+  font-weight: 500;
+  transition: all 0.3s ease;
+  border: 1px solid #dcdfe6;
+}
+
+.el-check-tag:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.08);
+}
+
+.el-check-tag.is-checked {
+  background-color: #ff7e5f;
+  color: white;
+  border-color: #ff7e5f;
 }
 
 .food-list {
@@ -332,45 +768,156 @@ onMounted(() => {
 }
 
 .food-card {
-  border-radius: 8px;
+  border-radius: 12px;
   overflow: hidden;
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.1);
-  transition: transform 0.3s;
+  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.05);
+  transition: all 0.3s ease;
   cursor: pointer;
   background-color: white;
+  position: relative;
 }
 
 .food-card:hover {
-  transform: translateY(-5px);
+  transform: translateY(-8px);
+  box-shadow: 0 8px 25px rgba(0, 0, 0, 0.1);
+}
+
+.food-card::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: 5px;
+  background: linear-gradient(90deg, #ff7e5f, #feb47b);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.3s ease;
+}
+
+.food-card:hover::after {
+  transform: scaleX(1);
 }
 
 .food-image {
-  height: 200px;
+  height: 220px;
   overflow: hidden;
+  position: relative;
+}
+
+.food-image::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: linear-gradient(to bottom, rgba(0,0,0,0) 70%, rgba(0,0,0,0.5) 100%);
+  z-index: 1;
+  opacity: 0;
+  transition: opacity 0.3s ease;
+}
+
+.food-card:hover .food-image::before {
+  opacity: 1;
 }
 
 .food-image img {
   width: 100%;
   height: 100%;
   object-fit: cover;
+  transition: transform 0.5s ease;
+}
+
+.food-card:hover .food-image img {
+  transform: scale(1.08);
+}
+
+.favorite-badge {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  background: linear-gradient(135deg, #ff7e5f, #feb47b);
+  color: white;
+  padding: 5px 10px;
+  border-radius: 20px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  z-index: 2;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  animation: pulse 2s infinite;
+}
+
+@keyframes pulse {
+  0% {
+    box-shadow: 0 0 0 0 rgba(255, 126, 95, 0.7);
+  }
+  70% {
+    box-shadow: 0 0 0 10px rgba(255, 126, 95, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(255, 126, 95, 0);
+  }
+}
+
+.favorite-badge i {
+  color: #fff;
+  font-size: 1rem;
 }
 
 .food-info {
-  padding: 15px;
+  padding: 20px;
+  position: relative;
+}
+
+.food-title {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 10px;
+}
+
+.food-title h3 {
+  margin: 0;
+  flex: 1;
+}
+
+.favorite-icon {
+  color: #ff7e5f;
+  font-size: 1.2rem;
+  margin-left: 10px;
 }
 
 .food-info h3 {
   margin-top: 0;
-  margin-bottom: 10px;
-  font-size: 1.2rem;
+  margin-bottom: 12px;
+  font-size: 1.3rem;
+  color: #333;
+  font-weight: 600;
+  transition: color 0.3s ease;
+}
+
+.food-card:hover .food-info h3 {
+  color: #ff7e5f;
 }
 
 .food-tags {
-  margin-bottom: 10px;
+  margin-bottom: 12px;
+  display: flex;
+  flex-wrap: wrap;
 }
 
 .food-tags .el-tag {
-  margin-right: 5px;
+  margin-right: 8px;
+  margin-bottom: 5px;
+  transition: all 0.3s ease;
+}
+
+.food-card:hover .food-tags .el-tag {
+  transform: translateY(-2px);
 }
 
 .food-rating {
@@ -385,14 +932,27 @@ onMounted(() => {
   font-weight: bold;
 }
 
+.food-stats {
+  display: flex;
+  gap: 5px;
+  margin-bottom: 10px;
+}
+
 .food-description {
   color: #666;
-  font-size: 0.9rem;
+  font-size: 0.95rem;
   display: -webkit-box;
   -webkit-line-clamp: 2;
   line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
   text-overflow: ellipsis;
+  line-height: 1.5;
+  margin-top: 5px;
+  transition: color 0.3s ease;
+}
+
+.food-card:hover .food-description {
+  color: #444;
 }
 </style>

@@ -17,14 +17,25 @@ def plan_path():
         if not data:
             return jsonify({'error': 'No data provided'}), 400
 
-        start_id = data.get('start_id')
-        if not start_id:
+        # 使用 'start_id' in data 检查参数是否存在，而不是检查值是否为真
+        if 'start_id' not in data:
             return jsonify({'error': 'Missing start_id parameter'}), 400
 
+        start_id = data.get('start_id')
+
         # Check if it's a single destination or multiple destinations
-        # 支持多种参数名称
-        dest_id = data.get('dest_id') or data.get('end_id')
-        dest_ids = data.get('dest_ids') or data.get('destinations', [])
+        # 支持多种参数名称，但要正确处理值为0的情况
+        dest_id = None
+        if 'dest_id' in data:
+            dest_id = data.get('dest_id')
+        elif 'end_id' in data:
+            dest_id = data.get('end_id')
+
+        dest_ids = []
+        if 'dest_ids' in data:
+            dest_ids = data.get('dest_ids')
+        elif 'destinations' in data:
+            dest_ids = data.get('destinations')
 
         # 确保 dest_ids 是列表
         if dest_ids and not isinstance(dest_ids, list):
@@ -33,7 +44,8 @@ def plan_path():
             except (ValueError, TypeError):
                 return jsonify({'error': 'Invalid destinations format'}), 400
 
-        if not dest_id and not dest_ids:
+        # 检查是否提供了目的地参数
+        if dest_id is None and not dest_ids:
             return jsonify({'error': 'Missing destination parameter'}), 400
 
         # Get strategy (0: shortest distance, 1: shortest time, 2: rideable)
@@ -442,6 +454,164 @@ def get_all_vertices():
             'returned': len(result),
             'vertices': result
         }), 200
+    except Exception as e:
+        import traceback
+        print(f"处理请求时发生错误: {str(e)}")
+        traceback.print_exc()
+        return jsonify({'error': str(e)}), 500
+
+@path_bp.route('/vertex/<int:vertex_id>', methods=['GET'])
+def get_vertex_by_id(vertex_id):
+    """
+    Get vertex information by ID
+
+    Args:
+        vertex_id: The ID of the vertex to retrieve
+
+    Returns:
+        Vertex information in JSON format
+    """
+    try:
+        print(f"获取顶点信息API被调用，顶点ID: {vertex_id}")
+
+        # 查询指定ID的顶点
+        vertex = Vertex.query.get(vertex_id)
+
+        # 如果顶点不存在，返回404错误
+        if not vertex:
+            print(f"顶点ID {vertex_id} 不存在")
+            return jsonify({'error': f'Vertex with ID {vertex_id} not found'}), 404
+
+        # 将顶点信息转换为字典
+        vertex_info = vertex.to_dict()
+
+        # 添加额外信息：相邻的顶点
+        # 获取所有以该顶点为起点的边
+        outgoing_edges = Edge.query.filter_by(src_id=vertex_id).all()
+        # 获取所有以该顶点为终点的边
+        incoming_edges = Edge.query.filter_by(dest_id=vertex_id).all()
+
+        # 收集相邻顶点的ID
+        connected_vertices = set()
+        for edge in outgoing_edges:
+            connected_vertices.add(edge.dest_id)
+        for edge in incoming_edges:
+            connected_vertices.add(edge.src_id)
+
+        # 将相邻顶点的ID添加到结果中
+        vertex_info['connected_vertices'] = list(connected_vertices)
+
+        # 添加出边和入边信息
+        vertex_info['outgoing_edges'] = [edge.to_dict() for edge in outgoing_edges]
+        vertex_info['incoming_edges'] = [edge.to_dict() for edge in incoming_edges]
+
+        print(f"成功获取顶点ID {vertex_id} 的信息")
+        return jsonify(vertex_info), 200
+
+    except Exception as e:
+        import traceback
+        print(f"处理请求时发生错误: {str(e)}")
+        traceback.print_exc()
+        return jsonify({'error': str(e)}), 500
+
+@path_bp.route('/vertices-by-ids', methods=['GET', 'POST'])
+def get_vertices_by_ids():
+    """
+    Get information for multiple vertices by their IDs
+
+    GET method: Use query parameter 'ids' with comma-separated vertex IDs
+    POST method: Send a JSON object with an 'ids' array of vertex IDs
+
+    Returns:
+        Dictionary with vertex IDs as keys and vertex information as values
+    """
+    try:
+        # 获取顶点ID列表
+        vertex_ids = []
+
+        if request.method == 'GET':
+            # 从查询参数中获取ID列表
+            ids_param = request.args.get('ids', '')
+            if ids_param:
+                try:
+                    # 将逗号分隔的ID字符串转换为整数列表
+                    vertex_ids = [int(id_str) for id_str in ids_param.split(',') if id_str.strip()]
+                except ValueError:
+                    return jsonify({'error': 'Invalid vertex ID format in query parameter'}), 400
+        else:  # POST
+            # 从请求体中获取ID列表
+            data = request.get_json()
+            if not data:
+                return jsonify({'error': 'No data provided'}), 400
+
+            ids_array = data.get('ids', [])
+            if not ids_array:
+                return jsonify({'error': 'Missing ids parameter'}), 400
+
+            if not isinstance(ids_array, list):
+                return jsonify({'error': 'ids parameter must be an array'}), 400
+
+            vertex_ids = ids_array
+
+        print(f"批量获取顶点信息API被调用，顶点ID列表: {vertex_ids}")
+
+        if not vertex_ids:
+            return jsonify({'error': 'No vertex IDs provided'}), 400
+
+        # 查询所有指定ID的顶点
+        vertices = Vertex.query.filter(Vertex.vertex_id.in_(vertex_ids)).all()
+
+        # 创建ID到顶点的映射
+        vertex_map = {vertex.vertex_id: vertex for vertex in vertices}
+
+        # 查询所有相关的边
+        all_edges = Edge.query.filter(
+            (Edge.src_id.in_(vertex_ids)) | (Edge.dest_id.in_(vertex_ids))
+        ).all()
+
+        # 创建顶点ID到出边和入边的映射
+        outgoing_edges_map = {id: [] for id in vertex_ids}
+        incoming_edges_map = {id: [] for id in vertex_ids}
+
+        for edge in all_edges:
+            if edge.src_id in vertex_ids:
+                outgoing_edges_map[edge.src_id].append(edge)
+            if edge.dest_id in vertex_ids:
+                incoming_edges_map[edge.dest_id].append(edge)
+
+        # 构建结果
+        result = {}
+        for vertex_id in vertex_ids:
+            if vertex_id in vertex_map:
+                vertex = vertex_map[vertex_id]
+                vertex_info = vertex.to_dict()
+
+                # 添加相邻顶点信息
+                outgoing = outgoing_edges_map.get(vertex_id, [])
+                incoming = incoming_edges_map.get(vertex_id, [])
+
+                # 收集相邻顶点的ID
+                connected_vertices = set()
+                for edge in outgoing:
+                    connected_vertices.add(edge.dest_id)
+                for edge in incoming:
+                    connected_vertices.add(edge.src_id)
+
+                # 将相邻顶点的ID添加到结果中
+                vertex_info['connected_vertices'] = list(connected_vertices)
+
+                # 添加出边和入边信息
+                vertex_info['outgoing_edges'] = [edge.to_dict() for edge in outgoing]
+                vertex_info['incoming_edges'] = [edge.to_dict() for edge in incoming]
+
+                result[str(vertex_id)] = vertex_info
+            else:
+                # 顶点不存在，添加错误信息
+                result[str(vertex_id)] = {'error': f'Vertex with ID {vertex_id} not found'}
+
+        print(f"成功获取 {len(result)} 个顶点的信息")
+        return jsonify(result), 200
+
     except Exception as e:
         import traceback
         print(f"处理请求时发生错误: {str(e)}")

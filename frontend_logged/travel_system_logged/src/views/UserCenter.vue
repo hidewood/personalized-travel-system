@@ -139,7 +139,7 @@
                           </div>
                           <div class="stat-item">
                             <el-icon><Star /></el-icon>
-                            <span>{{ diary.favorites || 0 }}</span>
+                            <span>{{ diary.favorites_count || diary.favorites || 0 }}</span>
                           </div>
                           <div class="stat-item">
                             <el-icon><Message /></el-icon>
@@ -153,7 +153,7 @@
                       </div>
                       <div class="rating-stars">
                         <el-rate
-                          :model-value="4"
+                          :model-value="diary.avgRating || 0"
                           disabled
                           show-score
                           text-color="#ff9900"
@@ -1326,10 +1326,34 @@ async function fetchDiaries() {
             popularity: article.popularity || 0,
             location_id: article.location_id || null,
             location_name: article.location_name || getLocationName(article.location_id),
-            rating: article.evaluation || 4, // 使用文章评分
+            rating: article.evaluation || 0, // 使用文章评分
+            avgRating: article.evaluation || 0, // 平均评分
+            ratingCount: 0, // 评分人数
             author_id: article.user_id || userInfo.value.id,
             author_name: article.username || (article.user_id === userInfo.value.id ? userInfo.value.username : '未知作者')
           };
+
+          // 异步获取最新的收藏计数和评分
+          (async () => {
+            try {
+              // 获取收藏数
+              const favoriteResponse = await axios.get(`http://localhost:5000/api/favorites/count/${article.article_id}`);
+              if (favoriteResponse.data && favoriteResponse.data.code === 0) {
+                diaryItem.favorites_count = favoriteResponse.data.data.count;
+                console.log(`文章ID: ${article.article_id} 的收藏数更新为: ${diaryItem.favorites_count}`);
+              }
+
+              // 获取平均评分
+              const ratingResponse = await axios.get(`http://localhost:5000/api/article_score/average/${article.article_id}`);
+              if (ratingResponse.data && ratingResponse.data.code === 0) {
+                diaryItem.avgRating = ratingResponse.data.data.average_score || 0;
+                diaryItem.ratingCount = ratingResponse.data.data.rating_count || 0;
+                console.log(`文章ID: ${article.article_id} 的平均评分更新为: ${diaryItem.avgRating}, 评分人数: ${diaryItem.ratingCount}`);
+              }
+            } catch (error) {
+              console.error(`获取文章ID: ${article.article_id} 的收藏数或评分失败:`, error);
+            }
+          })();
 
           console.log('创建的日记项:', diaryItem);
           diaryList.value.push(diaryItem);
@@ -2442,26 +2466,37 @@ const handleLogout = async () => {
   padding: 0; /* 移除内边距 */
 }
 .user-tabs {
-  margin-top: 20px;
+  margin-top: 30px;
+  background-color: white;
+  padding: 20px;
+  border-radius: 12px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
 }
 
 .tab-label {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
   font-size: 16px;
   padding: 0 5px;
+  transition: all 0.3s ease;
 }
 
 .tab-label .el-icon {
-  font-size: 18px;
+  font-size: 20px;
+  transition: all 0.3s ease;
 }
 
 :deep(.el-tabs__item) {
   font-size: 16px;
-  padding: 0 20px;
-  height: 50px;
-  line-height: 50px;
+  padding: 0 25px;
+  height: 56px;
+  line-height: 56px;
+  transition: all 0.3s ease;
+}
+
+:deep(.el-tabs__item:hover) {
+  color: #409EFF;
 }
 
 :deep(.el-tabs__item.is-active) {
@@ -2469,21 +2504,30 @@ const handleLogout = async () => {
   color: #409EFF;
 }
 
+:deep(.el-tabs__item.is-active .tab-label .el-icon) {
+  transform: scale(1.2);
+  color: #409EFF;
+}
+
 :deep(.el-tabs__active-bar) {
   height: 3px;
-  background-color: #409EFF;
+  background: linear-gradient(90deg, #409EFF, #67C23A);
+  border-radius: 3px;
 }
 
 .favorite-card, .comment-card, .like-card {
-  margin-bottom: 20px;
-  border-radius: 8px;
-  box-shadow: 0 2px 12px 0 rgba(0, 0, 0, 0.1);
-  transition: all 0.3s;
+  margin-bottom: 25px;
+  border-radius: 12px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
+  transition: all 0.3s ease;
+  border: none;
+  overflow: hidden;
+  background-color: white;
 }
 
 .favorite-card:hover, .comment-card:hover, .like-card:hover {
-  transform: translateY(-5px);
-  box-shadow: 0 5px 15px rgba(0, 0, 0, 0.1);
+  transform: translateY(-8px);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
 }
 
 .favorite-header, .comment-header, .like-header {
@@ -2695,12 +2739,13 @@ const handleLogout = async () => {
 .diary-container {
   position: absolute !important;
   top: 0 !important;
-  left: 250px !important; /* 左侧卡片宽度 */
+  left: 280px !important; /* 匹配左侧卡片宽度 */
   right: 0 !important;
   bottom: 0 !important;
   overflow-y: auto !important; /* 允许垂直滚动 */
-  padding: 0 20px !important;
-  background-color: #fff !important;
+  padding: 0 30px !important; /* 增加内边距 */
+  background-color: #f9fafc !important; /* 更柔和的背景色 */
+  transition: all 0.3s ease;
 }
 .diary-container::before {
   content: "";
@@ -2869,13 +2914,15 @@ const handleLogout = async () => {
   top: 0 !important;
   left: 0 !important;
   bottom: 0 !important;
-  width: 250px !important; /* 固定宽度 */
-  background-color: rgb(244, 244, 244);
+  width: 280px !important; /* 增加宽度 */
+  background-color: #f8f9fa;
   color: #000 !important;
   margin: 0 !important;
   padding: 0 !important;
   overflow-y: hidden !important; /* 禁止滚动 */
   border-radius: 0 !important;
+  box-shadow: 0 0 20px rgba(0, 0, 0, 0.05) !important;
+  transition: all 0.3s ease;
 }
 
 .user-info-centered {
@@ -2935,22 +2982,34 @@ const handleLogout = async () => {
 }
 
 .user-avatar {
-  border: 3px solid #fff;
-  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
-  margin-bottom: 12px;
+  width: 120px;
+  height: 120px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 4px solid #fff;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.15);
+  margin-bottom: 15px;
+  transition: all 0.3s ease;
+}
+
+.user-avatar:hover {
+  transform: scale(1.05);
+  box-shadow: 0 12px 25px rgba(0, 0, 0, 0.2);
 }
 
 .user-info-text h2 {
   margin: 0;
-  font-size: 20px;
+  font-size: 24px;
   font-weight: bold;
-  color: #333;
+  color: #2c3e50;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
 }
 
 .user-info-text p {
-  margin: 4px 0 12px;
-  font-size: 14px;
-  color: #888;
+  margin: 8px 0 15px;
+  font-size: 16px;
+  color: #606266;
+  line-height: 1.5;
 }
 .user-header h2 {
   margin: 10px 0 5px;
@@ -2983,23 +3042,36 @@ const handleLogout = async () => {
 .user-stats {
   display: flex;
   justify-content: space-around;
-  margin-top: 20px;
-  padding-top: 20px;
-  border-top: 1px solid #eee;
+  margin-top: 25px;
+  padding-top: 25px;
+  border-top: 1px solid rgba(0, 0, 0, 0.05);
+  background-color: rgba(255, 255, 255, 0.8);
+  border-radius: 0 0 12px 12px;
 }
 
 .stat-item {
   text-align: center;
+  padding: 10px 15px;
+  transition: all 0.3s ease;
+}
+
+.stat-item:hover {
+  transform: translateY(-5px);
 }
 
 .stat-item h3 {
-  font-size: 24px;
+  font-size: 28px;
   margin: 0;
-  color: black;
+  color: #409EFF;
+  font-weight: 700;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
 }
+
 .stat-item p {
-  margin: 5px 0 0;
-  color:black #666;
+  margin: 8px 0 0;
+  color: #606266;
+  font-size: 14px;
+  font-weight: 500;
 }
 .user-content {
   min-height: 300px;

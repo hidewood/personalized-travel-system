@@ -9,6 +9,7 @@ from .location_browse_count import LocationBrowseCount
 from .article import Article, ArticleScore
 from .path_planning import Vertex, Edge
 from .location_favorite import LocationFavorite
+from .restaurant import Restaurant
 
 # Export all models
 __all__ = [
@@ -19,5 +20,6 @@ __all__ = [
     'ArticleScore',
     'Vertex',
     'Edge',
-    'LocationFavorite'
+    'LocationFavorite',
+    'Restaurant'
 ]

@@ -54,7 +54,7 @@ export const article = {
 
   // 添加文章评论
   addArticleComment(userId, articleId, content) {
-    return axios.post('/api/article_comments', {
+    return axios.post('/api/article_comment', {
       user_id: userId,
       article_id: articleId,
       content
@@ -63,12 +63,12 @@ export const article = {
 
   // 获取文章评论
   getArticleComments(articleId) {
-    return axios.get(`/api/article_comments/${articleId}`);
+    return axios.get(`/api/article_comment/${articleId}`);
   },
 
   // 删除文章评论
   deleteArticleComment(commentId, userId) {
-    return axios.delete(`/api/article_comments/${commentId}`, {
+    return axios.delete(`/api/article_comment/${commentId}`, {
       data: { user_id: userId }
     });
   }

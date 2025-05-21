@@ -259,6 +259,32 @@ def main():
         UNIQUE KEY unique_article_user_favorite (article_id, user_id)
     );
 
+    -- 创建餐馆收藏表
+    CREATE TABLE IF NOT EXISTS restaurant_favorite (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        user_id INT NOT NULL,
+        restaurant_id INT NOT NULL,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE,
+        FOREIGN KEY (restaurant_id) REFERENCES restaurant(id) ON DELETE CASCADE,
+        UNIQUE KEY unique_restaurant_user_favorite (restaurant_id, user_id)
+    );
+
+    -- 创建餐馆评论表
+    CREATE TABLE IF NOT EXISTS restaurant_comment (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        user_id INT NOT NULL,
+        restaurant_id INT NOT NULL,
+        content TEXT NOT NULL,
+        rating FLOAT NOT NULL,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+        FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE,
+        FOREIGN KEY (restaurant_id) REFERENCES restaurant(id) ON DELETE CASCADE,
+        INDEX idx_restaurant_id (restaurant_id),
+        INDEX idx_user_id (user_id)
+    );
+
     -- 添加索引以提高查询性能
     CREATE INDEX idx_location_ratings_user_id ON location_ratings(user_id);
     CREATE INDEX idx_location_ratings_location_id ON location_ratings(location_id);
@@ -268,6 +294,10 @@ def main():
     CREATE INDEX idx_article_scores_article_id ON article_scores(article_id);
     CREATE INDEX idx_article_favorites_user_id ON article_favorites(user_id);
     CREATE INDEX idx_article_favorites_article_id ON article_favorites(article_id);
+    CREATE INDEX idx_restaurant_favorite_user_id ON restaurant_favorite(user_id);
+    CREATE INDEX idx_restaurant_favorite_restaurant_id ON restaurant_favorite(restaurant_id);
+    CREATE INDEX idx_restaurant_comment_user_id ON restaurant_comment(user_id);
+    CREATE INDEX idx_restaurant_comment_restaurant_id ON restaurant_comment(restaurant_id);
     """
 
     success, output = run_mysql_command(rating_favorite_tables_sql, mysql_params, args.db_name)

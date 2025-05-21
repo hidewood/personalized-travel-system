@@ -160,3 +160,16 @@ def check_favorite():
     is_favorite = favorite is not None
 
     return success({'is_favorite': is_favorite}, 'Favorite status checked')
+
+@favorites_bp.route('/count/<int:article_id>', methods=['GET'])
+def get_favorite_count(article_id):
+    """获取文章的收藏数量"""
+    # 检查文章是否存在
+    article = Article.query.get(article_id)
+    if not article:
+        return error('Article not found')
+
+    # 获取收藏数量
+    count = ArticleFavorite.query.filter_by(article_id=article_id).count()
+
+    return success({'count': count}, 'Favorite count retrieved successfully')

@@ -15,14 +15,22 @@ def set_score():
 
         # Validate required fields
         if not data:
-            return jsonify({'error': 'No data provided'}), 400
+            return jsonify({
+                'code': 1,
+                'message': 'No data provided',
+                'data': None
+            }), 400
 
         user_id = data.get('user_id')
         article_id = data.get('article_id')
         score = data.get('score')
 
         if not user_id or not article_id or score is None:
-            return jsonify({'error': 'Missing required fields'}), 400
+            return jsonify({
+                'code': 1,
+                'message': 'Missing required fields',
+                'data': None
+            }), 400
 
         # Initialize service
         service = ArticleScoreService()
@@ -31,12 +39,24 @@ def set_score():
         success = service.set_score(user_id, article_id, score)
 
         if not success:
-            return jsonify({'error': 'Failed to set score'}), 500
+            return jsonify({
+                'code': 1,
+                'message': 'Failed to set score',
+                'data': None
+            }), 500
 
-        return jsonify({'message': 'Score set successfully'}), 200
+        return jsonify({
+            'code': 0,
+            'message': 'Score set successfully',
+            'data': {}
+        }), 200
 
     except Exception as e:
-        return jsonify({'error': str(e)}), 500
+        return jsonify({
+            'code': 1,
+            'message': str(e),
+            'data': None
+        }), 500
 
 @article_score_bp.route('/get_average_score/<int:article_id>', methods=['GET'])
 def get_average_score(article_id):
@@ -50,10 +70,24 @@ def get_average_score(article_id):
         # Get average score
         average_score = service.get_average_score(article_id)
 
-        return jsonify({'average_score': average_score}), 200
+        # 获取评分人数
+        rating_count = ArticleScore.query.filter_by(article_id=article_id).count()
+
+        return jsonify({
+            'code': 0,
+            'message': 'Average score retrieved successfully',
+            'data': {
+                'average_score': average_score,
+                'rating_count': rating_count
+            }
+        }), 200
 
     except Exception as e:
-        return jsonify({'error': str(e)}), 500
+        return jsonify({
+            'code': 1,
+            'message': str(e),
+            'data': None
+        }), 500
 
 @article_score_bp.route('/get_all_scores/<int:article_id>', methods=['GET'])
 def get_all_scores(article_id):
