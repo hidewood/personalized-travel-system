@@ -179,3 +179,22 @@ def get_user_comments(user_id):
 
     except Exception as e:
         return error(str(e))
+
+@article_comment_bp.route('/count/<int:article_id>', methods=['GET'])
+def get_comment_count(article_id):
+    """
+    Get the number of comments for an article
+    """
+    try:
+        # Check if article exists
+        article = Article.query.get(article_id)
+        if not article:
+            return error('Article not found', 404)
+
+        # Get comment count
+        count = ArticleComment.query.filter_by(article_id=article_id).count()
+
+        return success({'count': count}, 'Comment count retrieved successfully')
+
+    except Exception as e:
+        return error(str(e))

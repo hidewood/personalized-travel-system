@@ -19,93 +19,207 @@
       </div>
 
       <div v-else class="diary-content">
-        <div class="diary-header">
-          <h1>{{ diary.title }}</h1>
+        <!-- 封面图 -->
+        <div class="diary-cover" v-if="diary.image_url">
+          <el-image
+            :src="getFullImageUrl(diary.image_url)"
+            fit="cover"
+            class="cover-image"
+          >
+            <template #error>
+              <div class="image-error">
+                <el-icon><PictureFilled /></el-icon>
+              </div>
+            </template>
+          </el-image>
+          <div class="cover-overlay">
+            <h1 class="cover-title">{{ diary.title }}</h1>
+          </div>
+        </div>
+
+        <div class="diary-header" :class="{'no-cover': !diary.image_url}">
+          <h1 v-if="!diary.image_url">{{ diary.title }}</h1>
           <div class="diary-meta">
-            <span class="author">
-              <el-icon><User /></el-icon> {{ diary.username }}
-            </span>
-            <span class="date">
-              <el-icon><Calendar /></el-icon> {{ formatDate(diary.created_at) }}
-            </span>
-            <span class="views">
-              <el-icon><View /></el-icon> {{ diary.popularity || 0 }} 阅读
-            </span>
+            <div class="author-info">
+              <el-avatar :size="40" :src="diary.author?.avatar || 'https://cube.elemecdn.com/3/7c/3ea6beec64369c2642b92c6726f1epng.png'"></el-avatar>
+              <div class="author-details">
+                <span class="author-name">{{ diary.username }}</span>
+                <span class="publish-date">{{ formatDate(diary.created_at) }}</span>
+              </div>
+            </div>
+            <div class="diary-stats">
+              <span class="stat-item">
+                <el-icon><View /></el-icon> {{ diary.popularity || 0 }} 阅读
+              </span>
+              <span class="stat-item">
+                <el-icon :class="{ 'liked-icon': isLiked }"><ThumbUp /></el-icon> {{ likeCount || 0 }} 点赞
+              </span>
+              <span class="stat-item">
+                <el-icon :class="{ 'favorited-icon': isFavorited }"><Collection /></el-icon> {{ favoriteCount || 0 }} 收藏
+              </span>
+            </div>
           </div>
         </div>
 
         <div class="diary-body">
-          <div class="location-info" v-if="diary.location_name">
-            <h3>
-              <el-icon><Location /></el-icon>
-              {{ diary.location_name }}
-            </h3>
-            <p class="location-desc">{{ diary.location && diary.location.description || '暂无地点描述' }}</p>
+          <!-- 日记内容区域 -->
+          <div class="content-container">
+            <div class="content-header">
+              <div class="content-icon">
+                <el-icon><i class="el-icon-document"></i></el-icon>
+              </div>
+              <h2 class="content-title">日记内容</h2>
+            </div>
+            <div class="content-wrapper">
+              <div class="content-card">
+                <div class="diary-date">
+                  <div class="date-icon">
+                    <el-icon><i class="el-icon-date"></i></el-icon>
+                  </div>
+                  <span>{{ formatDate(diary.created_at) }}</span>
+                </div>
+                <div class="content-divider"></div>
+                <div class="content" v-html="diary.content"></div>
+                <div class="content-tags" v-if="diary.tags && diary.tags.length">
+                  <div class="tag-icon">
+                    <el-icon><i class="el-icon-collection-tag"></i></el-icon>
+                  </div>
+                  <div class="tags-list">
+                    <el-tag v-for="(tag, index) in diary.tags" :key="index" size="small" effect="plain" class="diary-tag">
+                      {{ tag }}
+                    </el-tag>
+                  </div>
+                </div>
+              </div>
+            </div>
           </div>
-
-          <div class="content" v-html="diary.content"></div>
 
           <!-- 图片展示区域 -->
           <div class="media-section" v-if="diary.image_url">
-            <h3>图片展示</h3>
-            <div class="images">
-              <el-image
-                :src="getFullImageUrl(diary.image_url)"
-                :preview-src-list="[getFullImageUrl(diary.image_url)]"
-              >
-                <template #error>
-                  <div class="image-error">
-                    <el-icon><PictureFilled /></el-icon>
-                  </div>
-                </template>
-              </el-image>
+            <div class="section-header">
+              <div class="section-icon photo-icon">
+                <el-icon><PictureFilled /></el-icon>
+              </div>
+              <h2 class="section-title">图片展示</h2>
+            </div>
+            <div class="media-card">
+              <div class="images">
+                <el-image
+                  :src="getFullImageUrl(diary.image_url)"
+                  :preview-src-list="[getFullImageUrl(diary.image_url)]"
+                  class="detail-image"
+                >
+                  <template #error>
+                    <div class="image-error">
+                      <el-icon><PictureFilled /></el-icon>
+                    </div>
+                  </template>
+                </el-image>
+              </div>
             </div>
           </div>
 
           <!-- 视频展示区域 -->
           <div class="media-section" v-if="diary.video_url">
-            <h3>视频展示</h3>
-            <div class="video-container">
-              <video controls class="diary-video" :src="getFullImageUrl(diary.video_url)">
-                您的浏览器不支持视频播放
-              </video>
+            <div class="section-header">
+              <div class="section-icon video-icon">
+                <el-icon><i class="el-icon-video-camera"></i></el-icon>
+                <div class="camera-lens"></div>
+              </div>
+              <h2 class="section-title">视频展示</h2>
+            </div>
+            <div class="media-card">
+              <div class="video-container">
+                <video controls class="diary-video" :src="getFullImageUrl(diary.video_url)">
+                  您的浏览器不支持视频播放
+                </video>
+              </div>
             </div>
           </div>
         </div>
 
         <div class="diary-footer">
-          <!-- 评分显示 -->
-          <div class="rating-display">
-            <h3>评分</h3>
-            <div class="rating-info">
-              <el-rate
-                v-model="diary.avgRating"
-                disabled
-                show-score
-                text-color="#ff9900"
-                score-template="{value}"
-              ></el-rate>
-              <span class="rating-count">{{ diary.ratingCount || 0 }} 人评分</span>
+          <!-- 互动区域 -->
+          <div class="interaction-area">
+            <!-- 评分显示 -->
+            <div class="rating-display">
+              <h3>评分</h3>
+              <div class="rating-info">
+                <el-rate
+                  v-model="diary.avgRating"
+                  disabled
+                  show-score
+                  text-color="#ff9900"
+                  score-template="{value}"
+                  :score-format="formatRatingScore"
+                ></el-rate>
+                <span class="rating-count">{{ diary.ratingCount || 0 }} 人评分</span>
+                <el-button type="primary" size="small" @click="ratingDialogVisible = true" class="rating-button">
+                  <el-icon><StarFilled /></el-icon> 我要评分
+                </el-button>
+              </div>
+            </div>
+
+            <!-- 点赞和收藏按钮 -->
+            <div class="interaction-buttons">
+              <el-button
+                type="primary"
+                :plain="!isLiked"
+                @click="handleLike"
+                class="interaction-button"
+              >
+                <div class="button-thumb-up">
+                  <div class="better-thumb-up-small" :class="{ 'liked': isLiked }">
+                    <svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M14 9V5a3 3 0 0 0-3-3l-4 9v11h11.28a2 2 0 0 0 2-1.7l1.38-9a2 2 0 0 0-2-2.3zM7 22H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3"></path>
+                    </svg>
+                  </div>
+                  <span>{{ isLiked ? '已点赞' : '点赞' }}</span>
+                </div>
+              </el-button>
+
+              <el-button
+                type="warning"
+                :plain="!isFavorited"
+                @click="handleFavorite"
+                class="interaction-button"
+              >
+                <el-icon :class="{ 'favorited-icon': isFavorited }"><Collection /></el-icon>
+                {{ isFavorited ? '已收藏' : '收藏' }}
+              </el-button>
             </div>
           </div>
 
+          <!-- 统计信息显示 -->
           <div class="actions">
-            <el-button type="text" @click="handleLike" class="action-button">
-              <el-icon :class="{ 'liked-icon': isLiked }"><ThumbUp /></el-icon>
+            <div class="action-item" @click="handleLike">
+              <div class="action-icon-wrapper thumb-up-wrapper" :class="{ 'liked-wrapper': isLiked }">
+                <div class="better-thumb-up" :class="{ 'liked': isLiked }">
+                  <svg viewBox="0 0 24 24" width="24" height="24" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M14 9V5a3 3 0 0 0-3-3l-4 9v11h11.28a2 2 0 0 0 2-1.7l1.38-9a2 2 0 0 0-2-2.3zM7 22H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3"></path>
+                  </svg>
+                </div>
+              </div>
               <span class="action-text">{{ likeCount || 0 }} 点赞</span>
-            </el-button>
-            <el-button type="text" @click="focusComment" class="action-button">
-              <el-icon><ChatDotRound /></el-icon>
+            </div>
+            <div class="action-item" @click="focusComment">
+              <div class="action-icon-wrapper">
+                <el-icon><ChatDotRound /></el-icon>
+              </div>
               <span class="action-text">{{ diary.comments && diary.comments.length || 0 }} 评论</span>
-            </el-button>
-            <el-button type="text" @click="handleFavorite" class="action-button">
-              <el-icon :class="{ 'favorited-icon': isFavorited }"><Collection /></el-icon>
-              <span class="action-text">{{ favoriteCount || 0 }} {{ isFavorited ? '已收藏' : '收藏' }}</span>
-            </el-button>
-            <el-button type="text" @click="ratingDialogVisible = true" class="action-button">
-              <el-icon><StarFilled /></el-icon>
-              <span class="action-text">评分</span>
-            </el-button>
+            </div>
+            <div class="action-item" @click="handleFavorite">
+              <div class="action-icon-wrapper">
+                <el-icon :class="{ 'favorited-icon': isFavorited }"><Collection /></el-icon>
+              </div>
+              <span class="action-text">{{ favoriteCount || 0 }} 收藏</span>
+            </div>
+            <div class="action-item">
+              <div class="action-icon-wrapper">
+                <el-icon><View /></el-icon>
+              </div>
+              <span class="action-text">{{ diary.popularity || 0 }} 浏览</span>
+            </div>
           </div>
 
           <div class="comments-section">
@@ -182,7 +296,7 @@
 import { ref, onMounted, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { ElMessage } from 'element-plus';
-import { ArrowLeft, User, Calendar, View, Location, ChatDotRound, Collection, StarFilled, PictureFilled, ThumbUp } from '@element-plus/icons-vue';
+import { ArrowLeft, View, ChatDotRound, Collection, StarFilled, PictureFilled, ThumbUp } from '@element-plus/icons-vue';
 import axios from 'axios';
 import { getCurrentUser } from '@/api/auth';
 import { article as articleApi } from '@/api/articles';
@@ -234,6 +348,11 @@ const formatDate = (date) => {
   if (!date) return '';
   const d = new Date(date);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+
+// 格式化评分，保留一位小数
+const formatRatingScore = (value) => {
+  return value.toFixed(1);
 };
 
 // 处理图片和视频URL
@@ -297,8 +416,38 @@ const fetchDiaryDetail = async () => {
         diary.value.content = diary.value.description || '暂无内容';
       }
 
+      // 初始化点赞数和收藏数
+      if (diary.value.likes_count !== undefined) {
+        likeCount.value = Number(diary.value.likes_count);
+        console.log('从API响应初始化点赞数:', likeCount.value);
+      }
+
+      if (diary.value.favorites_count !== undefined) {
+        favoriteCount.value = Number(diary.value.favorites_count);
+        console.log('从API响应初始化收藏数:', favoriteCount.value);
+      }
+
       // 依次执行后续操作，避免并发请求可能导致的问题
       try {
+        // 获取最新的点赞数和收藏数
+        const [likeResponse, favoriteResponse] = await Promise.all([
+          axios.get(`http://localhost:5000/api/article_like/count/${diaryId}`),
+          axios.get(`http://localhost:5000/api/favorites/count/${diaryId}`)
+        ]);
+
+        if (likeResponse.data && likeResponse.data.code === 0) {
+          likeCount.value = Number(likeResponse.data.data.like_count);
+          console.log('更新点赞数:', likeCount.value);
+        }
+
+        if (favoriteResponse.data && favoriteResponse.data.code === 0) {
+          favoriteCount.value = Number(favoriteResponse.data.data.count);
+          console.log('更新收藏数:', favoriteCount.value);
+        }
+
+        // 获取平均评分和评分人数（这会确保评分数据正确加载）
+        await fetchAverageRating();
+
         // 检查是否已收藏
         await checkIfFavorited();
 
@@ -313,9 +462,6 @@ const fetchDiaryDetail = async () => {
 
         // 检查是否已点赞
         await checkIfLiked();
-
-        // 获取点赞数
-        await fetchLikeCount();
       } catch (subError) {
         console.error('获取附加信息失败:', subError);
         // 继续显示主要内容，不影响页面渲染
@@ -445,13 +591,77 @@ const fetchAverageRating = async () => {
     console.log('平均评分响应:', response);
 
     if (response.data && response.data.code === 0 && response.data.data) {
+      // 保存原始值用于日志
+      const oldAvgRating = diary.value.avgRating;
+      const oldRatingCount = diary.value.ratingCount;
+
+      // 更新值
       diary.value.avgRating = response.data.data.average_score || 0;
       diary.value.ratingCount = response.data.data.rating_count || 0;
-      console.log('更新平均评分为:', diary.value.avgRating, '评分人数:', diary.value.ratingCount);
+
+      console.log('更新平均评分: 从', oldAvgRating, '到', diary.value.avgRating);
+      console.log('更新评分人数: 从', oldRatingCount, '到', diary.value.ratingCount);
+
+      // 如果评分为0但评分人数不为0，可能是后端计算错误，尝试手动计算
+      if (diary.value.avgRating === 0 && diary.value.ratingCount > 0) {
+        console.warn('检测到可能的评分计算错误：评分为0但评分人数不为0');
+
+        // 尝试获取所有评分并手动计算平均值
+        try {
+          const allScoresResponse = await axios.get(`http://localhost:5000/api/article_score/get_all_scores/${diary.value.article_id}`);
+          if (allScoresResponse.data && allScoresResponse.data.code === 0 && allScoresResponse.data.data && allScoresResponse.data.data.scores) {
+            const scores = allScoresResponse.data.data.scores;
+            if (scores.length > 0) {
+              const totalScore = scores.reduce((sum, score) => sum + score.score, 0);
+              const calculatedAvg = parseFloat((totalScore / scores.length).toFixed(1));
+              console.log('手动计算的平均评分:', calculatedAvg, '基于', scores.length, '个评分');
+              diary.value.avgRating = calculatedAvg;
+
+              // 确保评分人数与实际评分数量一致
+              diary.value.ratingCount = scores.length;
+              console.log('更新评分人数为实际评分数量:', diary.value.ratingCount);
+            }
+          }
+        } catch (err) {
+          console.error('手动计算平均评分失败:', err);
+        }
+      }
+    } else {
+      // 如果API没有返回有效数据，尝试获取所有评分并手动计算
+      try {
+        const allScoresResponse = await axios.get(`http://localhost:5000/api/article_score/get_all_scores/${diary.value.article_id}`);
+        if (allScoresResponse.data && allScoresResponse.data.code === 0 && allScoresResponse.data.data && allScoresResponse.data.data.scores) {
+          const scores = allScoresResponse.data.data.scores;
+          if (scores.length > 0) {
+            const totalScore = scores.reduce((sum, score) => sum + score.score, 0);
+            const calculatedAvg = parseFloat((totalScore / scores.length).toFixed(1));
+            console.log('API返回无效数据，手动计算的平均评分:', calculatedAvg, '基于', scores.length, '个评分');
+            diary.value.avgRating = calculatedAvg;
+            diary.value.ratingCount = scores.length;
+          }
+        }
+      } catch (err) {
+        console.error('手动计算平均评分失败:', err);
+      }
     }
   } catch (error) {
     console.error('获取平均评分失败:', error);
-    // 继续执行，不影响页面渲染
+    // 尝试获取所有评分并手动计算
+    try {
+      const allScoresResponse = await axios.get(`http://localhost:5000/api/article_score/get_all_scores/${diary.value.article_id}`);
+      if (allScoresResponse.data && allScoresResponse.data.code === 0 && allScoresResponse.data.data && allScoresResponse.data.data.scores) {
+        const scores = allScoresResponse.data.data.scores;
+        if (scores.length > 0) {
+          const totalScore = scores.reduce((sum, score) => sum + score.score, 0);
+          const calculatedAvg = parseFloat((totalScore / scores.length).toFixed(1));
+          console.log('API调用失败，手动计算的平均评分:', calculatedAvg, '基于', scores.length, '个评分');
+          diary.value.avgRating = calculatedAvg;
+          diary.value.ratingCount = scores.length;
+        }
+      }
+    } catch (err) {
+      console.error('手动计算平均评分失败:', err);
+    }
   }
 };
 
@@ -625,10 +835,11 @@ const handleLike = async () => {
       return;
     }
 
-    console.log('点赞操作 - 用户ID:', userId, '文章ID:', articleId);
+    console.log('点赞操作 - 用户ID:', userId, '文章ID:', articleId, '当前点赞数:', likeCount.value);
 
     // 保存当前点赞状态，用于在API调用失败时恢复
     const originalLikeStatus = isLiked.value;
+    const originalLikeCount = likeCount.value;
 
     // 更新UI前先确定要执行的操作
     const willLike = !isLiked.value;
@@ -636,7 +847,13 @@ const handleLike = async () => {
     try {
       // 更新UI状态
       isLiked.value = willLike;
-      likeCount.value = likeCount.value + (willLike ? 1 : -1);
+
+      // 如果当前点赞数是有效数字，则更新UI
+      if (!isNaN(likeCount.value)) {
+        likeCount.value = Math.max(0, likeCount.value + (willLike ? 1 : -1));
+      }
+
+      console.log('UI更新 - 新的点赞状态:', isLiked.value, '新的点赞数:', likeCount.value);
 
       // 使用axios直接调用API
       const url = willLike
@@ -651,24 +868,44 @@ const handleLike = async () => {
       console.log('点赞操作响应:', response);
 
       if (response.data && response.data.code === 0) {
-        // 更新点赞数
-        likeCount.value = response.data.data.like_count;
+        // 从API响应更新点赞数
+        if (response.data.data && response.data.data.like_count !== undefined) {
+          const apiLikeCount = Number(response.data.data.like_count);
+          if (!isNaN(apiLikeCount)) {
+            likeCount.value = apiLikeCount;
+            console.log('从API更新点赞数:', likeCount.value);
+          }
+        }
+
         ElMessage({
           message: willLike ? '点赞成功' : '已取消点赞',
           type: willLike ? 'success' : 'info',
           duration: 1500
         });
+
+        // 再次获取最新的点赞数，确保UI显示正确
+        setTimeout(async () => {
+          try {
+            const refreshResponse = await axios.get(`http://localhost:5000/api/article_like/count/${articleId}`);
+            if (refreshResponse.data && refreshResponse.data.code === 0) {
+              likeCount.value = Number(refreshResponse.data.data.like_count);
+              console.log('刷新点赞数:', likeCount.value);
+            }
+          } catch (refreshError) {
+            console.error('刷新点赞数失败:', refreshError);
+          }
+        }, 500);
       } else {
         // 如果API调用失败，回滚UI更改
         isLiked.value = originalLikeStatus;
-        likeCount.value = likeCount.value + (isLiked.value ? 1 : -1);
+        likeCount.value = originalLikeCount;
         ElMessage.error(response.data?.message || '点赞操作失败');
       }
     } catch (apiError) {
       console.error('API调用失败:', apiError);
       // 如果API调用失败，回滚UI更改
       isLiked.value = originalLikeStatus;
-      likeCount.value = likeCount.value + (isLiked.value ? 1 : -1);
+      likeCount.value = originalLikeCount;
       ElMessage.error(willLike ? '点赞失败' : '取消点赞失败');
     }
   } catch (error) {
@@ -1142,8 +1379,23 @@ const submitRating = async () => {
       console.log('评分提交响应:', response);
 
       if (response.data && response.data.code === 0) {
-        // 获取最新的平均评分和评分人数
+        // 不立即更新UI，而是先获取最新的评分数据
+        console.log('评分提交成功，获取最新评分数据');
+
+        // 关闭评分对话框
+        ratingDialogVisible.value = false;
+
+        // 显示成功消息
+        ElMessage({
+          type: 'success',
+          message: '评分提交成功，感谢您的反馈！',
+          duration: 2000
+        });
+
+        // 立即获取最新的评分数据
         await fetchAverageRating();
+
+        console.log('UI更新 - 新的平均评分:', diary.value.avgRating, '评分人数:', diary.value.ratingCount);
 
         // 保存评分到本地存储，以便在页面刷新后仍能显示
         try {
@@ -1160,16 +1412,6 @@ const submitRating = async () => {
         } catch (err) {
           console.error('保存评分到本地存储失败:', err);
         }
-
-        // 使用Element Plus的正确方式显示成功消息
-        ElMessage({
-          type: 'success',
-          message: '评分提交成功，感谢您的反馈！',
-          duration: 2000
-        });
-
-        // 关闭评分对话框
-        ratingDialogVisible.value = false;
       } else {
         // 如果API调用失败，回滚UI更改
         userRating.value = originalRating;
@@ -1241,81 +1483,647 @@ onMounted(() => {
 
 <style scoped>
 .diary-detail {
-  padding: 20px 0;
+  padding: 0;
+  background-color: #f9f9f9;
+  min-height: 100vh;
+  font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, 'Helvetica Neue', sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  animation: fadeIn 0.6s ease-out;
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes floatUp {
+  0% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-5px);
+  }
+  100% {
+    transform: translateY(0);
+  }
+}
+
+@keyframes pulse {
+  0% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.02);
+  }
+  100% {
+    transform: scale(1);
+  }
 }
 
 .container {
-  max-width: 800px;
+  max-width: 900px;
   margin: 0 auto;
   background: #fff;
-  border-radius: 8px;
-  box-shadow: 0 2px 12px 0 rgba(0, 0, 0, 0.1);
-  padding: 20px;
+  border-radius: 0;
+  box-shadow: 0 2px 20px 0 rgba(0, 0, 0, 0.1);
+  padding: 0;
+  overflow: hidden;
 }
 
 .back-button {
-  margin-bottom: 20px;
+  position: fixed;
+  top: 20px;
+  left: 20px;
+  z-index: 100;
   cursor: pointer;
-  display: inline-block;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  background-color: rgba(255, 255, 255, 0.9);
+  border-radius: 50%;
   color: #409EFF;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.1);
+  transition: all 0.3s ease;
 }
 
+.back-button:hover {
+  transform: scale(1.1);
+  background-color: #409EFF;
+  color: white;
+}
+
+/* 封面图样式 */
+.diary-cover {
+  position: relative;
+  width: 100%;
+  height: 400px;
+  overflow: hidden;
+}
+
+.cover-image {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.cover-overlay {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  background: linear-gradient(to top, rgba(0,0,0,0.8), transparent);
+  padding: 30px 40px;
+  color: white;
+}
+
+.cover-title {
+  margin: 0;
+  font-size: 32px;
+  font-weight: 700;
+  text-shadow: 0 2px 4px rgba(0,0,0,0.5);
+}
+
+/* 日记头部样式 */
 .diary-header {
-  margin-bottom: 20px;
+  margin: 0;
+  padding: 30px 40px;
   border-bottom: 1px solid #eee;
-  padding-bottom: 15px;
+}
+
+.diary-header.no-cover {
+  padding-top: 60px;
 }
 
 .diary-header h1 {
   margin-top: 0;
-  margin-bottom: 10px;
-  font-size: 24px;
-}
-
-.diary-meta {
-  color: #909399;
-  font-size: 14px;
-}
-
-.diary-meta span {
-  margin-right: 15px;
-}
-
-.location-info {
-  background: #f5f7fa;
-  padding: 15px;
-  border-radius: 4px;
   margin-bottom: 20px;
-}
-
-.location-info h3 {
-  margin-top: 0;
-  margin-bottom: 10px;
+  font-size: 28px;
   color: #303133;
 }
 
-.location-desc {
+.diary-meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 20px;
+}
+
+.author-info {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.author-details {
+  display: flex;
+  flex-direction: column;
+}
+
+.author-name {
+  font-weight: 600;
+  color: #303133;
+  font-size: 16px;
+}
+
+.publish-date {
+  color: #909399;
+  font-size: 14px;
+  margin-top: 4px;
+}
+
+.diary-stats {
+  display: flex;
+  gap: 15px;
+}
+
+.stat-item {
+  display: flex;
+  align-items: center;
+  gap: 5px;
   color: #606266;
+  font-size: 14px;
+}
+
+/* 日记内容样式 */
+.diary-body {
+  padding: 0 40px;
+  margin-top: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 30px;
+}
+
+/* 内容区域样式 */
+.content-container {
+  display: flex;
+  flex-direction: column;
+  background-color: #ffffff;
+  border-radius: 16px;
+  overflow: hidden;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.02);
+  transition: all 0.4s cubic-bezier(0.165, 0.84, 0.44, 1);
+  margin-bottom: 30px;
+  border: none;
+  position: relative;
+  animation: fadeIn 0.6s ease-out;
+  animation-fill-mode: both;
+  animation-delay: 0.1s;
+}
+
+.content-container:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.04);
+}
+
+.content-container::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  box-shadow: 0 5px 15px rgba(0, 0, 0, 0.1);
+  opacity: 0;
+  transition: opacity 0.4s cubic-bezier(0.165, 0.84, 0.44, 1);
+  border-radius: 16px;
+  z-index: -1;
+}
+
+.content-container:hover::after {
+  opacity: 1;
+}
+
+.content-header, .section-header {
+  display: flex;
+  align-items: center;
+  padding: 24px 28px;
+  background: linear-gradient(to bottom, #ffffff, #fafafa);
+  color: #42b983;
+  border-bottom: none;
+  position: relative;
+  margin-bottom: 5px;
+}
+
+.content-header::after, .section-header::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: 28px;
+  right: 28px;
+  height: 1px;
+  background-color: #f0f0f0;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.02);
+}
+
+.content-icon, .section-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  background-color: transparent;
+  margin-right: 16px;
+  font-size: 20px;
+  color: #42b983;
+  opacity: 0.9;
+  transition: transform 0.3s ease;
+  position: relative;
+}
+
+.content-icon::before {
+  content: '';
+  position: absolute;
+  width: 28px;
+  height: 34px;
+  background-color: #f0f9f6;
+  border-radius: 4px;
+  border-left: 3px solid #42b983;
+  z-index: -1;
+  transform: rotate(-5deg);
+  box-shadow: 1px 1px 4px rgba(0, 0, 0, 0.12);
+}
+
+.content-icon::after {
+  content: '';
+  position: absolute;
+  width: 24px;
+  height: 4px;
+  background-color: #42b983;
+  opacity: 0.3;
+  border-radius: 2px;
+  bottom: -3px;
+  left: 6px;
+  transform: rotate(-5deg);
+}
+
+.content-container:hover .content-icon {
+  transform: rotate(5deg) scale(1.1);
+}
+
+.content-container:hover .content-icon::before {
+  transform: rotate(-10deg);
+  background-color: #e6f7f1;
+}
+
+.content-title, .section-title {
+  font-size: 19px;
+  font-weight: 600;
+  margin: 0;
+  letter-spacing: 0.3px;
+  color: #262626;
+  font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, 'Helvetica Neue', sans-serif;
+  padding: 3px 0;
+}
+
+.content-wrapper {
+  padding: 0;
   margin: 0;
 }
 
+.content-card {
+  background-color: #fff;
+  padding: 24px;
+  transition: all 0.3s ease;
+}
+
+.diary-date {
+  display: flex;
+  align-items: center;
+  margin-bottom: 16px;
+  color: #bfbfbf;
+  font-size: 12px;
+  font-weight: 400;
+  font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, 'Helvetica Neue', sans-serif;
+  transition: all 0.3s ease;
+  opacity: 0.8;
+}
+
+.content-container:hover .diary-date {
+  opacity: 1;
+}
+
+.date-icon {
+  margin-right: 6px;
+  color: #bfbfbf;
+  font-size: 14px;
+  transition: transform 0.3s ease;
+}
+
+.content-container:hover .date-icon {
+  transform: translateX(-2px);
+}
+
+.content-divider {
+  display: none;
+}
+
 .content {
-  line-height: 1.6;
-  margin-bottom: 20px;
+  line-height: 1.8;
+  font-size: 15px;
+  color: #434343;
+  white-space: pre-wrap;
+  font-weight: 400;
+  letter-spacing: 0.2px;
+  font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, 'Helvetica Neue', sans-serif;
+  transition: color 0.3s ease;
+}
+
+.content-container:hover .content {
+  color: #262626;
+}
+
+.content p {
+  margin-bottom: 16px;
+  transition: transform 0.3s ease;
+  transform-origin: left center;
+  animation: fadeIn 0.5s ease-out;
+  animation-fill-mode: both;
+}
+
+.content p:nth-child(1) {
+  animation-delay: 0.2s;
+}
+
+.content p:nth-child(2) {
+  animation-delay: 0.3s;
+}
+
+.content p:nth-child(3) {
+  animation-delay: 0.4s;
+}
+
+.content p:nth-child(4) {
+  animation-delay: 0.5s;
+}
+
+.content p:nth-child(5) {
+  animation-delay: 0.6s;
+}
+
+.content p:hover {
+  transform: translateX(2px);
+}
+
+.content-tags {
+  display: flex;
+  align-items: center;
+  margin-top: 24px;
+  flex-wrap: wrap;
+  padding-top: 16px;
+  border-top: 1px solid #f5f5f5;
+  transition: all 0.3s ease;
+}
+
+.content-container:hover .content-tags {
+  border-color: #e6f7ff;
+}
+
+.tag-icon {
+  margin-right: 8px;
+  color: #bfbfbf;
+  font-size: 14px;
+  transition: transform 0.3s ease;
+}
+
+.content-container:hover .tag-icon {
+  transform: rotate(15deg);
+  color: #42b983;
+}
+
+.tags-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.diary-tag {
+  transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+  background-color: #f9f9f9 !important;
+  border-color: transparent !important;
+  color: #8c8c8c !important;
+  font-size: 12px !important;
+  height: 24px !important;
+  line-height: 22px !important;
+  padding: 0 12px !important;
+  border-radius: 12px !important;
+  font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, 'Helvetica Neue', sans-serif !important;
+  font-weight: 400 !important;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.02) !important;
+}
+
+.diary-tag:hover {
+  background-color: #e6f7ff !important;
+  color: #1890ff !important;
+  border-color: transparent !important;
+  transform: translateY(-3px) scale(1.05);
+  box-shadow: 0 3px 6px rgba(24, 144, 255, 0.1) !important;
+}
+
+/* 位置信息样式 */
+.location-info {
+  display: flex;
+  align-items: center;
+  margin-top: 20px;
+  padding: 12px 15px;
+  background-color: #f0f9ff;
+  border-radius: 8px;
+  border-left: 4px solid #1890ff;
+}
+
+.location-icon {
+  font-size: 20px;
+  color: #1890ff;
+  margin-right: 10px;
+}
+
+/* 媒体区域样式 */
+.media-section {
+  display: flex;
+  flex-direction: column;
+  background-color: #ffffff;
+  border-radius: 16px;
+  overflow: hidden;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.02);
+  margin: 0 0 30px 0;
+  transition: all 0.4s cubic-bezier(0.165, 0.84, 0.44, 1);
+  border: none;
+  position: relative;
+  animation: fadeIn 0.6s ease-out;
+  animation-fill-mode: both;
+  animation-delay: 0.2s;
+}
+
+.media-section:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.04);
+}
+
+.media-section::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  box-shadow: 0 5px 15px rgba(0, 0, 0, 0.1);
+  opacity: 0;
+  transition: opacity 0.4s cubic-bezier(0.165, 0.84, 0.44, 1);
+  border-radius: 16px;
+  z-index: -1;
+}
+
+.media-section:hover::after {
+  opacity: 1;
+}
+
+.section-header {
+  background: #ffffff;
+  color: #1890ff;
+  border-bottom: none;
+  padding: 16px 20px;
+  position: relative;
+}
+
+.section-header::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: 20px;
+  right: 20px;
+  height: 1px;
+  background-color: #f5f5f5;
+}
+
+.section-icon.video-icon::before {
+  content: '';
+  position: absolute;
+  width: 28px;
+  height: 20px;
+  background-color: #e6f7ff;
+  border-radius: 4px;
+  border: 1.5px solid #1890ff;
+  z-index: -1;
+  box-shadow: 0 2px 4px rgba(24, 144, 255, 0.1);
+}
+
+.section-icon.video-icon::after {
+  content: '';
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  background-color: #1890ff;
+  border-radius: 50%;
+  top: 9px;
+  left: 9px;
+  box-shadow: 0 0 0 3px rgba(24, 144, 255, 0.2);
+}
+
+.section-icon.video-icon .camera-lens {
+  position: absolute;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background-color: #fff;
+  top: 11px;
+  left: 11px;
+}
+
+.section-icon.photo-icon::before {
+  content: '';
+  position: absolute;
+  width: 30px;
+  height: 24px;
+  background-color: #e6f7ff;
+  border-radius: 4px;
+  border: 1.5px solid #1890ff;
+  z-index: -1;
+  box-shadow: 0 2px 4px rgba(24, 144, 255, 0.1);
+}
+
+.section-icon.photo-icon::after {
+  content: '';
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  border: 2.5px solid #1890ff;
+  border-radius: 50%;
+  top: 6px;
+  left: 14px;
+  box-shadow: inset 0 0 2px rgba(24, 144, 255, 0.5);
+}
+
+.media-section:hover .section-icon {
+  transform: rotate(5deg) scale(1.1);
+}
+
+.media-section:hover .section-icon.video-icon::before,
+.media-section:hover .section-icon.photo-icon::before {
+  background-color: #d4edff;
+}
+
+.media-card {
+  background-color: #fff;
+  padding: 20px;
 }
 
 .images {
   display: flex;
   flex-wrap: wrap;
-  gap: 10px;
-  margin-bottom: 20px;
+  gap: 20px;
+  perspective: 1000px;
+  padding: 5px;
 }
 
-.images .el-image {
-  width: 200px;
-  height: 150px;
-  border-radius: 4px;
-  overflow: hidden;
+.detail-image {
+  width: 100%;
+  max-height: 550px;
+  object-fit: contain;
+  border-radius: 10px;
+  transition: all 0.4s cubic-bezier(0.165, 0.84, 0.44, 1);
+  border: none;
+  filter: saturate(1.02);
+  transform-origin: center center;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
+  animation: fadeIn 0.8s ease-out;
+  animation-fill-mode: both;
+  margin-bottom: 5px;
+}
+
+/* 为多张图片添加交错动画效果 */
+.images > :nth-child(1) .detail-image {
+  animation-delay: 0.3s;
+}
+
+.images > :nth-child(2) .detail-image {
+  animation-delay: 0.4s;
+}
+
+.images > :nth-child(3) .detail-image {
+  animation-delay: 0.5s;
+}
+
+.images > :nth-child(4) .detail-image {
+  animation-delay: 0.6s;
+}
+
+.images > :nth-child(5) .detail-image {
+  animation-delay: 0.7s;
+}
+
+.detail-image:hover {
+  transform: scale(1.01) translateY(-5px);
+  filter: saturate(1.05) contrast(1.02);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.08);
 }
 
 .image-error {
@@ -1323,97 +2131,229 @@ onMounted(() => {
   justify-content: center;
   align-items: center;
   width: 100%;
-  height: 100%;
-  background: #f5f7fa;
-  color: #909399;
+  height: 180px;
+  background: #fafafa;
+  color: #d9d9d9;
+  font-size: 13px;
+  border-radius: 8px;
+  border: 1px dashed #f0f0f0;
+  font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, 'Helvetica Neue', sans-serif;
+  transition: all 0.3s ease;
+}
+
+.image-error:hover {
+  background: #f5f5f5;
+  border-color: #e6f7ff;
 }
 
 .diary-footer {
   margin-top: 30px;
 }
 
+.interaction-area {
+  margin: 0;
+  padding: 30px 40px;
+  background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%);
+  border-bottom: 1px solid #dee2e6;
+}
+
+.interaction-buttons {
+  display: flex;
+  gap: 20px;
+  margin-top: 20px;
+  justify-content: center;
+}
+
+.interaction-button {
+  min-width: 120px;
+  transition: all 0.3s;
+  border-radius: 50px;
+  padding: 12px 25px;
+  font-weight: 600;
+  box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+}
+
+.interaction-button:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 12px rgba(0, 0, 0, 0.15);
+}
+
+.interaction-button .el-icon {
+  margin-right: 8px;
+  font-size: 18px;
+}
+
+.button-thumb-up {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.button-thumb-up span {
+  margin-left: 5px;
+}
+
+/* 按钮中的大拇指图标 */
+.thumb-up-icon-small {
+  position: relative;
+  width: 16px;
+  height: 16px;
+  display: inline-block;
+  margin-right: 5px;
+  transform: scale(1);
+  transition: transform 0.3s ease;
+}
+
+.thumb-up-icon-small.liked {
+  transform: scale(1.2);
+}
+
+.thumb-small {
+  position: absolute;
+  width: 6px;
+  height: 12px;
+  background-color: currentColor;
+  border-radius: 2px;
+  bottom: 0;
+  left: 5px;
+  transition: all 0.3s ease;
+}
+
+.thumb-end-small {
+  position: absolute;
+  width: 12px;
+  height: 6px;
+  background-color: currentColor;
+  border-radius: 2px;
+  top: 0;
+  left: 0;
+  transform: rotate(-20deg);
+  transform-origin: bottom right;
+  transition: all 0.3s ease;
+}
+
+.interaction-button:hover .thumb-up-icon-small {
+  animation: thumbUpSmall 1s;
+}
+
+@keyframes thumbUpSmall {
+  0% {
+    transform: scale(1);
+  }
+  40% {
+    transform: scale(1.3) translateY(-2px);
+  }
+  80% {
+    transform: scale(1.2) translateY(0);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
 .actions {
   display: flex;
   justify-content: space-around;
-  margin-bottom: 20px;
-  padding: 15px 0;
+  margin: 0;
+  padding: 20px 0;
   border-bottom: 1px solid #eee;
-  background-color: #f9f9f9;
-  border-radius: 8px;
+  background-color: white;
 }
 
-.action-button {
+.action-item {
   display: flex;
   flex-direction: column;
   align-items: center;
   padding: 10px 15px;
   border-radius: 4px;
   transition: all 0.3s;
+  cursor: pointer;
 }
 
-.action-button:hover {
-  background-color: #f0f0f0;
+.action-item:hover {
+  transform: translateY(-2px);
 }
 
-.action-button .el-icon {
-  font-size: 20px;
-  margin-bottom: 5px;
+.action-icon-wrapper {
+  width: 40px;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: #f0f2f5;
+  border-radius: 50%;
+  margin-bottom: 8px;
+  transition: all 0.3s;
+}
+
+.action-item:hover .action-icon-wrapper {
+  background-color: #e6f7ff;
+  transform: scale(1.1);
+}
+
+.action-item .el-icon {
+  font-size: 22px;
 }
 
 .action-text {
   font-size: 14px;
   margin-top: 5px;
+  font-weight: 500;
 }
 
 .comments-section {
-  margin-top: 30px;
+  margin: 0;
+  padding: 40px;
   background-color: #fff;
-  border-radius: 8px;
-  padding: 20px;
-  box-shadow: 0 2px 12px 0 rgba(0, 0, 0, 0.05);
 }
 
 .comments-section h3 {
-  margin-bottom: 20px;
-  font-size: 18px;
+  margin-bottom: 25px;
+  font-size: 22px;
   color: #303133;
-  border-left: 3px solid #409EFF;
-  padding-left: 10px;
+  border-left: 4px solid #409EFF;
+  padding-left: 15px;
+  font-weight: 600;
 }
 
 .comment-form {
-  margin-bottom: 25px;
-  background-color: #f9f9f9;
-  padding: 15px;
-  border-radius: 8px;
+  margin-bottom: 30px;
+  background-color: #f8f9fa;
+  padding: 20px;
+  border-radius: 12px;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.05);
 }
 
 .comment-form .el-button {
-  margin-top: 10px;
+  margin-top: 15px;
   float: right;
+  border-radius: 50px;
+  padding: 12px 25px;
+  font-weight: 600;
 }
 
 .comments-list {
-  margin-top: 20px;
+  margin-top: 30px;
 }
 
 .comment-item {
   display: flex;
-  margin-bottom: 20px;
-  padding: 15px;
-  border-radius: 8px;
-  background-color: #f9f9f9;
+  margin-bottom: 25px;
+  padding: 20px;
+  border-radius: 12px;
+  background-color: #f8f9fa;
   transition: all 0.3s;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
 }
 
 .comment-item:hover {
   background-color: #f0f0f0;
-  transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
+  transform: translateY(-3px);
+  box-shadow: 0 6px 15px rgba(0, 0, 0, 0.08);
 }
 
 .comment-avatar {
-  margin-right: 15px;
+  margin-right: 20px;
 }
 
 .comment-content {
@@ -1421,32 +2361,40 @@ onMounted(() => {
 }
 
 .comment-header {
-  margin-bottom: 8px;
+  margin-bottom: 12px;
   display: flex;
   align-items: center;
   justify-content: space-between;
 }
 
 .comment-author {
-  font-weight: bold;
+  font-weight: 600;
   margin-right: 10px;
   color: #409EFF;
+  font-size: 16px;
 }
 
 .comment-date {
   color: #909399;
-  font-size: 12px;
+  font-size: 13px;
+  background-color: rgba(144, 147, 153, 0.1);
+  padding: 3px 8px;
+  border-radius: 12px;
 }
 
 .comment-text {
-  line-height: 1.6;
+  line-height: 1.8;
   color: #303133;
+  font-size: 15px;
 }
 
 .no-comments {
   text-align: center;
   color: #909399;
-  padding: 20px 0;
+  padding: 40px 0;
+  background-color: #f8f9fa;
+  border-radius: 12px;
+  margin-top: 20px;
 }
 
 /* 点赞和收藏图标样式 */
@@ -1460,6 +2408,98 @@ onMounted(() => {
   color: #FF9800 !important;
   transform: scale(1.2);
   transition: all 0.3s;
+}
+
+.action-item:hover .favorited-icon {
+  animation: starRotate 1s;
+}
+
+/* 大拇指点赞样式 */
+.thumb-up-wrapper {
+  position: relative;
+  transition: all 0.3s ease;
+  overflow: visible !important;
+}
+
+.liked-wrapper {
+  background-color: rgba(229, 57, 53, 0.1) !important;
+}
+
+.better-thumb-up {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.3s ease;
+}
+
+.better-thumb-up svg {
+  stroke: #909399;
+  transition: all 0.3s ease;
+}
+
+.better-thumb-up.liked svg {
+  stroke: #E53935;
+  fill: rgba(229, 57, 53, 0.1);
+}
+
+.action-item:hover .better-thumb-up {
+  animation: thumbUp 1s;
+}
+
+.better-thumb-up-small {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.3s ease;
+  margin-right: 5px;
+}
+
+.better-thumb-up-small svg {
+  stroke: currentColor;
+  transition: all 0.3s ease;
+}
+
+.better-thumb-up-small.liked svg {
+  fill: rgba(255, 255, 255, 0.2);
+}
+
+@keyframes thumbUp {
+  0% {
+    transform: scale(1);
+  }
+  40% {
+    transform: scale(1.3) translateY(-5px);
+  }
+  80% {
+    transform: scale(1.2) translateY(0);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+/* 收藏图标动画 */
+@keyframes starRotate {
+  0% {
+    transform: scale(1.2) rotate(0deg);
+  }
+  25% {
+    transform: scale(1.2) rotate(15deg);
+  }
+  50% {
+    transform: scale(1.2) rotate(0deg);
+  }
+  75% {
+    transform: scale(1.2) rotate(-15deg);
+  }
+  100% {
+    transform: scale(1.2) rotate(0deg);
+  }
+}
+
+/* 已收藏状态下的图标容器样式 */
+.action-item:has(.favorited-icon) .action-icon-wrapper {
+  background-color: rgba(255, 152, 0, 0.1);
 }
 
 /* 评分对话框样式 */
@@ -1507,66 +2547,153 @@ onMounted(() => {
 }
 
 .media-section h3 {
-  margin-bottom: 15px;
-  font-size: 18px;
-  color: #303133;
-  border-left: 3px solid #409EFF;
-  padding-left: 10px;
+  margin: 0;
+  font-size: 15px;
+  color: #595959;
+  font-weight: 500;
+  letter-spacing: 0.2px;
+  font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, 'Helvetica Neue', sans-serif;
 }
 
 /* 视频容器样式 */
 .video-container {
   width: 100%;
   margin-bottom: 20px;
+  position: relative;
+  overflow: hidden;
+  border-radius: 8px;
+  transition: all 0.4s cubic-bezier(0.165, 0.84, 0.44, 1);
+  border: none;
+  background-color: #000;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+  transform-origin: center center;
+  animation: fadeIn 0.8s ease-out;
+  animation-fill-mode: both;
+  animation-delay: 0.3s;
+}
+
+.video-container::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: radial-gradient(circle at center, rgba(255,255,255,0.1) 0%, rgba(0,0,0,0) 70%);
+  opacity: 0;
+  transition: opacity 0.4s ease;
+  z-index: 1;
+  pointer-events: none;
+}
+
+.video-container:hover {
+  transform: scale(1.01) translateY(-5px);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.15);
+}
+
+.video-container:hover::before {
+  opacity: 1;
 }
 
 .diary-video {
   width: 100%;
   max-height: 450px;
   border-radius: 8px;
-  box-shadow: 0 2px 12px 0 rgba(0, 0, 0, 0.1);
+  display: block;
+  background-color: #000;
+  filter: brightness(1.02);
+  transition: all 0.4s cubic-bezier(0.165, 0.84, 0.44, 1);
+}
+
+.video-container:hover .diary-video {
+  filter: brightness(1.05) contrast(1.02);
 }
 
 /* 评分显示样式 */
 .rating-display {
-  margin-bottom: 20px;
-  padding: 15px;
-  background: linear-gradient(135deg, #f5f7fa 0%, #f0f2f5 100%);
-  border-radius: 8px;
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.05);
-  border-left: 4px solid #FF9800;
+  margin-bottom: 0;
+  padding: 25px;
+  background: linear-gradient(135deg, #fff9c4 0%, #fffde7 100%);
+  border-radius: 0;
+  box-shadow: 0 4px 20px rgba(255, 152, 0, 0.1);
+  border-left: none;
+  position: relative;
+  overflow: hidden;
+}
+
+.rating-display::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 6px;
+  height: 100%;
+  background: linear-gradient(to bottom, #FFC107, #FF9800);
 }
 
 .rating-display h3 {
   margin-top: 0;
-  margin-bottom: 10px;
-  font-size: 16px;
-  color: #303133;
-  font-weight: 600;
+  margin-bottom: 15px;
+  font-size: 22px;
+  color: #FF9800;
+  font-weight: 700;
+  letter-spacing: 0.5px;
 }
 
 .rating-info {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
+  gap: 15px;
 }
 
 .rating-info :deep(.el-rate__icon) {
-  font-size: 20px;
+  font-size: 24px;
   margin-right: 6px;
+  transition: transform 0.3s;
+}
+
+.rating-info:hover :deep(.el-rate__icon) {
+  transform: scale(1.1);
 }
 
 .rating-info :deep(.el-rate__text) {
-  font-size: 16px;
-  font-weight: 600;
+  font-size: 20px;
+  font-weight: 700;
   color: #FF9800;
+  background: -webkit-linear-gradient(#FFC107, #FF9800);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  min-width: 40px;
+  text-align: center;
 }
 
 .rating-count {
   margin-left: 15px;
-  color: #606266;
-  font-size: 14px;
+  color: #FF9800;
+  font-size: 15px;
   background-color: rgba(255, 152, 0, 0.1);
-  padding: 2px 8px;
-  border-radius: 12px;
+  padding: 5px 12px;
+  border-radius: 20px;
+  font-weight: 600;
+  box-shadow: 0 2px 8px rgba(255, 152, 0, 0.2);
+}
+
+.rating-button {
+  margin-left: auto;
+  margin-right: 10px;
+  border-radius: 50px;
+  padding: 8px 20px;
+  font-weight: 600;
+  background: linear-gradient(135deg, #FFC107, #FF9800);
+  border: none;
+  color: white;
+  box-shadow: 0 4px 10px rgba(255, 152, 0, 0.3);
+  transition: all 0.3s;
+}
+
+.rating-button:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 15px rgba(255, 152, 0, 0.4);
 }
 </style>

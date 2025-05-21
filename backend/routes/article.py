@@ -54,14 +54,31 @@ def get_articles():
         users = {user.user_id: user for user in User.query.filter(User.user_id.in_(user_ids)).all()}
         locations = {loc.location_id: loc for loc in Location.query.filter(Location.location_id.in_(location_ids)).all()}
 
+        # 创建文章服务实例
+        article_service = ArticleService()
+
         # Build response
         result = []
         for article in articles:
+            # 解压文章内容
+            try:
+                huffman_codes = json.loads(article.huffman_codes) if article.huffman_codes else {}
+                content = article_service.decompress_text(article.content, huffman_codes) if article.content else ""
+            except Exception as e:
+                print(f"Error decompressing article {article.article_id}: {e}")
+                content = "内容解压失败"
+
+            # 获取点赞、收藏和评论数量
+            likes_count = ArticleLike.query.filter_by(article_id=article.article_id).count()
+            favorites_count = ArticleFavorite.query.filter_by(article_id=article.article_id).count()
+            comments_count = ArticleComment.query.filter_by(article_id=article.article_id).count()
+
             result.append({
                 'article_id': article.article_id,
                 'user_id': article.user_id,
                 'username': users[article.user_id].username if article.user_id in users else None,
                 'title': article.title,
+                'content': content,  # 添加解压后的内容
                 'location_id': article.location_id,
                 'location_name': locations[article.location_id].name if article.location_id and article.location_id in locations else None,
                 'popularity': article.popularity,
@@ -69,7 +86,10 @@ def get_articles():
                 'image_url': article.image_url,
                 'video_url': article.video_url,
                 'created_at': article.created_at.isoformat() if article.created_at else None,
-                'updated_at': article.updated_at.isoformat() if article.updated_at else None
+                'updated_at': article.updated_at.isoformat() if article.updated_at else None,
+                'likes_count': likes_count,
+                'favorites_count': favorites_count,
+                'comments_count': comments_count
             })
 
         return success({
@@ -375,18 +395,42 @@ def search_articles():
         users = {user.user_id: user for user in User.query.filter(User.user_id.in_(user_ids)).all()}
         locations = {loc.location_id: loc for loc in Location.query.filter(Location.location_id.in_(location_ids)).all()}
 
+        # 创建文章服务实例
+        article_service = ArticleService()
+
         # Build response
         result = []
         for article in articles:
+            # 解压文章内容
+            try:
+                huffman_codes = json.loads(article.huffman_codes) if article.huffman_codes else {}
+                content = article_service.decompress_text(article.content, huffman_codes) if article.content else ""
+            except Exception as e:
+                print(f"Error decompressing article {article.article_id}: {e}")
+                content = "内容解压失败"
+
+            # 获取点赞、收藏和评论数量
+            likes_count = ArticleLike.query.filter_by(article_id=article.article_id).count()
+            favorites_count = ArticleFavorite.query.filter_by(article_id=article.article_id).count()
+            comments_count = ArticleComment.query.filter_by(article_id=article.article_id).count()
+
             result.append({
                 'article_id': article.article_id,
+                'user_id': article.user_id,
                 'username': users[article.user_id].username if article.user_id in users else None,
                 'title': article.title,
+                'content': content,  # 添加解压后的内容
+                'location_id': article.location_id,
                 'location_name': locations[article.location_id].name if article.location_id in locations else None,
                 'popularity': article.popularity,
                 'evaluation': article.evaluation,
                 'image_url': article.image_url,
-                'created_at': article.created_at.isoformat() if article.created_at else None
+                'video_url': article.video_url,
+                'created_at': article.created_at.isoformat() if article.created_at else None,
+                'updated_at': article.updated_at.isoformat() if article.updated_at else None,
+                'likes_count': likes_count,
+                'favorites_count': favorites_count,
+                'comments_count': comments_count
             })
 
         return success({'articles': result}, 'Articles retrieved successfully')
