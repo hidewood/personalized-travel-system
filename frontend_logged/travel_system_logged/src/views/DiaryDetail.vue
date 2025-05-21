@@ -90,21 +90,21 @@
           </div>
 
           <div class="actions">
-            <el-button type="text" @click="handleLike">
+            <el-button type="text" @click="handleLike" class="action-button">
               <el-icon :class="{ 'liked-icon': isLiked }"><ThumbUp /></el-icon>
-              {{ likeCount || 0 }} 点赞
+              <span class="action-text">{{ likeCount || 0 }} 点赞</span>
             </el-button>
-            <el-button type="text" @click="focusComment">
+            <el-button type="text" @click="focusComment" class="action-button">
               <el-icon><ChatDotRound /></el-icon>
-              {{ diary.comments && diary.comments.length || 0 }} 评论
+              <span class="action-text">{{ diary.comments && diary.comments.length || 0 }} 评论</span>
             </el-button>
-            <el-button type="text" @click="handleFavorite">
+            <el-button type="text" @click="handleFavorite" class="action-button">
               <el-icon :class="{ 'favorited-icon': isFavorited }"><Collection /></el-icon>
-              {{ favoriteCount || 0 }} {{ isFavorited ? '已收藏' : '收藏' }}
+              <span class="action-text">{{ favoriteCount || 0 }} {{ isFavorited ? '已收藏' : '收藏' }}</span>
             </el-button>
-            <el-button type="text" @click="ratingDialogVisible = true">
+            <el-button type="text" @click="ratingDialogVisible = true" class="action-button">
               <el-icon><StarFilled /></el-icon>
-              评分
+              <span class="action-text">评分</span>
             </el-button>
           </div>
 
@@ -185,7 +185,7 @@ import { ElMessage } from 'element-plus';
 import { ArrowLeft, User, Calendar, View, Location, ChatDotRound, Collection, StarFilled, PictureFilled, ThumbUp } from '@element-plus/icons-vue';
 import axios from 'axios';
 import { getCurrentUser } from '@/api/auth';
-import { article as articleApi, like, favorite } from '@/api/articles';
+import { article as articleApi } from '@/api/articles';
 
 const route = useRoute();
 const router = useRouter();
@@ -458,42 +458,85 @@ const fetchAverageRating = async () => {
 // 检查是否已点赞
 const checkIfLiked = async () => {
   try {
-    if (!currentUser.value || !diary.value || !diary.value.article_id) return;
+    if (!diary.value || !diary.value.article_id) return;
 
-    // 确保用户ID存在 - 尝试多种可能的属性名
-    let userId = currentUser.value.user_id ||
-                currentUser.value.id ||
-                localStorage.getItem('userId');
+    // 尝试从多个来源获取用户ID
+    let userId = null;
+
+    // 1. 从currentUser对象获取
+    if (currentUser.value) {
+      userId = currentUser.value.user_id || currentUser.value.id;
+    }
+
+    // 2. 从localStorage获取
+    if (!userId) {
+      userId = localStorage.getItem('userId');
+    }
+
+    // 3. 尝试从localStorage获取用户信息
+    if (!userId && !currentUser.value) {
+      const userStr = localStorage.getItem('currentUser');
+      if (userStr) {
+        try {
+          currentUser.value = JSON.parse(userStr);
+          userId = currentUser.value.user_id || currentUser.value.id;
+        } catch (e) {
+          console.error('解析用户信息失败:', e);
+        }
+      }
+    }
+
+    // 如果仍然没有用户ID，直接返回
+    if (!userId) {
+      console.warn('无法检查点赞状态：用户ID不存在');
+      return;
+    }
 
     // 确保userId是数字类型
     userId = parseInt(userId, 10);
-
     if (!userId || isNaN(userId)) {
-      console.error('无法获取有效的用户ID，当前用户信息:', currentUser.value);
+      console.error('无效的用户ID:', userId);
       return;
     }
 
     // 确保文章ID是数字类型
     const articleId = parseInt(diary.value.article_id, 10);
-
     if (!articleId || isNaN(articleId)) {
       console.error('无效的文章ID:', diary.value.article_id);
       return;
     }
 
     console.log('检查是否已点赞，用户ID:', userId, '文章ID:', articleId);
-    const response = await like.checkLike(userId, articleId);
-    console.log('点赞状态响应:', response);
 
-    if (response.data && response.data.code === 0) {
-      isLiked.value = response.data.data.is_liked;
-      console.log('点赞状态:', isLiked.value ? '已点赞' : '未点赞');
+    try {
+      // 使用axios直接调用API
+      const response = await axios.post('http://localhost:5000/api/article_like/check', {
+        user_id: userId,
+        article_id: articleId
+      });
+
+      console.log('点赞状态响应:', response);
+
+      if (response.data && response.data.code === 0) {
+        isLiked.value = response.data.data.is_liked;
+        console.log('点赞状态:', isLiked.value ? '已点赞' : '未点赞');
+      } else {
+        // 如果API返回错误，默认设置为未点赞
+        console.warn('API返回错误，默认设置为未点赞:', response.data);
+        isLiked.value = false;
+      }
+    } catch (apiError) {
+      console.error('API调用失败:', apiError);
+      // API调用失败，默认设置为未点赞
+      isLiked.value = false;
     }
 
     // 获取点赞数
     await fetchLikeCount();
   } catch (error) {
     console.error('检查点赞状态失败:', error);
+    // 默认设置为未点赞
+    isLiked.value = false;
   }
 };
 
@@ -526,43 +569,56 @@ const fetchLikeCount = async () => {
 // 点赞/取消点赞
 const handleLike = async () => {
   try {
-    // 检查用户是否登录
-    if (!currentUser.value) {
-      // 尝试从localStorage获取用户信息
+    if (!diary.value || !diary.value.article_id) {
+      console.warn('无法执行点赞操作：文章ID不存在');
+      ElMessage.warning('无法执行点赞操作');
+      return;
+    }
+
+    // 尝试从多个来源获取用户ID
+    let userId = null;
+
+    // 1. 从currentUser对象获取
+    if (currentUser.value) {
+      userId = currentUser.value.user_id || currentUser.value.id;
+    }
+
+    // 2. 从localStorage获取
+    if (!userId) {
+      userId = localStorage.getItem('userId');
+    }
+
+    // 3. 尝试从localStorage获取用户信息
+    if (!userId && !currentUser.value) {
       const userStr = localStorage.getItem('currentUser');
       if (userStr) {
         try {
           currentUser.value = JSON.parse(userStr);
+          userId = currentUser.value.user_id || currentUser.value.id;
         } catch (e) {
           console.error('解析用户信息失败:', e);
         }
       }
-
-      // 如果仍然没有用户信息，提示登录
-      if (!currentUser.value) {
-        ElMessage.warning('请先登录后再点赞');
-        router.push('/login');
-        return;
-      }
     }
 
-    // 确保用户ID存在 - 尝试多种可能的属性名
-    let userId = currentUser.value.user_id ||
-                currentUser.value.id ||
-                localStorage.getItem('userId');
+    // 如果仍然没有用户ID，提示登录
+    if (!userId) {
+      console.warn('无法执行点赞操作：用户ID不存在');
+      ElMessage.warning('请先登录后再点赞');
+      router.push('/login');
+      return;
+    }
 
     // 确保userId是数字类型
     userId = parseInt(userId, 10);
-
     if (!userId || isNaN(userId)) {
-      console.error('无法获取有效的用户ID，当前用户信息:', currentUser.value);
+      console.error('无效的用户ID:', userId);
       ElMessage.warning('用户信息不完整，请重新登录');
       return;
     }
 
     // 确保文章ID是数字类型
     const articleId = parseInt(diary.value.article_id, 10);
-
     if (!articleId || isNaN(articleId)) {
       console.error('无效的文章ID:', diary.value.article_id);
       ElMessage.error('无法获取文章信息');
@@ -571,33 +627,52 @@ const handleLike = async () => {
 
     console.log('点赞操作 - 用户ID:', userId, '文章ID:', articleId);
 
-    // 更新UI
-    const oldLikeStatus = isLiked.value;
-    isLiked.value = !oldLikeStatus;
-    likeCount.value = likeCount.value + (isLiked.value ? 1 : -1);
+    // 保存当前点赞状态，用于在API调用失败时恢复
+    const originalLikeStatus = isLiked.value;
 
-    // 调用API
-    const response = isLiked.value
-      ? await like.likeArticle(userId, articleId)
-      : await like.unlikeArticle(userId, articleId);
+    // 更新UI前先确定要执行的操作
+    const willLike = !isLiked.value;
 
-    console.log('点赞操作响应:', response);
+    try {
+      // 更新UI状态
+      isLiked.value = willLike;
+      likeCount.value = likeCount.value + (willLike ? 1 : -1);
 
-    if (response.data && response.data.code === 0) {
-      // 更新点赞数
-      likeCount.value = response.data.data.like_count;
-      ElMessage.success(isLiked.value ? '点赞成功' : '已取消点赞');
-    } else {
+      // 使用axios直接调用API
+      const url = willLike
+        ? 'http://localhost:5000/api/article_like'
+        : 'http://localhost:5000/api/article_like/unlike';
+
+      const response = await axios.post(url, {
+        user_id: userId,
+        article_id: articleId
+      });
+
+      console.log('点赞操作响应:', response);
+
+      if (response.data && response.data.code === 0) {
+        // 更新点赞数
+        likeCount.value = response.data.data.like_count;
+        ElMessage({
+          message: willLike ? '点赞成功' : '已取消点赞',
+          type: willLike ? 'success' : 'info',
+          duration: 1500
+        });
+      } else {
+        // 如果API调用失败，回滚UI更改
+        isLiked.value = originalLikeStatus;
+        likeCount.value = likeCount.value + (isLiked.value ? 1 : -1);
+        ElMessage.error(response.data?.message || '点赞操作失败');
+      }
+    } catch (apiError) {
+      console.error('API调用失败:', apiError);
       // 如果API调用失败，回滚UI更改
-      isLiked.value = oldLikeStatus;
+      isLiked.value = originalLikeStatus;
       likeCount.value = likeCount.value + (isLiked.value ? 1 : -1);
-      ElMessage.error(response.data?.message || '点赞操作失败');
+      ElMessage.error(willLike ? '点赞失败' : '取消点赞失败');
     }
   } catch (error) {
     console.error('点赞操作失败:', error);
-    // 回滚UI更改
-    isLiked.value = !isLiked.value;
-    likeCount.value = likeCount.value + (isLiked.value ? 1 : -1);
     ElMessage.error('点赞操作失败，请稍后再试');
   }
 };
@@ -1016,23 +1091,27 @@ const submitRating = async () => {
       }
     }
 
-    // 4. 尝试获取当前用户
-    if (!userId) {
-      try {
-        const userResponse = await getCurrentUser();
-        if (userResponse && userResponse.status === 'success' && userResponse.user) {
-          currentUser.value = userResponse.user;
-          userId = currentUser.value.user_id || currentUser.value.id;
-        }
-      } catch (e) {
-        console.error('获取当前用户失败:', e);
-      }
-    }
-
     // 如果仍然没有用户ID，提示登录
     if (!userId) {
       console.warn('无法提交评分：用户ID不存在');
       ElMessage.warning('请先登录后再评分');
+      router.push('/login');
+      return;
+    }
+
+    // 确保userId是数字类型
+    userId = parseInt(userId, 10);
+    if (!userId || isNaN(userId)) {
+      console.error('无效的用户ID:', userId);
+      ElMessage.warning('用户信息不完整，请重新登录');
+      return;
+    }
+
+    // 确保文章ID是数字类型
+    const articleId = parseInt(diary.value.article_id, 10);
+    if (!articleId || isNaN(articleId)) {
+      console.error('无效的文章ID:', diary.value.article_id);
+      ElMessage.error('无法获取文章信息');
       return;
     }
 
@@ -1042,16 +1121,21 @@ const submitRating = async () => {
     }
 
     console.log('提交评分:', {
-      article_id: diary.value.article_id,
+      article_id: articleId,
       user_id: userId,
       score: userRating.value
     });
+
+    // 保存原始评分值，用于在API调用失败时恢复
+    const originalRating = userRating.value;
+    const originalAvgRating = diary.value.avgRating;
+    const originalRatingCount = diary.value.ratingCount;
 
     try {
       // 直接使用axios调用API提交评分
       const response = await axios.post('http://localhost:5000/api/article_score', {
         user_id: userId,
-        article_id: diary.value.article_id,
+        article_id: articleId,
         score: userRating.value
       });
 
@@ -1068,7 +1152,7 @@ const submitRating = async () => {
           userRatings = userRatings ? JSON.parse(userRatings) : {};
 
           // 更新当前文章的评分
-          userRatings[diary.value.article_id] = userRating.value;
+          userRatings[articleId] = userRating.value;
 
           // 保存回本地存储
           localStorage.setItem('userRatings', JSON.stringify(userRatings));
@@ -1080,14 +1164,28 @@ const submitRating = async () => {
         // 使用Element Plus的正确方式显示成功消息
         ElMessage({
           type: 'success',
-          message: '评分提交成功，感谢您的反馈！'
+          message: '评分提交成功，感谢您的反馈！',
+          duration: 2000
         });
+
+        // 关闭评分对话框
         ratingDialogVisible.value = false;
       } else {
+        // 如果API调用失败，回滚UI更改
+        userRating.value = originalRating;
+        diary.value.avgRating = originalAvgRating;
+        diary.value.ratingCount = originalRatingCount;
+
         ElMessage.error(response.data?.message || '评分提交失败');
       }
     } catch (apiError) {
       console.error('API调用失败:', apiError);
+
+      // 如果API调用失败，回滚UI更改
+      userRating.value = originalRating;
+      diary.value.avgRating = originalAvgRating;
+      diary.value.ratingCount = originalRatingCount;
+
       ElMessage.error('评分提交失败，请稍后再试');
     }
   } catch (error) {
@@ -1238,16 +1336,56 @@ onMounted(() => {
   display: flex;
   justify-content: space-around;
   margin-bottom: 20px;
-  padding-bottom: 20px;
+  padding: 15px 0;
   border-bottom: 1px solid #eee;
+  background-color: #f9f9f9;
+  border-radius: 8px;
+}
+
+.action-button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 10px 15px;
+  border-radius: 4px;
+  transition: all 0.3s;
+}
+
+.action-button:hover {
+  background-color: #f0f0f0;
+}
+
+.action-button .el-icon {
+  font-size: 20px;
+  margin-bottom: 5px;
+}
+
+.action-text {
+  font-size: 14px;
+  margin-top: 5px;
+}
+
+.comments-section {
+  margin-top: 30px;
+  background-color: #fff;
+  border-radius: 8px;
+  padding: 20px;
+  box-shadow: 0 2px 12px 0 rgba(0, 0, 0, 0.05);
 }
 
 .comments-section h3 {
-  margin-bottom: 15px;
+  margin-bottom: 20px;
+  font-size: 18px;
+  color: #303133;
+  border-left: 3px solid #409EFF;
+  padding-left: 10px;
 }
 
 .comment-form {
-  margin-bottom: 20px;
+  margin-bottom: 25px;
+  background-color: #f9f9f9;
+  padding: 15px;
+  border-radius: 8px;
 }
 
 .comment-form .el-button {
@@ -1261,9 +1399,17 @@ onMounted(() => {
 
 .comment-item {
   display: flex;
-  margin-bottom: 15px;
-  padding-bottom: 15px;
-  border-bottom: 1px solid #eee;
+  margin-bottom: 20px;
+  padding: 15px;
+  border-radius: 8px;
+  background-color: #f9f9f9;
+  transition: all 0.3s;
+}
+
+.comment-item:hover {
+  background-color: #f0f0f0;
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
 }
 
 .comment-avatar {
@@ -1275,17 +1421,26 @@ onMounted(() => {
 }
 
 .comment-header {
-  margin-bottom: 5px;
+  margin-bottom: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
 }
 
 .comment-author {
   font-weight: bold;
   margin-right: 10px;
+  color: #409EFF;
 }
 
 .comment-date {
   color: #909399;
   font-size: 12px;
+}
+
+.comment-text {
+  line-height: 1.6;
+  color: #303133;
 }
 
 .no-comments {
@@ -1296,11 +1451,15 @@ onMounted(() => {
 
 /* 点赞和收藏图标样式 */
 .liked-icon {
-  color: #E53935;
+  color: #E53935 !important;
+  transform: scale(1.2);
+  transition: all 0.3s;
 }
 
 .favorited-icon {
-  color: #FF9800;
+  color: #FF9800 !important;
+  transform: scale(1.2);
+  transition: all 0.3s;
 }
 
 /* 评分对话框样式 */
@@ -1308,22 +1467,38 @@ onMounted(() => {
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: 20px 0;
+  padding: 30px 0;
+  background-color: #f9f9f9;
+  border-radius: 8px;
 }
 
 .rating-dialog-tip {
   margin-bottom: 20px;
-  color: #606266;
+  color: #303133;
+  font-size: 16px;
+  font-weight: 500;
 }
 
 .rating-stars {
   margin-bottom: 20px;
+  transform: scale(1.2);
+}
+
+.rating-stars :deep(.el-rate__icon) {
+  margin-right: 8px;
+  font-size: 24px;
+}
+
+.rating-stars :deep(.el-rate__text) {
+  font-size: 14px;
+  margin-left: 10px;
 }
 
 .dialog-footer {
   display: flex;
   justify-content: flex-end;
-  gap: 10px;
+  gap: 15px;
+  margin-top: 10px;
 }
 
 /* 媒体区域样式 */
@@ -1356,8 +1531,10 @@ onMounted(() => {
 .rating-display {
   margin-bottom: 20px;
   padding: 15px;
-  background: #f5f7fa;
+  background: linear-gradient(135deg, #f5f7fa 0%, #f0f2f5 100%);
   border-radius: 8px;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.05);
+  border-left: 4px solid #FF9800;
 }
 
 .rating-display h3 {
@@ -1365,6 +1542,7 @@ onMounted(() => {
   margin-bottom: 10px;
   font-size: 16px;
   color: #303133;
+  font-weight: 600;
 }
 
 .rating-info {
@@ -1372,9 +1550,23 @@ onMounted(() => {
   align-items: center;
 }
 
+.rating-info :deep(.el-rate__icon) {
+  font-size: 20px;
+  margin-right: 6px;
+}
+
+.rating-info :deep(.el-rate__text) {
+  font-size: 16px;
+  font-weight: 600;
+  color: #FF9800;
+}
+
 .rating-count {
-  margin-left: 10px;
-  color: #909399;
+  margin-left: 15px;
+  color: #606266;
   font-size: 14px;
+  background-color: rgba(255, 152, 0, 0.1);
+  padding: 2px 8px;
+  border-radius: 12px;
 }
 </style>
