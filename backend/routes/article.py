@@ -47,12 +47,9 @@ def get_articles():
         pagination = query.paginate(page=page, per_page=size, error_out=False)
         articles = pagination.items
 
-        # Get user and location information
+        # Get user information
         user_ids = [article.user_id for article in articles]
-        location_ids = [article.location_id for article in articles if article.location_id]
-
         users = {user.user_id: user for user in User.query.filter(User.user_id.in_(user_ids)).all()}
-        locations = {loc.location_id: loc for loc in Location.query.filter(Location.location_id.in_(location_ids)).all()}
 
         # 创建文章服务实例
         article_service = ArticleService()
@@ -73,18 +70,33 @@ def get_articles():
             favorites_count = ArticleFavorite.query.filter_by(article_id=article.article_id).count()
             comments_count = ArticleComment.query.filter_by(article_id=article.article_id).count()
 
+            # 收集所有图片和视频URL
+            image_urls = {
+                'image_url': article.image_url,
+                'image_url_2': article.image_url_2,
+                'image_url_3': article.image_url_3,
+                'image_url_4': article.image_url_4,
+                'image_url_5': article.image_url_5,
+                'image_url_6': article.image_url_6
+            }
+
+            video_urls = {
+                'video_url': article.video_url,
+                'video_url_2': article.video_url_2,
+                'video_url_3': article.video_url_3
+            }
+
             result.append({
                 'article_id': article.article_id,
                 'user_id': article.user_id,
                 'username': users[article.user_id].username if article.user_id in users else None,
                 'title': article.title,
                 'content': content,  # 添加解压后的内容
-                'location_id': article.location_id,
-                'location_name': locations[article.location_id].name if article.location_id and article.location_id in locations else None,
+                'location': article.location,
                 'popularity': article.popularity,
                 'evaluation': article.evaluation,
-                'image_url': article.image_url,
-                'video_url': article.video_url,
+                **image_urls,
+                **video_urls,
                 'created_at': article.created_at.isoformat() if article.created_at else None,
                 'updated_at': article.updated_at.isoformat() if article.updated_at else None,
                 'likes_count': likes_count,
@@ -116,17 +128,17 @@ def add_article():
             user_id = request.form.get('user_id')
             title = request.form.get('title')
             content = request.form.get('content')
-            location_id = request.form.get('location_id')
+            location = request.form.get('location')
 
             # 检查必填字段
-            if not user_id or not title or not content or not location_id:
+            if not user_id or not title or not content or not location:
                 return error('Missing required fields')
 
             # 初始化服务
             service = ArticleService()
 
             # 添加文章
-            article_id = service.add_article(int(user_id), title, content, int(location_id))
+            article_id = service.add_article(int(user_id), title, content, location)
 
             if not article_id:
                 return error('Failed to add article')
@@ -134,57 +146,87 @@ def add_article():
             # 处理图片和视频
             article = Article.query.get(article_id)
 
-            # 处理图片
-            if 'image' in request.files:
-                image_file = request.files['image']
-                if image_file and image_file.filename:
-                    # 检查文件类型
-                    allowed_extensions = {'png', 'jpg', 'jpeg', 'gif', 'webp'}
-                    if '.' in image_file.filename and \
-                       image_file.filename.rsplit('.', 1)[1].lower() in allowed_extensions:
-                        # 生成唯一文件名
-                        filename = f"image_{article_id}_{uuid.uuid4().hex}.{image_file.filename.rsplit('.', 1)[1].lower()}"
+            # 处理图片 - 支持多图片上传（最多6张）
+            # 图片字段名称: image, image_2, image_3, image_4, image_5, image_6
+            image_fields = ['image', 'image_2', 'image_3', 'image_4', 'image_5', 'image_6']
+            allowed_image_extensions = {'png', 'jpg', 'jpeg', 'gif', 'webp'}
 
-                        # 确保上传目录存在
-                        upload_folder = os.path.join(current_app.config['UPLOAD_FOLDER'], 'images')
-                        os.makedirs(upload_folder, exist_ok=True)
+            for i, field_name in enumerate(image_fields, 1):
+                if field_name in request.files:
+                    image_file = request.files[field_name]
+                    if image_file and image_file.filename:
+                        # 检查文件类型
+                        if '.' in image_file.filename and \
+                           image_file.filename.rsplit('.', 1)[1].lower() in allowed_image_extensions:
+                            # 生成唯一文件名
+                            filename = f"image_{article_id}_{i}_{uuid.uuid4().hex}.{image_file.filename.rsplit('.', 1)[1].lower()}"
 
-                        # 保存文件
-                        file_path = os.path.join(upload_folder, filename)
-                        image_file.save(file_path)
+                            # 确保上传目录存在
+                            upload_folder = os.path.join(current_app.config['UPLOAD_FOLDER'], 'images')
+                            os.makedirs(upload_folder, exist_ok=True)
 
-                        # 更新文章
-                        article.image_url = f"/uploads/images/{filename}"
+                            # 保存文件
+                            file_path = os.path.join(upload_folder, filename)
+                            image_file.save(file_path)
 
-            # 处理视频
-            if 'video' in request.files:
-                video_file = request.files['video']
-                if video_file and video_file.filename:
-                    # 检查文件类型
-                    allowed_extensions = {'mp4', 'webm', 'ogg', 'mov'}
-                    if '.' in video_file.filename and \
-                       video_file.filename.rsplit('.', 1)[1].lower() in allowed_extensions:
-                        # 生成唯一文件名
-                        filename = f"video_{article_id}_{uuid.uuid4().hex}.{video_file.filename.rsplit('.', 1)[1].lower()}"
+                            # 更新文章
+                            if i == 1:
+                                article.image_url = f"/uploads/images/{filename}"
+                            else:
+                                setattr(article, f"image_url_{i}", f"/uploads/images/{filename}")
 
-                        # 确保上传目录存在
-                        upload_folder = os.path.join(current_app.config['UPLOAD_FOLDER'], 'videos')
-                        os.makedirs(upload_folder, exist_ok=True)
+            # 处理视频 - 支持多视频上传（最多3个）
+            # 视频字段名称: video, video_2, video_3
+            video_fields = ['video', 'video_2', 'video_3']
+            allowed_video_extensions = {'mp4', 'webm', 'ogg', 'mov'}
 
-                        # 保存文件
-                        file_path = os.path.join(upload_folder, filename)
-                        video_file.save(file_path)
+            for i, field_name in enumerate(video_fields, 1):
+                if field_name in request.files:
+                    video_file = request.files[field_name]
+                    if video_file and video_file.filename:
+                        # 检查文件类型
+                        if '.' in video_file.filename and \
+                           video_file.filename.rsplit('.', 1)[1].lower() in allowed_video_extensions:
+                            # 生成唯一文件名
+                            filename = f"video_{article_id}_{i}_{uuid.uuid4().hex}.{video_file.filename.rsplit('.', 1)[1].lower()}"
 
-                        # 更新文章
-                        article.video_url = f"/uploads/videos/{filename}"
+                            # 确保上传目录存在
+                            upload_folder = os.path.join(current_app.config['UPLOAD_FOLDER'], 'videos')
+                            os.makedirs(upload_folder, exist_ok=True)
+
+                            # 保存文件
+                            file_path = os.path.join(upload_folder, filename)
+                            video_file.save(file_path)
+
+                            # 更新文章
+                            if i == 1:
+                                article.video_url = f"/uploads/videos/{filename}"
+                            else:
+                                setattr(article, f"video_url_{i}", f"/uploads/videos/{filename}")
 
             # 保存更改
             db.session.commit()
 
+            # 收集所有图片和视频URL
+            image_urls = {
+                'image_url': article.image_url,
+                'image_url_2': article.image_url_2,
+                'image_url_3': article.image_url_3,
+                'image_url_4': article.image_url_4,
+                'image_url_5': article.image_url_5,
+                'image_url_6': article.image_url_6
+            }
+
+            video_urls = {
+                'video_url': article.video_url,
+                'video_url_2': article.video_url_2,
+                'video_url_3': article.video_url_3
+            }
+
             return success({
                 'article_id': article_id,
-                'image_url': article.image_url,
-                'video_url': article.video_url
+                **image_urls,
+                **video_urls
             }, 'Article added successfully')
         else:
             # JSON提交
@@ -197,33 +239,81 @@ def add_article():
             user_id = data.get('user_id')
             title = data.get('title')
             content = data.get('content')
-            location_id = data.get('location_id')
-            image_url = data.get('image_url')  # 新增图片URL字段
-            video_url = data.get('video_url')  # 新增视频URL字段
+            location = data.get('location')
 
-            if not user_id or not title or not content or not location_id:
+            # 获取所有图片URL
+            image_url = data.get('image_url')
+            image_url_2 = data.get('image_url_2')
+            image_url_3 = data.get('image_url_3')
+            image_url_4 = data.get('image_url_4')
+            image_url_5 = data.get('image_url_5')
+            image_url_6 = data.get('image_url_6')
+
+            # 获取所有视频URL
+            video_url = data.get('video_url')
+            video_url_2 = data.get('video_url_2')
+            video_url_3 = data.get('video_url_3')
+
+            if not user_id or not title or not content or not location:
                 return error('Missing required fields')
 
             # 初始化服务
             service = ArticleService()
 
             # 添加文章
-            article_id = service.add_article(user_id, title, content, location_id)
+            article_id = service.add_article(user_id, title, content, location)
 
             if not article_id:
                 return error('Failed to add article')
 
-            # 如果提供了图片或视频URL，更新文章
-            if image_url or video_url:
-                article = Article.query.get(article_id)
-                if article:
-                    if image_url:
-                        article.image_url = image_url
-                    if video_url:
-                        article.video_url = video_url
-                    db.session.commit()
+            # 更新文章的图片和视频URL
+            article = Article.query.get(article_id)
+            if article:
+                # 更新图片URL
+                if image_url:
+                    article.image_url = image_url
+                if image_url_2:
+                    article.image_url_2 = image_url_2
+                if image_url_3:
+                    article.image_url_3 = image_url_3
+                if image_url_4:
+                    article.image_url_4 = image_url_4
+                if image_url_5:
+                    article.image_url_5 = image_url_5
+                if image_url_6:
+                    article.image_url_6 = image_url_6
 
-            return success({'article_id': article_id}, 'Article added successfully')
+                # 更新视频URL
+                if video_url:
+                    article.video_url = video_url
+                if video_url_2:
+                    article.video_url_2 = video_url_2
+                if video_url_3:
+                    article.video_url_3 = video_url_3
+
+                db.session.commit()
+
+            # 收集所有图片和视频URL
+            image_urls = {
+                'image_url': article.image_url,
+                'image_url_2': article.image_url_2,
+                'image_url_3': article.image_url_3,
+                'image_url_4': article.image_url_4,
+                'image_url_5': article.image_url_5,
+                'image_url_6': article.image_url_6
+            }
+
+            video_urls = {
+                'video_url': article.video_url,
+                'video_url_2': article.video_url_2,
+                'video_url_3': article.video_url_3
+            }
+
+            return success({
+                'article_id': article_id,
+                **image_urls,
+                **video_urls
+            }, 'Article added successfully')
 
     except Exception as e:
         db.session.rollback()
@@ -316,11 +406,22 @@ def update_article(article_id):
         user_id = data.get('user_id')
         title = data.get('title')
         content = data.get('content')
-        location_id = data.get('location_id')
-        image_url = data.get('image_url')
-        video_url = data.get('video_url')
+        location = data.get('location')
 
-        if not user_id or not title or not content or not location_id:
+        # 获取所有图片URL
+        image_url = data.get('image_url')
+        image_url_2 = data.get('image_url_2')
+        image_url_3 = data.get('image_url_3')
+        image_url_4 = data.get('image_url_4')
+        image_url_5 = data.get('image_url_5')
+        image_url_6 = data.get('image_url_6')
+
+        # 获取所有视频URL
+        video_url = data.get('video_url')
+        video_url_2 = data.get('video_url_2')
+        video_url_3 = data.get('video_url_3')
+
+        if not user_id or not title or not content or not location:
             return error('Missing required fields', 400)
 
         # Get article
@@ -349,17 +450,53 @@ def update_article(article_id):
         article.title = title
         article.content = compressed_content
         article.huffman_codes = huffman_codes_json
-        article.location_id = location_id
+        article.location = location
 
-        # Update image and video URLs if provided
+        # 更新图片URL
         if image_url:
             article.image_url = image_url
+        if image_url_2:
+            article.image_url_2 = image_url_2
+        if image_url_3:
+            article.image_url_3 = image_url_3
+        if image_url_4:
+            article.image_url_4 = image_url_4
+        if image_url_5:
+            article.image_url_5 = image_url_5
+        if image_url_6:
+            article.image_url_6 = image_url_6
+
+        # 更新视频URL
         if video_url:
             article.video_url = video_url
+        if video_url_2:
+            article.video_url_2 = video_url_2
+        if video_url_3:
+            article.video_url_3 = video_url_3
 
         db.session.commit()
 
-        return success({}, 'Article updated successfully')
+        # 收集所有图片和视频URL
+        image_urls = {
+            'image_url': article.image_url,
+            'image_url_2': article.image_url_2,
+            'image_url_3': article.image_url_3,
+            'image_url_4': article.image_url_4,
+            'image_url_5': article.image_url_5,
+            'image_url_6': article.image_url_6
+        }
+
+        video_urls = {
+            'video_url': article.video_url,
+            'video_url_2': article.video_url_2,
+            'video_url_3': article.video_url_3
+        }
+
+        return success({
+            'article_id': article_id,
+            **image_urls,
+            **video_urls
+        }, 'Article updated successfully')
 
     except Exception as e:
         db.session.rollback()
@@ -384,16 +521,11 @@ def search_articles():
             articles = Article.query.filter(Article.title.like(f'%{title}%')).all()
         # Search by location
         elif location_name:
-            locations = Location.query.filter(Location.name.like(f'%{location_name}%')).all()
-            location_ids = [location.location_id for location in locations]
-            articles = Article.query.filter(Article.location_id.in_(location_ids)).all()
+            articles = Article.query.filter(Article.location.like(f'%{location_name}%')).all()
 
-        # Get user and location information
+        # Get user information
         user_ids = [article.user_id for article in articles]
-        location_ids = [article.location_id for article in articles]
-
         users = {user.user_id: user for user in User.query.filter(User.user_id.in_(user_ids)).all()}
-        locations = {loc.location_id: loc for loc in Location.query.filter(Location.location_id.in_(location_ids)).all()}
 
         # 创建文章服务实例
         article_service = ArticleService()
@@ -414,18 +546,33 @@ def search_articles():
             favorites_count = ArticleFavorite.query.filter_by(article_id=article.article_id).count()
             comments_count = ArticleComment.query.filter_by(article_id=article.article_id).count()
 
+            # 收集所有图片和视频URL
+            image_urls = {
+                'image_url': article.image_url,
+                'image_url_2': article.image_url_2,
+                'image_url_3': article.image_url_3,
+                'image_url_4': article.image_url_4,
+                'image_url_5': article.image_url_5,
+                'image_url_6': article.image_url_6
+            }
+
+            video_urls = {
+                'video_url': article.video_url,
+                'video_url_2': article.video_url_2,
+                'video_url_3': article.video_url_3
+            }
+
             result.append({
                 'article_id': article.article_id,
                 'user_id': article.user_id,
                 'username': users[article.user_id].username if article.user_id in users else None,
                 'title': article.title,
                 'content': content,  # 添加解压后的内容
-                'location_id': article.location_id,
-                'location_name': locations[article.location_id].name if article.location_id in locations else None,
+                'location': article.location,
                 'popularity': article.popularity,
                 'evaluation': article.evaluation,
-                'image_url': article.image_url,
-                'video_url': article.video_url,
+                **image_urls,
+                **video_urls,
                 'created_at': article.created_at.isoformat() if article.created_at else None,
                 'updated_at': article.updated_at.isoformat() if article.updated_at else None,
                 'likes_count': likes_count,
@@ -487,9 +634,7 @@ def get_user_articles(user_id):
         pagination = query.paginate(page=page, per_page=size, error_out=False)
         articles = pagination.items
 
-        # Get location information
-        location_ids = [article.location_id for article in articles if article.location_id]
-        locations = {loc.location_id: loc for loc in Location.query.filter(Location.location_id.in_(location_ids)).all()} if location_ids else {}
+        # 不需要获取location信息，因为现在直接存储location字符串
 
         # Build response
         result = []
@@ -507,17 +652,32 @@ def get_user_articles(user_id):
             favorites_count = ArticleFavorite.query.filter_by(article_id=article.article_id).count()
             comments_count = ArticleComment.query.filter_by(article_id=article.article_id).count()
 
+            # 收集所有图片和视频URL
+            image_urls = {
+                'image_url': article.image_url,
+                'image_url_2': article.image_url_2,
+                'image_url_3': article.image_url_3,
+                'image_url_4': article.image_url_4,
+                'image_url_5': article.image_url_5,
+                'image_url_6': article.image_url_6
+            }
+
+            video_urls = {
+                'video_url': article.video_url,
+                'video_url_2': article.video_url_2,
+                'video_url_3': article.video_url_3
+            }
+
             result.append({
                 'article_id': article.article_id,
                 'user_id': article.user_id,
                 'title': article.title,
                 'content': content,  # 使用解压后的内容
-                'location_id': article.location_id,
-                'location_name': locations[article.location_id].name if article.location_id and article.location_id in locations else None,
+                'location': article.location,
                 'popularity': article.popularity,
                 'evaluation': article.evaluation,
-                'image_url': article.image_url,
-                'video_url': article.video_url,
+                **image_urls,
+                **video_urls,
                 'created_at': article.created_at.isoformat() if article.created_at else None,
                 'updated_at': article.updated_at.isoformat() if article.updated_at else None,
                 'likes_count': likes_count,

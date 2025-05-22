@@ -14,9 +14,10 @@ from flask import Blueprint, request, current_app
 from models.restaurant import Restaurant
 from models.restaurant_favorite import RestaurantFavorite
 from models.restaurant_comment import RestaurantComment
+from models.restaurant_rating import RestaurantRating
 from utils.database import db
 from utils.response import success, error
-from sqlalchemy import desc
+from sqlalchemy import desc, func
 
 restaurant_user_bp = Blueprint('restaurant_user', __name__)
 
@@ -98,16 +99,21 @@ def unfavorite_restaurant():
         return error(str(e))
 
 
-@restaurant_user_bp.route('/favorite/check', methods=['POST'])
+@restaurant_user_bp.route('/favorite/check', methods=['POST', 'GET'])
 def check_favorite():
     """
     检查是否已收藏餐馆
+    支持GET和POST方法
     """
     try:
-        # 获取请求参数
-        data = request.get_json()
-        user_id = data.get('user_id')
-        restaurant_id = data.get('restaurant_id')
+        # 根据请求方法获取参数
+        if request.method == 'POST':
+            data = request.get_json()
+            user_id = data.get('user_id')
+            restaurant_id = data.get('restaurant_id')
+        else:  # GET方法
+            user_id = request.args.get('user_id')
+            restaurant_id = request.args.get('restaurant_id')
 
         # 检查参数
         if not user_id or not restaurant_id:
@@ -133,7 +139,7 @@ def get_user_favorites(user_id):
     try:
         # 查询用户收藏的餐馆
         favorites = RestaurantFavorite.query.filter_by(user_id=user_id).all()
-        
+
         # 获取餐馆详情
         result = []
         for favorite in favorites:
@@ -143,7 +149,7 @@ def get_user_favorites(user_id):
                 restaurant_dict['favorite_id'] = favorite.id
                 restaurant_dict['favorite_time'] = favorite.created_at.strftime('%Y-%m-%d %H:%M:%S') if favorite.created_at else None
                 result.append(restaurant_dict)
-        
+
         return success(result)
     except Exception as e:
         current_app.logger.error(f"获取用户收藏餐馆出错: {str(e)}")
@@ -180,13 +186,13 @@ def comment_restaurant():
             rating=rating
         )
         db.session.add(comment)
-        
+
         # 更新餐馆评分
         comments = RestaurantComment.query.filter_by(restaurant_id=restaurant_id).all()
         total_rating = sum([c.rating for c in comments]) + rating
         avg_rating = total_rating / (len(comments) + 1)
         restaurant.evaluation = avg_rating
-        
+
         db.session.commit()
 
         return success(comment.to_dict())
@@ -203,17 +209,133 @@ def get_restaurant_comments(restaurant_id):
     try:
         # 获取请求参数
         limit = request.args.get('limit', 10, type=int)
-        
+
         # 查询餐馆评论
         comments = RestaurantComment.query.filter_by(restaurant_id=restaurant_id)\
             .order_by(desc(RestaurantComment.created_at))\
             .limit(limit)\
             .all()
-        
+
         # 转换为字典列表
         result = [comment.to_dict() for comment in comments]
-        
+
         return success(result)
     except Exception as e:
         current_app.logger.error(f"获取餐馆评论出错: {str(e)}")
         return error(str(e))
+
+
+@restaurant_user_bp.route('/rating', methods=['POST'])
+def rate_restaurant():
+    """
+    对餐馆进行评分
+    """
+    try:
+        # 获取请求参数
+        data = request.get_json()
+        user_id = data.get('user_id')
+        restaurant_id = data.get('restaurant_id')
+        rating = data.get('rating')
+
+        # 检查参数
+        if not user_id or not restaurant_id or rating is None:
+            return error("缺少必要参数")
+
+        # 检查餐馆是否存在
+        restaurant = Restaurant.query.get(restaurant_id)
+        if not restaurant:
+            return error("餐馆不存在")
+
+        # 检查用户是否已评分
+        existing_rating = RestaurantRating.query.filter_by(
+            user_id=user_id,
+            restaurant_id=restaurant_id
+        ).first()
+
+        if existing_rating:
+            # 更新评分
+            existing_rating.rating = rating
+            db.session.commit()
+
+            # 更新餐馆平均评分
+            update_restaurant_average_rating(restaurant_id)
+
+            return success(existing_rating.to_dict())
+        else:
+            # 创建新评分
+            new_rating = RestaurantRating(
+                user_id=user_id,
+                restaurant_id=restaurant_id,
+                rating=rating
+            )
+            db.session.add(new_rating)
+            db.session.commit()
+
+            # 更新餐馆平均评分
+            update_restaurant_average_rating(restaurant_id)
+
+            return success(new_rating.to_dict())
+    except Exception as e:
+        current_app.logger.error(f"评分餐馆出错: {str(e)}")
+        return error(str(e))
+
+
+@restaurant_user_bp.route('/rating/<int:restaurant_id>', methods=['GET'])
+def get_restaurant_rating(restaurant_id):
+    """
+    获取餐馆评分
+    """
+    try:
+        # 计算餐馆平均评分
+        avg_rating = db.session.query(func.avg(RestaurantRating.rating))\
+            .filter(RestaurantRating.restaurant_id == restaurant_id)\
+            .scalar()
+
+        # 计算评分人数
+        rating_count = db.session.query(func.count(RestaurantRating.id))\
+            .filter(RestaurantRating.restaurant_id == restaurant_id)\
+            .scalar()
+
+        # 获取用户评分（如果提供了用户ID）
+        user_id = request.args.get('user_id', type=int)
+        user_rating = None
+
+        if user_id:
+            user_rating_obj = RestaurantRating.query.filter_by(
+                user_id=user_id,
+                restaurant_id=restaurant_id
+            ).first()
+
+            if user_rating_obj:
+                user_rating = user_rating_obj.rating
+
+        result = {
+            'restaurant_id': restaurant_id,
+            'average_rating': float(avg_rating) if avg_rating else 0,
+            'rating_count': rating_count or 0,
+            'user_rating': user_rating
+        }
+
+        return success(result)
+    except Exception as e:
+        current_app.logger.error(f"获取餐馆评分出错: {str(e)}")
+        return error(str(e))
+
+
+def update_restaurant_average_rating(restaurant_id):
+    """
+    更新餐馆平均评分
+
+    Args:
+        restaurant_id: 餐馆ID
+    """
+    # 计算餐馆平均评分
+    avg_rating = db.session.query(func.avg(RestaurantRating.rating))\
+        .filter(RestaurantRating.restaurant_id == restaurant_id)\
+        .scalar()
+
+    # 更新餐馆评分
+    restaurant = Restaurant.query.get(restaurant_id)
+    if restaurant and avg_rating:
+        restaurant.evaluation = float(avg_rating)
+        db.session.commit()

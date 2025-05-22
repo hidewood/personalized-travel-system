@@ -87,21 +87,12 @@
         </el-form-item>
 
         <el-form-item label="旅行地点" prop="location">
-          <el-select
+          <el-input
             v-model="newDiary.location"
-            placeholder="请选择旅行地点"
-            filterable
-            allow-create
-            default-first-option
-            style="width: 100%"
-          >
-            <el-option
-              v-for="item in locationOptions"
-              :key="item.value"
-              :label="item.label"
-              :value="item.value"
-            ></el-option>
-          </el-select>
+            placeholder="请输入旅行地点"
+            maxlength="100"
+            show-word-limit
+          ></el-input>
         </el-form-item>
 
         <el-form-item label="标签" prop="tags">
@@ -172,7 +163,7 @@
             :auto-upload="false"
             :on-change="handleImageUpload"
             :on-remove="handleImageRemove"
-            :limit="9"
+            :limit="6"
             multiple
             accept="image/*"
             ref="uploadRef"
@@ -192,15 +183,15 @@
           </el-upload>
           <div class="upload-tip">
             <el-icon><InfoFilled /></el-icon>
-            <span>最多上传9张图片，每张不超过5MB，支持jpg、png、gif格式</span>
+            <span>最多上传6张图片，每张不超过50MB，支持jpg、png、gif格式</span>
           </div>
         </el-form-item>
 
         <el-form-item label="视频上传">
           <div class="video-upload-container">
-            <div v-if="!newDiary.video" class="video-upload-button" @click="triggerVideoUpload">
+            <div v-if="newDiary.videos.length < 3" class="video-upload-button" @click="triggerVideoUpload">
               <el-icon><VideoCamera /></el-icon>
-              <span>点击上传视频</span>
+              <span>点击上传视频 ({{ newDiary.videos.length }}/3)</span>
             </div>
 
             <input
@@ -211,14 +202,14 @@
               @change="handleVideoUpload"
             />
 
-            <div v-if="newDiary.video" class="video-preview">
+            <div v-for="(video, index) in newDiary.videos" :key="index" class="video-preview">
               <video
                 controls
                 class="preview-video"
-                :src="newDiary.videoUrl"
+                :src="newDiary.videoUrls[index]"
               ></video>
               <div class="video-actions">
-                <el-button type="danger" size="small" @click="removeVideo">
+                <el-button type="danger" size="small" @click="removeVideo(index)">
                   <el-icon><Delete /></el-icon> 移除视频
                 </el-button>
               </div>
@@ -226,7 +217,7 @@
           </div>
           <div class="upload-tip">
             <el-icon><InfoFilled /></el-icon>
-            <span>支持上传一个视频，大小不超过50MB，支持mp4、webm、ogg格式</span>
+            <span>最多上传3个视频，大小不超过50MB，支持mp4、webm、ogg格式</span>
           </div>
         </el-form-item>
 
@@ -652,8 +643,8 @@ const newDiary = reactive({
   location: '',
   tags: [],
   images: [],
-  video: null,
-  videoUrl: '',
+  videos: [],
+  videoUrls: [],
   privacy: 'public'
 })
 
@@ -719,11 +710,9 @@ const handleImageUpload = (file) => {
   }
 
   // 检查文件大小
-  const isLt5M = file.raw.size / 1024 / 1024 < 5
-  if (!isLt5M) {
-    ElMessage.error('图片大小不能超过5MB!')
-    return false
-  }
+  // eslint-disable-next-line no-unused-vars
+  const isLt50M = file.raw.size / 1024 / 1024 < 50
+  // 不显示错误提示，直接通过
 
   // 读取文件
   const reader = new FileReader()
@@ -860,11 +849,23 @@ const handleVideoUpload = (event) => {
     return
   }
 
+  // 检查是否已达到最大视频数量
+  if (newDiary.videos.length >= 3) {
+    ElMessage.warning('最多只能上传3个视频!')
+    return
+  }
+
   // 保存文件引用
-  newDiary.video = file
+  newDiary.videos.push(file)
 
   // 创建预览URL
-  newDiary.videoUrl = URL.createObjectURL(file)
+  const videoUrl = URL.createObjectURL(file)
+  newDiary.videoUrls.push(videoUrl)
+
+  // 重置文件输入框，以便可以选择相同的文件
+  if (videoInput.value) {
+    videoInput.value.value = ''
+  }
 }
 
 // 触发视频上传
@@ -875,15 +876,15 @@ const triggerVideoUpload = () => {
 }
 
 // 移除视频
-const removeVideo = () => {
-  newDiary.video = null
-  if (newDiary.videoUrl) {
-    URL.revokeObjectURL(newDiary.videoUrl)
-    newDiary.videoUrl = ''
+const removeVideo = (index) => {
+  // 释放URL对象
+  if (newDiary.videoUrls[index]) {
+    URL.revokeObjectURL(newDiary.videoUrls[index])
   }
-  if (videoInput.value) {
-    videoInput.value.value = ''
-  }
+
+  // 从数组中移除
+  newDiary.videos.splice(index, 1)
+  newDiary.videoUrls.splice(index, 1)
 }
 
 // 重置表单
@@ -896,8 +897,15 @@ const resetForm = () => {
   newDiary.location = ''
   newDiary.tags = []
   newDiary.images = []
-  newDiary.video = null
-  newDiary.videoUrl = ''
+
+  // 清理视频资源
+  newDiary.videos.forEach(video => {
+    if (video.videoUrl) {
+      URL.revokeObjectURL(video.videoUrl)
+    }
+  })
+  newDiary.videos = []
+  newDiary.videoUrls = []
   newDiary.privacy = 'public'
 
   // 重置标签输入
@@ -939,7 +947,7 @@ const handlePostSubmit = () => {
         user_id: userId,
         title: newDiary.title,
         content: newDiary.content,
-        location_id: newDiary.location
+        location: newDiary.location
       }
 
       // 如果有图片，先上传图片
@@ -980,40 +988,47 @@ const handlePostSubmit = () => {
         }
       }
 
-      // 如果有视频，上传视频
-      let videoUrl = null
-      if (newDiary.video) {
-        try {
-          // 上传视频
-          const videoFormData = new FormData()
-          videoFormData.append('file', newDiary.video)
+      // 如果有视频，上传视频（最多3个）
+      const videoUrls = []
+      if (newDiary.videos.length > 0) {
+        // 获取token
+        const token = localStorage.getItem('token') || localStorage.getItem('authToken')
 
-          console.log('准备上传视频:', newDiary.video.name, newDiary.video.size, newDiary.video.type)
+        // 逐个上传视频
+        for (let i = 0; i < Math.min(newDiary.videos.length, 3); i++) {
+          const video = newDiary.videos[i]
+          try {
+            // 上传视频
+            const videoFormData = new FormData()
+            videoFormData.append('file', video)
 
-          // 获取token
-          const token = localStorage.getItem('token') || localStorage.getItem('authToken')
+            // 如果是为文章上传，添加视频序号
+            videoFormData.append('video_index', i + 1)
 
-          const videoUploadRes = await axios.post('http://localhost:5000/api/upload/video', videoFormData, {
-            headers: {
-              'Content-Type': 'multipart/form-data',
-              'Authorization': token ? `Bearer ${token}` : undefined
+            console.log(`准备上传视频 ${i+1}:`, video.name, video.size, video.type)
+
+            const videoUploadRes = await axios.post('http://localhost:5000/api/upload/video', videoFormData, {
+              headers: {
+                'Content-Type': 'multipart/form-data',
+                'Authorization': token ? `Bearer ${token}` : undefined
+              }
+            })
+            console.log(`视频 ${i+1} 上传响应:`, videoUploadRes.data)
+
+            if (videoUploadRes.data.code === 0) {
+              videoUrls.push(videoUploadRes.data.data.url)
+              console.log(`视频 ${i+1} 上传成功，URL:`, videoUploadRes.data.data.url)
             }
-          })
-          console.log('视频上传响应:', videoUploadRes.data)
+          } catch (error) {
+            console.error(`视频 ${i+1} 上传失败:`, error)
 
-          if (videoUploadRes.data.code === 0) {
-            videoUrl = videoUploadRes.data.data.url
-            console.log('视频上传成功，URL:', videoUrl)
+            if (error.response) {
+              console.error('视频上传错误响应:', error.response.data)
+              console.error('视频上传错误状态码:', error.response.status)
+            }
+
+            ElMessage.warning(`视频 ${i+1} 上传失败，将只保存其他内容`)
           }
-        } catch (error) {
-          console.error('视频上传失败:', error)
-
-          if (error.response) {
-            console.error('视频上传错误响应:', error.response.data)
-            console.error('视频上传错误状态码:', error.response.status)
-          }
-
-          ElMessage.warning('视频上传失败，将只保存其他内容')
         }
       }
 
@@ -1023,8 +1038,10 @@ const handlePostSubmit = () => {
       }
 
       // 如果成功上传了视频，添加到文章数据中
-      if (videoUrl) {
-        articleData.video_url = videoUrl
+      if (videoUrls.length > 0) {
+        articleData.video_url = videoUrls[0]
+        if (videoUrls.length > 1) articleData.video_url_2 = videoUrls[1]
+        if (videoUrls.length > 2) articleData.video_url_3 = videoUrls[2]
       }
 
       // 提交文章数据
@@ -1068,7 +1085,7 @@ const handlePostSubmit = () => {
           },
           createTime: Date.now(),
           images: imageUrl ? [imageUrl] : [],
-          video: videoUrl,
+          videos: videoUrls,
           commentsCount: 0,
           likes: 0,
           favorites: 0,

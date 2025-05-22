@@ -19,6 +19,9 @@ class Restaurant(db.Model):
     dishes_name_price = db.Column('dishes_name(price)', db.String(255), nullable=True)
     dishes_name1_price = db.Column('dishes_name1(price)', db.String(255), nullable=True)
     dishes_name2_price = db.Column('dishes_name2(price)', db.String(255), nullable=True)
+    dishes_image = db.Column(db.String(255), nullable=True)
+    dishes_image1 = db.Column(db.String(255), nullable=True)
+    dishes_image2 = db.Column(db.String(255), nullable=True)
     average_price_perperson = db.Column(db.Float, nullable=True)
     x = db.Column(db.Integer, nullable=True)
     y = db.Column(db.Integer, nullable=True)
@@ -37,9 +40,9 @@ class Restaurant(db.Model):
             'evaluation': self.evaluation,
             'number_of_view': self.number_of_view,
             'dishes': [
-                self.parse_dish(self.dishes_name_price),
-                self.parse_dish(self.dishes_name1_price),
-                self.parse_dish(self.dishes_name2_price)
+                self.parse_dish(self.dishes_name_price, self.dishes_image),
+                self.parse_dish(self.dishes_name1_price, self.dishes_image1),
+                self.parse_dish(self.dishes_name2_price, self.dishes_image2)
             ],
             'average_price': self.average_price_perperson,
             'location': {
@@ -49,7 +52,7 @@ class Restaurant(db.Model):
             'image_url': image_path
         }
 
-    def parse_dish(self, dish_string):
+    def parse_dish(self, dish_string, dish_image=None):
         """Parse dish string to get name and price"""
         if not dish_string:
             return None
@@ -58,12 +61,25 @@ class Restaurant(db.Model):
             # 解析格式如 "烤鸭（158）" 的字符串
             name_part = dish_string.split('（')[0]
             price_part = dish_string.split('（')[1].replace('）', '')
-            return {
+
+            dish_data = {
                 'name': name_part,
                 'price': float(price_part)
             }
+
+            # 添加菜品图片
+            if dish_image:
+                dish_data['image_url'] = dish_image
+
+            return dish_data
         except (IndexError, ValueError):
-            return {
+            dish_data = {
                 'name': dish_string,
                 'price': 0
             }
+
+            # 添加菜品图片
+            if dish_image:
+                dish_data['image_url'] = dish_image
+
+            return dish_data

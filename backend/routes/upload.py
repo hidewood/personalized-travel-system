@@ -123,12 +123,39 @@ def upload_image():
         if article_id:
             article = Article.query.get(article_id)
             if article:
-                article.image_url = file_url
+                # 检查是否指定了图片序号（1-6）
+                image_index = request.form.get('image_index', '1')
+                try:
+                    image_index = int(image_index)
+                    if image_index < 1 or image_index > 6:
+                        image_index = 1  # 默认为第一张图片
+                except ValueError:
+                    image_index = 1  # 默认为第一张图片
+
+                # 根据序号更新对应的图片URL
+                if image_index == 1:
+                    article.image_url = file_url
+                elif image_index == 2:
+                    article.image_url_2 = file_url
+                elif image_index == 3:
+                    article.image_url_3 = file_url
+                elif image_index == 4:
+                    article.image_url_4 = file_url
+                elif image_index == 5:
+                    article.image_url_5 = file_url
+                elif image_index == 6:
+                    article.image_url_6 = file_url
+
                 db.session.commit()
             else:
                 return error('Article not found')
 
-        return success({'url': file_url}, 'Image uploaded successfully')
+        # 返回文件URL和图片序号（如果有）
+        response_data = {'url': file_url}
+        if article_id:
+            response_data['article_id'] = article_id
+            response_data['image_index'] = image_index
+        return success(response_data, 'Image uploaded successfully')
     except Exception as e:
         db.session.rollback()
         return error(str(e))
@@ -175,12 +202,33 @@ def upload_video():
         if article_id:
             article = Article.query.get(article_id)
             if article:
-                article.video_url = file_url
+                # 检查是否指定了视频序号（1-3）
+                video_index = request.form.get('video_index', '1')
+                try:
+                    video_index = int(video_index)
+                    if video_index < 1 or video_index > 3:
+                        video_index = 1  # 默认为第一个视频
+                except ValueError:
+                    video_index = 1  # 默认为第一个视频
+
+                # 根据序号更新对应的视频URL
+                if video_index == 1:
+                    article.video_url = file_url
+                elif video_index == 2:
+                    article.video_url_2 = file_url
+                elif video_index == 3:
+                    article.video_url_3 = file_url
+
                 db.session.commit()
             else:
                 return error('Article not found')
 
-        return success({'url': file_url}, 'Video uploaded successfully')
+        # 返回文件URL和视频序号（如果有）
+        response_data = {'url': file_url}
+        if article_id:
+            response_data['article_id'] = article_id
+            response_data['video_index'] = video_index
+        return success(response_data, 'Video uploaded successfully')
     except Exception as e:
         db.session.rollback()
         return error(str(e))

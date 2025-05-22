@@ -18,19 +18,27 @@ class Article(db.Model):
     title = db.Column(db.String(255), nullable=False)
     content = db.Column(db.LargeBinary, nullable=False)  # Compressed content
     huffman_codes = db.Column(db.Text, nullable=True)  # Huffman codes for decompression
-    location_id = db.Column(db.Integer, db.ForeignKey('locations.location_id'), nullable=True)
+    location = db.Column(db.String(255), nullable=True)
     popularity = db.Column(db.Integer, default=0, nullable=True)
     evaluation = db.Column(db.Float, default=0, nullable=True)
 
-    # 新增字段
-    image_url = db.Column(db.String(255), nullable=True)  # 图片URL
-    video_url = db.Column(db.String(255), nullable=True)  # 视频URL
+    # 图片和视频字段
+    image_url = db.Column(db.String(255), nullable=True)  # 图片URL 1
+    video_url = db.Column(db.String(255), nullable=True)  # 视频URL 1
+    # 新增多图片支持
+    image_url_2 = db.Column(db.String(255), nullable=True)  # 图片URL 2
+    image_url_3 = db.Column(db.String(255), nullable=True)  # 图片URL 3
+    image_url_4 = db.Column(db.String(255), nullable=True)  # 图片URL 4
+    image_url_5 = db.Column(db.String(255), nullable=True)  # 图片URL 5
+    image_url_6 = db.Column(db.String(255), nullable=True)  # 图片URL 6
+    # 新增多视频支持
+    video_url_2 = db.Column(db.String(255), nullable=True)  # 视频URL 2
+    video_url_3 = db.Column(db.String(255), nullable=True)  # 视频URL 3
     created_at = db.Column(db.DateTime, default=get_utc_now)
     updated_at = db.Column(db.DateTime, default=get_utc_now, onupdate=get_utc_now)
 
     # Define relationships
     user = db.relationship('User', backref='articles')
-    location = db.relationship('Location', backref='articles')
 
     def to_dict(self, include_content=False):
         """Convert article to dictionary"""
@@ -38,11 +46,20 @@ class Article(db.Model):
             'article_id': self.article_id,
             'user_id': self.user_id,
             'title': self.title,
-            'location_id': self.location_id,
+            'location': self.location,
             'popularity': self.popularity,
             'evaluation': self.evaluation,
             'image_url': self.image_url,
             'video_url': self.video_url,
+            # 新增多图片支持
+            'image_url_2': self.image_url_2,
+            'image_url_3': self.image_url_3,
+            'image_url_4': self.image_url_4,
+            'image_url_5': self.image_url_5,
+            'image_url_6': self.image_url_6,
+            # 新增多视频支持
+            'video_url_2': self.video_url_2,
+            'video_url_3': self.video_url_3,
             'created_at': self.created_at.isoformat() if self.created_at else None,
             'updated_at': self.updated_at.isoformat() if self.updated_at else None
         }

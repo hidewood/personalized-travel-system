@@ -280,3 +280,17 @@ export function getRestaurantComments(restaurantId, limit = 10) {
     params: { limit }
   });
 }
+
+/**
+ * 获取基于协同过滤的餐馆推荐
+ * @param {number} userId - 用户ID
+ * @param {number} [limit=10] - 返回结果数量限制
+ * @returns {Promise} - 返回协同过滤推荐的Promise
+ */
+export function getCollaborativeRecommendations(userId, limit = 10) {
+  return request({
+    url: '/api/food/collaborative-recommendations',
+    method: 'get',
+    params: { user_id: userId, limit }
+  });
+}

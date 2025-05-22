@@ -149,7 +149,7 @@ class ArticleService:
 
         return result
 
-    def add_article(self, user_id: int, title: str, content: str, location_id: int) -> int:
+    def add_article(self, user_id: int, title: str, content: str, location: str) -> int:
         """
         Add a new article
 
@@ -157,7 +157,7 @@ class ArticleService:
             user_id: User ID
             title: Article title
             content: Article content
-            location_id: Location ID
+            location: Location name
 
         Returns:
             Article ID if successful, None otherwise
@@ -181,7 +181,7 @@ class ArticleService:
                 title=title,
                 content=compressed_content,
                 huffman_codes=huffman_codes_json,
-                location_id=location_id,
+                location=location,
                 popularity=0,
                 evaluation=0
             )
@@ -214,9 +214,8 @@ class ArticleService:
             article.popularity += 1
             db.session.commit()
 
-            # Get user and location information
+            # Get user information
             user = User.query.get(article.user_id)
-            location = Location.query.get(article.location_id)
 
             # Decompress content
             huffman_codes = json.loads(article.huffman_codes)
@@ -227,18 +226,33 @@ class ArticleService:
             favorites_count = ArticleFavorite.query.filter_by(article_id=article_id).count()
             comments_count = ArticleComment.query.filter_by(article_id=article_id).count()
 
+            # 收集所有图片和视频URL
+            image_urls = {
+                'image_url': article.image_url,
+                'image_url_2': article.image_url_2,
+                'image_url_3': article.image_url_3,
+                'image_url_4': article.image_url_4,
+                'image_url_5': article.image_url_5,
+                'image_url_6': article.image_url_6
+            }
+
+            video_urls = {
+                'video_url': article.video_url,
+                'video_url_2': article.video_url_2,
+                'video_url_3': article.video_url_3
+            }
+
             return {
                 'article_id': article.article_id,
                 'user_id': article.user_id,
                 'username': user.username if user else None,
                 'title': article.title,
                 'content': content,
-                'location_id': article.location_id,
-                'location_name': location.name if location else None,
+                'location': article.location,
                 'popularity': article.popularity,
                 'evaluation': article.evaluation,
-                'image_url': article.image_url,
-                'video_url': article.video_url,
+                **image_urls,
+                **video_urls,
                 'created_at': article.created_at.isoformat() if article.created_at else None,
                 'updated_at': article.updated_at.isoformat() if article.updated_at else None,
                 'likes_count': likes_count,

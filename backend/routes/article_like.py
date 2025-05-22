@@ -170,6 +170,22 @@ def get_user_liked_articles(user_id):
                 comments_count = ArticleComment.query.filter_by(article_id=article_obj.article_id).count()
                 favorites_count = ArticleFavorite.query.filter_by(article_id=article_obj.article_id).count()
 
+                # 收集所有图片和视频URL
+                image_urls = {
+                    'image_url': article_obj.image_url,
+                    'image_url_2': article_obj.image_url_2,
+                    'image_url_3': article_obj.image_url_3,
+                    'image_url_4': article_obj.image_url_4,
+                    'image_url_5': article_obj.image_url_5,
+                    'image_url_6': article_obj.image_url_6
+                }
+
+                video_urls = {
+                    'video_url': article_obj.video_url,
+                    'video_url_2': article_obj.video_url_2,
+                    'video_url_3': article_obj.video_url_3
+                }
+
                 # 构建文章信息
                 article_detail = {
                     'article_id': article_obj.article_id,
@@ -180,9 +196,9 @@ def get_user_liked_articles(user_id):
                     'author_avatar': author_avatar,
                     'created_at': article_obj.created_at.isoformat() if article_obj.created_at else None,
                     'updated_at': article_obj.updated_at.isoformat() if article_obj.updated_at else None,
-                    'image_url': article_obj.image_url,
-                    'video_url': article_obj.video_url,
-                    'location_id': article_obj.location_id,
+                    **image_urls,
+                    **video_urls,
+                    'location': article_obj.location,
                     'popularity': article_obj.popularity,
                     'evaluation': article_obj.evaluation,
                     'liked_at': liked_at,

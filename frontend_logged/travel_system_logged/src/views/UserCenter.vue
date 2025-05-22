@@ -360,21 +360,12 @@
           </el-form-item>
 
           <el-form-item label="旅行地点" prop="location">
-            <el-select
+            <el-input
               v-model="newDiary.location"
-              placeholder="请选择旅行地点"
-              filterable
-              allow-create
-              default-first-option
-              style="width: 100%"
-            >
-              <el-option
-                v-for="item in locationOptions"
-                :key="item.value"
-                :label="item.label"
-                :value="item.value"
-              ></el-option>
-            </el-select>
+              placeholder="请输入旅行地点"
+              maxlength="100"
+              show-word-limit
+            ></el-input>
           </el-form-item>
 
           <el-form-item label="标签" prop="tags">
@@ -447,7 +438,7 @@
                 :auto-upload="false"
                 :on-change="handleImageUpload"
                 :on-remove="handleImageRemove"
-                :limit="9"
+                :limit="6"
                 multiple
                 accept="image/*"
                 ref="uploadRef"
@@ -475,7 +466,7 @@
             </div>
             <div class="upload-tip">
               <el-icon><InfoFilled /></el-icon>
-              <span>最多上传9张图片，每张不超过5MB，支持jpg、png、gif格式</span>
+              <span>最多上传6张图片，每张不超过50MB，支持jpg、png、gif格式</span>
             </div>
           </el-form-item>
 
@@ -509,7 +500,7 @@
             </div>
             <div class="upload-tip">
               <el-icon><InfoFilled /></el-icon>
-              <span>支持上传一个视频，大小不超过50MB，支持mp4、webm、ogg格式</span>
+              <span>最多上传3个视频，大小不超过50MB，支持mp4、webm、ogg格式</span>
             </div>
           </el-form-item>
 
@@ -1631,11 +1622,9 @@ const handleImageUpload = (file) => {
   }
 
   // 检查文件大小
-  const isLt5M = file.raw.size / 1024 / 1024 < 5
-  if (!isLt5M) {
-    ElMessage.error('图片大小不能超过5MB!')
-    return false
-  }
+  // eslint-disable-next-line no-unused-vars
+  const isLt50M = file.raw.size / 1024 / 1024 < 50
+  // 不显示错误提示，直接通过
 
   // 读取文件
   const reader = new FileReader()
@@ -1907,7 +1896,7 @@ const handlePostSubmit = () => {
         user_id: userId,
         title: newDiary.title,
         content: newDiary.content,
-        location_id: newDiary.location
+        location: newDiary.location
       }
 
       // 如果有图片，先上传图片

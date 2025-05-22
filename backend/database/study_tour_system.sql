@@ -74,7 +74,7 @@ DROP TABLE IF EXISTS `articles`;
 CREATE TABLE `articles` (
   `article_id` int NOT NULL AUTO_INCREMENT,
   `title` varchar(255) NOT NULL,
-  `location_id` int DEFAULT NULL,
+  `location` varchar(255) DEFAULT NULL,
   `content` blob NOT NULL,
   `huffman_codes` text,
   `popularity` int DEFAULT '0',
@@ -82,13 +82,18 @@ CREATE TABLE `articles` (
   `user_id` int NOT NULL,
   `image_url` varchar(255) DEFAULT NULL,
   `video_url` varchar(255) DEFAULT NULL,
+  `image_url_2` varchar(255) DEFAULT NULL,
+  `image_url_3` varchar(255) DEFAULT NULL,
+  `image_url_4` varchar(255) DEFAULT NULL,
+  `image_url_5` varchar(255) DEFAULT NULL,
+  `image_url_6` varchar(255) DEFAULT NULL,
+  `video_url_2` varchar(255) DEFAULT NULL,
+  `video_url_3` varchar(255) DEFAULT NULL,
   `created_at` datetime DEFAULT CURRENT_TIMESTAMP,
   `updated_at` datetime DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`article_id`),
   KEY `user_id` (`user_id`),
-  KEY `location_id` (`location_id`),
-  CONSTRAINT `articles_ibfk_1` FOREIGN KEY (`user_id`) REFERENCES `users` (`user_id`),
-  CONSTRAINT `articles_ibfk_2` FOREIGN KEY (`location_id`) REFERENCES `locations` (`location_id`)
+  CONSTRAINT `articles_ibfk_1` FOREIGN KEY (`user_id`) REFERENCES `users` (`user_id`)
 ) ENGINE=InnoDB AUTO_INCREMENT=10 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 -- ----------------------------
@@ -1021,6 +1026,57 @@ CREATE TABLE `restaurant_comment` (
 
 -- ----------------------------
 -- Records of restaurant_comment
+-- ----------------------------
+BEGIN;
+COMMIT;
+
+-- ----------------------------
+-- Table structure for user_cart
+-- ----------------------------
+DROP TABLE IF EXISTS `user_cart`;
+CREATE TABLE `user_cart` (
+  `id` int NOT NULL AUTO_INCREMENT,
+  `user_id` int NOT NULL,
+  `dish_name` varchar(255) NOT NULL,
+  `dish_price` decimal(10,2) NOT NULL,
+  `dish_image` varchar(255) DEFAULT NULL,
+  `restaurant_id` int NOT NULL,
+  `restaurant_name` varchar(255) NOT NULL,
+  `quantity` int NOT NULL DEFAULT 1,
+  `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_user_cart_user_id` (`user_id`),
+  KEY `idx_user_cart_restaurant_id` (`restaurant_id`),
+  CONSTRAINT `user_cart_ibfk_1` FOREIGN KEY (`user_id`) REFERENCES `users` (`user_id`) ON DELETE CASCADE,
+  CONSTRAINT `user_cart_ibfk_2` FOREIGN KEY (`restaurant_id`) REFERENCES `restaurant` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+-- ----------------------------
+-- Records of user_cart
+-- ----------------------------
+BEGIN;
+COMMIT;
+
+-- ----------------------------
+-- Table structure for restaurant_rating
+-- ----------------------------
+DROP TABLE IF EXISTS `restaurant_rating`;
+CREATE TABLE `restaurant_rating` (
+  `id` INT NOT NULL AUTO_INCREMENT,
+  `restaurant_id` INT NOT NULL,
+  `user_id` INT NOT NULL,
+  `rating` DECIMAL(2,1) NOT NULL,
+  `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `unique_user_restaurant` (`user_id`, `restaurant_id`),
+  INDEX `idx_restaurant_id` (`restaurant_id`),
+  INDEX `idx_user_id` (`user_id`),
+  CONSTRAINT `restaurant_rating_ibfk_1` FOREIGN KEY (`user_id`) REFERENCES `users` (`user_id`) ON DELETE CASCADE,
+  CONSTRAINT `restaurant_rating_ibfk_2` FOREIGN KEY (`restaurant_id`) REFERENCES `restaurant` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+-- ----------------------------
+-- Records of restaurant_rating
 -- ----------------------------
 BEGIN;
 COMMIT;

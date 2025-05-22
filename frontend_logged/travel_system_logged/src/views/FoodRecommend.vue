@@ -7,7 +7,13 @@
 
     <div class="filter-container">
       <el-tabs v-model="recommendationType" @tab-click="handleRecommendationTypeChange">
-        <el-tab-pane label="智能推荐" name="smart"></el-tab-pane>
+        <el-tab-pane name="smart">
+          <template #label>
+            <el-tooltip content="基于协同过滤算法，根据您的收藏和评分为您推荐相似用户喜欢的餐馆" placement="top">
+              <span>个性化推荐</span>
+            </el-tooltip>
+          </template>
+        </el-tab-pane>
         <el-tab-pane label="热门美食" name="popularity"></el-tab-pane>
         <el-tab-pane label="高分美食" name="rating"></el-tab-pane>
         <el-tab-pane label="特色美食" name="special">
@@ -19,6 +25,13 @@
         </el-tab-pane>
         <el-tab-pane label="附近美食" name="nearby"></el-tab-pane>
         <el-tab-pane label="我收藏的餐馆" name="favorites"></el-tab-pane>
+        <el-tab-pane label="我的购物车" name="cart">
+          <template #label>
+            <el-badge :value="cartItemCount" :hidden="cartItemCount === 0">
+              <span>我的购物车</span>
+            </el-badge>
+          </template>
+        </el-tab-pane>
       </el-tabs>
 
       <div class="search-box">
@@ -113,7 +126,13 @@
       </div>
     </div>
 
-    <div v-loading="loading" class="food-list">
+    <!-- 购物车标签页 -->
+    <div v-if="recommendationType === 'cart'" class="cart-container">
+      <ShoppingCart :userId="userId" @update-count="fetchCartItemCount" />
+    </div>
+
+    <!-- 美食列表 -->
+    <div v-else v-loading="loading" class="food-list">
       <template v-if="filteredFoods.length > 0">
         <div class="food-card" v-for="food in filteredFoods" :key="food.food_id" @click="goToFoodDetail(food.food_id)">
           <div class="food-image">
@@ -132,6 +151,7 @@
             <div class="food-tags">
               <el-tag size="small" type="success">{{ food.cuisine_type }}</el-tag>
               <el-tag size="small" type="info">{{ food.region }}</el-tag>
+              <el-tag v-if="food.recommendation_type === 'collaborative'" size="small" type="danger">协同推荐</el-tag>
             </div>
             <div class="food-rating">
               <el-rate v-model="food.rating" disabled text-color="#ff9900" />
@@ -143,6 +163,23 @@
               </el-tag>
             </div>
             <p class="food-description">{{ food.description }}</p>
+
+            <!-- 添加菜品展示 -->
+            <div class="food-dishes" v-if="food.dishes && food.dishes.length > 0">
+              <h4>招牌菜品:</h4>
+              <div class="dish-tags">
+                <el-tag
+                  v-for="(dish, index) in food.dishes.filter(d => d && d.name)"
+                  :key="index"
+                  size="small"
+                  effect="plain"
+                  :type="index === 0 ? 'danger' : index === 1 ? 'warning' : 'success'"
+                  class="dish-tag"
+                >
+                  {{ dish.name }} (¥{{ dish.price }})
+                </el-tag>
+              </div>
+            </div>
           </div>
         </div>
       </template>
@@ -152,7 +189,7 @@
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue';
+import { ref, onMounted, onBeforeUnmount } from 'vue';
 import { useRouter } from 'vue-router';
 import { ElMessage } from 'element-plus';
 import {
@@ -163,8 +200,11 @@ import {
   getNearbyFood,
   getCuisineTypes,
   getUserFavoriteRestaurants,
-  getRestaurantSuggestions
+  getRestaurantSuggestions,
+  getCollaborativeRecommendations
 } from '@/api/food';
+import { getUserCart } from '@/api/cart';
+import ShoppingCart from '@/components/ShoppingCart.vue';
 import defaultFoodImage from '@/assets/forbidden_city.jpg';
 
 const router = useRouter();
@@ -180,6 +220,9 @@ const selectedCuisineType = ref('');
 const locationX = ref(500);  // 默认位置X坐标
 const locationY = ref(500);  // 默认位置Y坐标
 const maxDistance = ref(5000);  // 默认最大距离
+const cartItemCount = ref(0);  // 购物车商品数量
+const userId = ref(localStorage.getItem('userId') || '');  // 用户ID
+const cartRefreshInterval = ref(null);  // 购物车刷新定时器
 
 // 菜系类型选项
 const cuisineTypes = ref([]);
@@ -198,7 +241,13 @@ const fetchCuisineTypes = async () => {
 
 // 处理推荐类型变化
 const handleRecommendationTypeChange = () => {
-  fetchFoods();
+  if (recommendationType.value === 'cart') {
+    // 如果切换到购物车标签页，刷新购物车数据
+    fetchCartItemCount();
+  } else {
+    // 其他标签页，获取美食数据
+    fetchFoods();
+  }
 };
 
 // 处理菜系类型筛选变化
@@ -284,11 +333,24 @@ const fetchFoods = async () => {
       case 'smart':
         // 智能推荐：根据用户登录状态选择不同的推荐方式
         if (userId) {
-          // 用户已登录，使用个性化推荐
-          response = await getFoodRecommendations({
-            ...params,
-            user_id: userId
-          });
+          // 用户已登录，使用协同过滤推荐
+          try {
+            // 先尝试使用协同过滤推荐
+            response = await getCollaborativeRecommendations(userId, params.limit);
+
+            // 如果协同过滤推荐没有结果，使用个性化推荐
+            if (response.code === 0 && (!response.data || response.data.length === 0)) {
+              ElMessage.info('暂无个性化推荐，显示热门餐馆');
+              response = await getPopularFood(params);
+            }
+          } catch (error) {
+            console.error('协同过滤推荐出错:', error);
+            // 如果协同过滤推荐出错，使用个性化推荐
+            response = await getFoodRecommendations({
+              ...params,
+              user_id: userId
+            });
+          }
         } else {
           // 用户未登录，使用普通推荐
           response = await getPopularFood(params);
@@ -481,11 +543,49 @@ const checkFavoriteStatus = async (userId) => {
   }
 };
 
+// 获取购物车商品数量
+const fetchCartItemCount = async () => {
+  if (!userId.value) return;
+
+  try {
+    const response = await getUserCart(userId.value);
+    if (response && response.code === 0 && response.data) {
+      cartItemCount.value = response.data.item_count || 0;
+    }
+  } catch (error) {
+    console.error('获取购物车商品数量出错:', error);
+  }
+};
+
+// 设置购物车刷新定时器
+const setupCartRefreshInterval = () => {
+  // 清除已有的定时器
+  if (cartRefreshInterval.value) {
+    clearInterval(cartRefreshInterval.value);
+  }
+
+  // 每30秒刷新一次购物车数量
+  cartRefreshInterval.value = setInterval(() => {
+    fetchCartItemCount();
+  }, 30000);
+};
+
 // 页面加载时获取数据
 onMounted(() => {
   fetchCuisineTypes();
   fetchFoods();
   addLocationFilterStyles();
+
+  // 获取购物车商品数量
+  fetchCartItemCount();
+  setupCartRefreshInterval();
+});
+
+// 组件卸载前清除定时器
+onBeforeUnmount(() => {
+  if (cartRefreshInterval.value) {
+    clearInterval(cartRefreshInterval.value);
+  }
 });
 </script>
 
@@ -954,5 +1054,49 @@ onMounted(() => {
 
 .food-card:hover .food-description {
   color: #444;
+}
+
+.food-dishes {
+  margin-top: 12px;
+}
+
+.food-dishes h4 {
+  margin: 0 0 8px;
+  font-size: 0.95rem;
+  color: #333;
+  font-weight: 600;
+}
+
+.dish-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.dish-tags .el-tag {
+  margin-right: 0;
+  transition: all 0.3s ease;
+}
+
+.dish-tags .el-tag:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.1);
+}
+
+.dish-tag {
+  margin-bottom: 5px;
+  font-weight: 500;
+  border-radius: 12px;
+  padding: 0 10px;
+  height: 24px;
+  line-height: 22px;
+}
+
+.cart-container {
+  background-color: #fff;
+  border-radius: 8px;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.1);
+  margin-top: 20px;
+  min-height: 400px;
 }
 </style>

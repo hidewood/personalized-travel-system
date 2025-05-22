@@ -9,12 +9,16 @@
 5. 搜索餐馆
 """
 
+
 from flask import Blueprint, request, current_app
 from models.restaurant import Restaurant
+from models.restaurant_favorite import RestaurantFavorite
 from utils.database import db
 from utils.response import success, error
 from utils.restaurant_sorter import RestaurantSorter
 from utils.restaurant_finder import RestaurantFinder
+from utils.restaurant_recommender import RestaurantRecommender
+from sqlalchemy import not_
 
 food_bp = Blueprint('food', __name__)
 
@@ -206,35 +210,24 @@ def get_food_detail(restaurant_id):
         # 转换为字典
         result = restaurant.to_dict()
 
-        # 添加菜品信息
-        result['dishes'] = []
+        # 确保菜品信息存在
+        if 'dishes' not in result or not result['dishes']:
+            result['dishes'] = []
 
-        # 添加第一道菜
-        if restaurant.dishes_name_price:
-            name_price = restaurant.dishes_name_price.split('：')
-            if len(name_price) == 2:
-                result['dishes'].append({
-                    'name': name_price[0],
-                    'price': float(name_price[1]) if name_price[1].replace('.', '', 1).isdigit() else 0
-                })
+        # 为每个菜品添加描述
+        for i, dish in enumerate(result['dishes']):
+            if dish:
+                if i == 0:
+                    dish['description'] = f"精选食材制作的{dish['name']}，口感鲜美，色香味俱全。"
+                elif i == 1:
+                    dish['description'] = f"本店招牌{dish['name']}，采用传统工艺精心烹制，深受顾客喜爱。"
+                elif i == 2:
+                    dish['description'] = f"特色{dish['name']}，选用上等食材，制作精良，味道独特。"
 
-        # 添加第二道菜
-        if restaurant.dishes_name1_price:
-            name_price = restaurant.dishes_name1_price.split('：')
-            if len(name_price) == 2:
-                result['dishes'].append({
-                    'name': name_price[0],
-                    'price': float(name_price[1]) if name_price[1].replace('.', '', 1).isdigit() else 0
-                })
-
-        # 添加第三道菜
-        if restaurant.dishes_name2_price:
-            name_price = restaurant.dishes_name2_price.split('：')
-            if len(name_price) == 2:
-                result['dishes'].append({
-                    'name': name_price[0],
-                    'price': float(name_price[1]) if name_price[1].replace('.', '', 1).isdigit() else 0
-                })
+        # 打印调试信息
+        print(f"餐馆ID: {restaurant.id}")
+        print(f"餐馆名称: {restaurant.name}")
+        print(f"菜品数据: {result['dishes']}")
 
         # 添加餐馆详情信息
         if restaurant.cuisine_type == "川菜":
@@ -265,12 +258,21 @@ def get_food_detail(restaurant_id):
         # 添加餐馆营业时间
         result['business_hours'] = "周一至周日 10:00-22:00"
 
-        # 添加餐馆菜品图片
-        result['dish_images'] = [
-            f'/uploads/restaurants/dishes/{restaurant_id}_dish1.jpg',
-            f'/uploads/restaurants/dishes/{restaurant_id}_dish2.jpg',
-            f'/uploads/restaurants/dishes/{restaurant_id}_dish3.jpg'
-        ]
+        # 添加餐馆菜品图片 - 使用实际菜品图片
+        result['dish_images'] = []
+
+        # 从菜品中提取图片URL
+        for dish in result['dishes']:
+            if dish and dish.get('image_url'):
+                result['dish_images'].append(dish['image_url'])
+
+        # 如果没有找到菜品图片，使用默认图片
+        if not result['dish_images']:
+            result['dish_images'] = [
+                f'/uploads/restaurants/dishes/{restaurant_id}_dish1.jpg',
+                f'/uploads/restaurants/dishes/{restaurant_id}_dish2.jpg',
+                f'/uploads/restaurants/dishes/{restaurant_id}_dish3.jpg'
+            ]
 
         return success(result)
     except Exception as e:
@@ -496,4 +498,101 @@ def get_restaurant_suggestions():
         return success(suggestions)
     except Exception as e:
         current_app.logger.error(f"获取餐馆名称建议出错: {str(e)}")
+        return error(str(e))
+
+@food_bp.route('/collaborative-recommendations', methods=['GET'])
+def get_collaborative_recommendations():
+    """
+    获取基于协同过滤的餐馆推荐
+    支持参数：
+    - user_id: 用户ID（必需）
+    - limit: 返回结果数量限制，默认10
+    """
+    try:
+        # 获取请求参数
+        user_id = request.args.get('user_id', type=int)
+        limit = request.args.get('limit', 10, type=int)
+
+        # 检查必需参数
+        if user_id is None:
+            return error("缺少必要参数 user_id")
+
+        # 使用协同过滤算法获取推荐
+        recommended_restaurants = RestaurantRecommender.collaborative_filtering_recommend(user_id, limit)
+
+        # 打印推荐结果，便于调试
+        current_app.logger.info(f"用户 {user_id} 的协同过滤推荐结果: {recommended_restaurants}")
+
+        # 如果没有推荐结果，尝试基于用户收藏的菜系进行推荐
+        if not recommended_restaurants:
+            # 获取用户收藏的餐馆
+            favorite_restaurants = RestaurantFavorite.query.filter_by(user_id=user_id).all()
+            favorite_restaurant_ids = [fav.restaurant_id for fav in favorite_restaurants]
+
+            # 获取用户收藏餐馆的菜系
+            cuisine_types = []
+            if favorite_restaurant_ids:
+                favorite_restaurant_objects = Restaurant.query.filter(Restaurant.id.in_(favorite_restaurant_ids)).all()
+                cuisine_types = [r.cuisine_type for r in favorite_restaurant_objects if r.cuisine_type]
+
+            # 如果用户有收藏的菜系，推荐相同菜系的餐馆
+            if cuisine_types:
+                current_app.logger.info(f"用户 {user_id} 收藏的菜系: {cuisine_types}")
+
+                # 获取相同菜系的餐馆（排除已收藏的）
+                similar_cuisine_restaurants = Restaurant.query.filter(
+                    Restaurant.cuisine_type.in_(cuisine_types),
+                    not_(Restaurant.id.in_(favorite_restaurant_ids))
+                ).all()
+
+                # 按评分排序
+                key_func = lambda x: x.evaluation if x.evaluation is not None else 0
+                similar_cuisine_restaurants = RestaurantSorter.top_k_sort(similar_cuisine_restaurants, limit, key_func, True)
+
+                # 转换为字典列表
+                result = [restaurant.to_dict() for restaurant in similar_cuisine_restaurants]
+
+                # 添加推荐类型标记
+                for item in result:
+                    item['recommendation_type'] = 'cuisine_based'
+
+                if result:
+                    return success(result)
+
+            # 如果没有基于菜系的推荐结果，返回热门餐馆
+            restaurants = Restaurant.query.all()
+
+            # 按人气排序
+            key_func = lambda x: x.popularity if x.popularity is not None else 0
+            restaurants = RestaurantSorter.top_k_sort(restaurants, limit, key_func, True)
+
+            # 转换为字典列表
+            result = [restaurant.to_dict() for restaurant in restaurants]
+
+            # 添加推荐类型标记
+            for item in result:
+                item['recommendation_type'] = 'popularity'
+
+            return success(result)
+
+        # 获取推荐的餐馆详情
+        restaurant_ids = [restaurant_id for restaurant_id, _ in recommended_restaurants]
+        restaurants = Restaurant.query.filter(Restaurant.id.in_(restaurant_ids)).all()
+
+        # 创建ID到得分的映射
+        score_map = {restaurant_id: score for restaurant_id, score in recommended_restaurants}
+
+        # 转换为字典列表，并保持原始排序
+        result = []
+        for restaurant_id, _ in recommended_restaurants:
+            restaurant = next((r for r in restaurants if r.id == restaurant_id), None)
+            if restaurant:
+                restaurant_dict = restaurant.to_dict()
+                restaurant_dict['collaborative_score'] = score_map[restaurant_id]
+                restaurant_dict['recommendation_type'] = 'collaborative'
+                result.append(restaurant_dict)
+
+        return success(result)
+    except Exception as e:
+        current_app.logger.error(f"获取协同过滤推荐出错: {str(e)}")
         return error(str(e))

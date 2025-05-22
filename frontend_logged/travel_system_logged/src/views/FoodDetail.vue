@@ -17,7 +17,13 @@
             <el-tag size="large" type="info">{{ foodData.region }}</el-tag>
           </div>
           <div class="food-rating">
-            <el-rate v-model="foodData.rating" disabled text-color="#ff9900" />
+            <el-rate
+              v-model="foodData.rating"
+              disabled
+              text-color="#ff9900"
+              :colors="['#FF9900', '#FF9900', '#FF9900']"
+              :allow-half="false"
+            />
             <span>{{ foodData.rating.toFixed(1) }}</span>
             <span class="rating-count">({{ foodData.rating_count || 0 }}人评分)</span>
           </div>
@@ -52,29 +58,35 @@
               <p>{{ foodData.cooking_method }}</p>
 
               <h2>招牌菜品</h2>
-              <div class="dishes-list" v-if="validDishes.length > 0">
-                <div class="dish-item" v-for="(dish, index) in validDishes" :key="index">
-                  <h3>{{ dish.name }}</h3>
-                  <p class="dish-price">¥{{ dish.price }}</p>
-                </div>
-              </div>
-              <p v-else>暂无菜品信息</p>
 
-              <h2>菜品展示</h2>
-              <div class="dish-gallery" v-if="foodData.dish_images && foodData.dish_images.length > 0">
-                <div class="dish-gallery-item" v-for="(img, index) in foodData.dish_images" :key="index">
+
+              <div class="dish-gallery" v-if="validDishes.length > 0">
+                <div class="dish-gallery-item" v-for="dish in validDishes" :key="dish.name">
                   <el-image
-                    :src="`http://localhost:5000${img}`"
-                    :preview-src-list="foodData.dish_images.map(img => `http://localhost:5000${img}`)"
+                    :src="dish.image_url ? `http://localhost:5000${dish.image_url}` : defaultFoodImage"
+                    :preview-src-list="dish.image_url ? [`http://localhost:5000${dish.image_url}`] : [defaultFoodImage]"
                     fit="cover"
                     class="dish-image"
                   />
-                  <div class="dish-name" v-if="validDishes[index]">
-                    {{ validDishes[index].name }}
+                  <div class="dish-info">
+                    <h3 class="dish-title">{{ dish.name }}</h3>
+                    <div class="dish-price">¥{{ dish.price }}</div>
+                    <div class="dish-description">{{ dish.description || `精选${dish.name}，口感鲜美` }}</div>
+                  </div>
+                  <div class="dish-overlay">
+                    <el-button
+                      type="danger"
+                      round
+                      size="small"
+                      class="order-button"
+                      @click="addToCart(dish)"
+                    >
+                      <i class="el-icon-shopping-cart-2"></i> 加入购物车
+                    </el-button>
                   </div>
                 </div>
               </div>
-              <p v-else>暂无菜品图片</p>
+              <p v-else>暂无菜品信息</p>
             </div>
           </el-tab-pane>
           <el-tab-pane label="用户评价">
@@ -85,7 +97,12 @@
                     <img :src="review.user_avatar ? `http://localhost:5000${review.user_avatar}` : defaultAvatar" class="user-avatar" />
                     <div class="review-user-info">
                       <h4>{{ review.username || `用户${review.user_id}` }}</h4>
-                      <el-rate v-model="review.rating" disabled></el-rate>
+                      <el-rate
+                        v-model="review.rating"
+                        disabled
+                        :colors="['#FF9900', '#FF9900', '#FF9900']"
+                        :allow-half="false"
+                      ></el-rate>
                     </div>
                     <span class="review-date">{{ formatDate(review.created_at) }}</span>
                   </div>
@@ -104,7 +121,11 @@
                 ></el-input>
                 <div class="review-rating">
                   <span>您的评分:</span>
-                  <el-rate v-model="newReview.rating"></el-rate>
+                  <el-rate
+                    v-model="newReview.rating"
+                    :allow-half="false"
+                    :colors="['#FF9900', '#FF9900', '#FF9900']"
+                  ></el-rate>
                 </div>
                 <el-button type="primary" @click="submitReview">提交评价</el-button>
               </div>
@@ -120,7 +141,12 @@
             <img :src="food.image_url || defaultFoodImage" :alt="food.name" />
             <div class="related-food-info">
               <h3>{{ food.name }}</h3>
-              <el-rate v-model="food.rating" disabled></el-rate>
+              <el-rate
+                v-model="food.rating"
+                disabled
+                :colors="['#FF9900', '#FF9900', '#FF9900']"
+                :allow-half="false"
+              ></el-rate>
             </div>
           </div>
         </div>
@@ -134,7 +160,11 @@
         <h3>{{ foodData?.name }}</h3>
         <div class="dialog-rating">
           <span>您的评分:</span>
-          <el-rate v-model="userRating" allow-half></el-rate>
+          <el-rate
+            v-model="userRating"
+            :allow-half="false"
+            :colors="['#FF9900', '#FF9900', '#FF9900']"
+          ></el-rate>
         </div>
       </div>
       <template #footer>
@@ -152,15 +182,17 @@ import { ref, onMounted, computed } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { ElMessage } from 'element-plus';
 import { Star, StarFilled, ArrowLeft } from '@element-plus/icons-vue';
+import { getFoodDetail, getFoodRecommendations } from '@/api/food';
 import {
-  getFoodDetail,
-  getFoodRecommendations,
   favoriteRestaurant,
   unfavoriteRestaurant,
   checkRestaurantFavorite,
   commentRestaurant,
-  getRestaurantComments
-} from '@/api/food';
+  getRestaurantComments,
+  rateRestaurant,
+  getRestaurantRating
+} from '@/api/restaurant';
+import { addToCart as addToCartApi } from '@/api/cart';
 import defaultFoodImage from '@/assets/forbidden_city.jpg';
 import defaultAvatar from '@/assets/belog.jpg';
 
@@ -172,6 +204,12 @@ const relatedFoods = ref([]);
 const isFavorite = ref(false);
 const ratingDialogVisible = ref(false);
 const userRating = ref(0);
+const restaurantRating = ref({
+  average_rating: 0,
+  rating_count: 0,
+  user_rating: 0
+});
+
 const newReview = ref({
   content: '',
   rating: 0
@@ -182,8 +220,22 @@ const validDishes = computed(() => {
   if (!foodData.value || !foodData.value.dishes) {
     return [];
   }
-  return foodData.value.dishes.filter(dish => dish);
+
+  // 打印菜品数据，用于调试
+  console.log('菜品数据:', foodData.value.dishes);
+
+  // 过滤有效的菜品（必须有名称）
+  const dishes = foodData.value.dishes.filter(dish => dish && dish.name);
+
+  // 打印过滤后的菜品数据
+  console.log('有效菜品数据:', dishes);
+
+  return dishes;
 });
+
+// 菜品图片处理已经在后端完成，不再需要前端处理
+
+// 菜品图片处理已经在模板中通过v-if条件渲染处理
 
 // 格式化日期
 const formatDate = (dateString) => {
@@ -237,7 +289,10 @@ const fetchFoodDetail = async () => {
         dish_images: data.dish_images || [],
 
         // 菜品信息
-        dishes: data.dishes || []
+        dishes: data.dishes || [],
+
+        // 打印菜品信息，用于调试
+        dishesDebug: JSON.stringify(data.dishes)
       };
 
       // 检查是否已收藏
@@ -261,10 +316,8 @@ const checkIfFavorite = async () => {
     const userId = localStorage.getItem('userId');
     if (!userId) return;
 
-    const response = await checkRestaurantFavorite({
-      user_id: userId,
-      restaurant_id: route.params.id
-    });
+    // 使用正确的参数调用API
+    const response = await checkRestaurantFavorite(userId, route.params.id);
 
     isFavorite.value = response && response.code === 0 && response.data && response.data.is_favorite;
   } catch (error) {
@@ -335,25 +388,39 @@ const submitRating = async () => {
       return;
     }
 
-    const response = await commentRestaurant({
+    // 使用新的评分API
+    const response = await rateRestaurant({
       restaurant_id: route.params.id,
       user_id: userId,
-      rating: userRating.value,
-      content: newReview.value.content || `给了${userRating.value}星评价`
+      rating: userRating.value
     });
 
+    // 由于我们修改了axios拦截器，response现在直接是后端返回的数据
     if (response && response.code === 0) {
       ElMessage.success('评分成功');
       ratingDialogVisible.value = false;
+
+      // 如果用户还输入了评论内容，则提交评论
+      if (newReview.value.content) {
+        await commentRestaurant({
+          restaurant_id: route.params.id,
+          user_id: userId,
+          rating: userRating.value,
+          content: newReview.value.content
+        });
+      }
+
       // 重置评分和评论
       userRating.value = 0;
       newReview.value.content = '';
-      // 刷新美食详情
-      fetchFoodDetail();
-      // 获取餐馆评论
+
+      // 刷新餐馆评分
+      fetchRestaurantRating();
+      // 刷新餐馆评论
       fetchRestaurantComments();
     } else {
       ElMessage.error(response?.message || '评分失败');
+      console.error('评分失败，响应数据:', response);
     }
   } catch (error) {
     console.error('提交评分出错:', error);
@@ -387,6 +454,7 @@ const submitReview = async () => {
       content: newReview.value.content
     });
 
+    // 由于我们修改了axios拦截器，response现在直接是后端返回的数据
     if (response && response.code === 0) {
       ElMessage.success('评价成功');
       // 重置评价表单
@@ -398,8 +466,11 @@ const submitReview = async () => {
       fetchFoodDetail();
       // 获取餐馆评论
       fetchRestaurantComments();
+      // 刷新餐馆评分
+      fetchRestaurantRating();
     } else {
       ElMessage.error(response?.message || '评价失败');
+      console.error('评价失败，响应数据:', response);
     }
   } catch (error) {
     console.error('提交评价出错:', error);
@@ -441,12 +512,51 @@ const fetchRelatedFoods = async () => {
 
 // 跳转到其他美食详情页
 const goToFoodDetail = (foodId) => {
-  router.push(`/food/detail/${foodId}`);
+  // 如果是同一个页面，使用replace而不是push，避免返回时重复增加浏览量
+  if (route.params.id == foodId) {
+    router.replace(`/food/detail/${foodId}`);
+  } else {
+    router.push(`/food/detail/${foodId}`);
+  }
 };
 
 // 返回上一页
 const goBack = () => {
   router.push('/food');
+};
+
+// 添加菜品到购物车
+const addToCart = async (dish) => {
+  try {
+    const userId = localStorage.getItem('userId');
+    if (!userId) {
+      ElMessage.warning('请先登录后再添加到购物车');
+      return;
+    }
+
+    const cartData = {
+      user_id: parseInt(userId),
+      dish_name: dish.name,
+      dish_price: dish.price,
+      dish_image: dish.image_url,
+      restaurant_id: parseInt(route.params.id)
+    };
+
+    const response = await addToCartApi(cartData);
+
+    if (response && response.code === 0) {
+      ElMessage.success({
+        message: '已添加到购物车',
+        type: 'success',
+        duration: 2000
+      });
+    } else {
+      ElMessage.error(response?.message || '添加到购物车失败');
+    }
+  } catch (error) {
+    console.error('添加到购物车出错:', error);
+    ElMessage.error('添加到购物车失败，请稍后再试');
+  }
 };
 
 // 获取餐馆评论
@@ -455,6 +565,7 @@ const fetchRestaurantComments = async () => {
     const restaurantId = route.params.id;
     const response = await getRestaurantComments(restaurantId);
 
+    // 由于我们修改了axios拦截器，response现在直接是后端返回的数据
     if (response && response.code === 0 && response.data) {
       if (foodData.value) {
         foodData.value.reviews = response.data;
@@ -465,22 +576,44 @@ const fetchRestaurantComments = async () => {
   }
 };
 
-// 增加餐馆浏览量
-const increaseViewCount = async () => {
+// 获取餐馆评分
+const fetchRestaurantRating = async () => {
   try {
-    // 这里我们通过获取餐馆详情来增加浏览量
-    // 后端会在获取餐馆详情时自动增加浏览量
-    await getFoodDetail(route.params.id);
+    const restaurantId = route.params.id;
+    const userId = localStorage.getItem('userId');
+
+    const response = await getRestaurantRating(restaurantId, userId);
+
+    // 由于我们修改了axios拦截器，response现在直接是后端返回的数据
+    if (response && response.code === 0 && response.data) {
+      restaurantRating.value = response.data;
+
+      // 如果用户已评分，设置用户评分
+      if (response.data.user_rating) {
+        userRating.value = response.data.user_rating;
+      }
+
+      // 更新foodData中的评分
+      if (foodData.value) {
+        foodData.value.rating = response.data.average_rating;
+        foodData.value.rating_count = response.data.rating_count;
+      }
+    }
   } catch (error) {
-    console.error('增加浏览量出错:', error);
+    console.error('获取餐馆评分出错:', error);
   }
 };
 
+// 注意：不再需要单独的增加浏览量函数
+// 因为fetchFoodDetail已经会增加浏览量
+// 这样可以避免重复增加浏览量
+
 // 页面加载时获取数据
 onMounted(() => {
-  fetchFoodDetail();
+  fetchFoodDetail(); // 这个API调用已经会增加浏览量
   fetchRestaurantComments();
-  increaseViewCount();
+  fetchRestaurantRating(); // 获取餐馆评分
+  // 移除了increaseViewCount()调用，避免重复增加浏览量
 });
 </script>
 
@@ -697,42 +830,151 @@ onMounted(() => {
 
 .dish-gallery {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
-  gap: 20px;
-  margin: 15px 0;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 30px;
+  margin: 25px 0;
+  animation: fadeIn 0.8s ease-in-out;
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(20px); }
+  to { opacity: 1; transform: translateY(0); }
 }
 
 .dish-gallery-item {
   position: relative;
-  border-radius: 8px;
+  border-radius: 15px;
   overflow: hidden;
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.1);
-  transition: transform 0.3s;
+  box-shadow: 0 5px 20px rgba(0, 0, 0, 0.1);
+  transition: all 0.4s ease;
+  background-color: #fff;
+  height: 400px;
+  display: flex;
+  flex-direction: column;
+  animation: slideIn 0.5s ease-in-out;
+  animation-fill-mode: both;
+}
+
+@keyframes slideIn {
+  from { opacity: 0; transform: translateY(30px); }
+  to { opacity: 1; transform: translateY(0); }
 }
 
 .dish-gallery-item:hover {
-  transform: translateY(-5px);
+  transform: translateY(-10px);
+  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.15);
 }
 
 .dish-image {
   width: 100%;
-  height: 180px;
+  height: 220px;
   object-fit: cover;
+  transition: transform 0.6s;
 }
 
-.dish-name {
+.dish-gallery-item:hover .dish-image {
+  transform: scale(1.08);
+}
+
+.dish-info {
+  padding: 20px;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  z-index: 1;
+  background: linear-gradient(to bottom, rgba(255,255,255,0.95), #fff);
+}
+
+.dish-title {
+  margin: 0 0 10px;
+  font-size: 1.3rem;
+  color: #333;
+  font-weight: 600;
+  position: relative;
+  padding-bottom: 10px;
+}
+
+.dish-title::after {
+  content: '';
   position: absolute;
   bottom: 0;
   left: 0;
-  right: 0;
-  background-color: rgba(0, 0, 0, 0.7);
-  color: white;
-  padding: 8px 12px;
-  font-size: 14px;
-  text-align: center;
-  white-space: nowrap;
+  width: 40px;
+  height: 3px;
+  background: linear-gradient(to right, #ff7e5f, #feb47b);
+  border-radius: 3px;
+}
+
+.dish-price {
+  font-size: 1.2rem;
+  color: #e74c3c;
+  font-weight: 700;
+  margin-bottom: 10px;
+  display: inline-block;
+  background: rgba(231, 76, 60, 0.1);
+  padding: 5px 12px;
+  border-radius: 20px;
+}
+
+.dish-description {
+  color: #666;
+  font-size: 0.9rem;
+  line-height: 1.6;
+  flex: 1;
   overflow: hidden;
   text-overflow: ellipsis;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  margin-top: 10px;
+  font-style: italic;
+}
+
+.dish-overlay {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: linear-gradient(to top, rgba(0, 0, 0, 0.7), rgba(0, 0, 0, 0.3), rgba(0, 0, 0, 0));
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  opacity: 0;
+  transition: all 0.4s ease;
+  backdrop-filter: blur(2px);
+}
+
+.dish-gallery-item:hover .dish-overlay {
+  opacity: 1;
+}
+
+.order-button {
+  transform: translateY(20px);
+  transition: all 0.4s ease;
+  padding: 12px 24px;
+  font-weight: 600;
+  font-size: 16px;
+  border: none;
+  background: linear-gradient(to right, #ff7e5f, #feb47b);
+  box-shadow: 0 4px 15px rgba(255, 126, 95, 0.4);
+  position: relative;
+  z-index: 10;
+}
+
+.dish-gallery-item:hover .order-button {
+  transform: translateY(0);
+}
+
+.order-button:hover {
+  transform: scale(1.1) !important;
+  box-shadow: 0 6px 20px rgba(255, 126, 95, 0.5);
+}
+
+.order-button:active {
+  transform: scale(0.95) !important;
+  box-shadow: 0 2px 10px rgba(255, 126, 95, 0.3);
 }
 
 .add-review {

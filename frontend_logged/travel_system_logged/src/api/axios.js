@@ -2,7 +2,7 @@ import axios from 'axios';
 
 // 创建axios实例
 const instance = axios.create({
-  baseURL: 'http://localhost:5000/api',  
+  baseURL: 'http://localhost:5000/api',
   timeout: 15000, // 请求超时时间
   headers: {
     'Content-Type': 'application/json'
@@ -15,7 +15,7 @@ instance.interceptors.request.use(
     // 从localStorage获取token
     const token = localStorage.getItem('authToken');
     if (token) {
-      config.headers['Authorization'] = `Bearer ${token}`; 
+      config.headers['Authorization'] = `Bearer ${token}`;
 
     }
     return config;
@@ -28,7 +28,8 @@ instance.interceptors.request.use(
 // 响应拦截器
 instance.interceptors.response.use(
   response => {
-    return response;
+    // 直接返回响应数据，而不是整个响应对象
+    return response.data;
   },
   error => {
     if (error.response) {
@@ -56,4 +57,4 @@ instance.interceptors.response.use(
   }
 );
 
-export default instance; 
+export default instance;
