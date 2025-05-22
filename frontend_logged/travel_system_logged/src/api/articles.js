@@ -8,8 +8,10 @@ export const article = {
   },
 
   // 获取文章详情
-  getArticleById(id) {
-    return axios.get(`/api/articles/${id}`);
+  getArticleById(id, incrementPopularity = true) {
+    return axios.get(`/api/articles/${id}`, {
+      params: { increment_popularity: incrementPopularity }
+    });
   },
 
   // 添加文章

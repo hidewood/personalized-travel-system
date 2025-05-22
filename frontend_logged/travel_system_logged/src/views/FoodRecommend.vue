@@ -189,7 +189,7 @@
 </template>
 
 <script setup>
-import { ref, onMounted, onBeforeUnmount } from 'vue';
+import { ref, onMounted, onBeforeUnmount, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import { ElMessage } from 'element-plus';
 import {
@@ -241,6 +241,10 @@ const fetchCuisineTypes = async () => {
 
 // 处理推荐类型变化
 const handleRecommendationTypeChange = () => {
+  // 重置筛选条件
+  selectedCuisineType.value = '';
+  sortBy.value = 'popularity';
+
   if (recommendationType.value === 'cart') {
     // 如果切换到购物车标签页，刷新购物车数据
     fetchCartItemCount();
@@ -257,7 +261,19 @@ const handleCuisineTypeChange = (value, checked) => {
   } else {
     selectedCuisineType.value = '';
   }
-  fetchFoods();
+
+  // 对于个性化推荐和收藏的餐馆，我们需要特殊处理
+  if (recommendationType.value === 'smart' || recommendationType.value === 'favorites') {
+    // 先获取所有数据，然后在前端进行筛选
+    if (allFoods.value.length > 0) {
+      applyFiltersLocally();
+    } else {
+      fetchFoods();
+    }
+  } else {
+    // 其他标签页正常获取数据
+    fetchFoods();
+  }
 };
 
 // 处理排序变化
@@ -268,7 +284,62 @@ const handleSortChange = () => {
   } else {
     sortOrder.value = 'desc';
   }
-  fetchFoods();
+
+  // 对于个性化推荐和收藏的餐馆，我们需要特殊处理
+  if (recommendationType.value === 'smart' || recommendationType.value === 'favorites') {
+    // 先获取所有数据，然后在前端进行排序
+    if (allFoods.value.length > 0) {
+      applyFiltersLocally();
+    } else {
+      fetchFoods();
+    }
+  } else {
+    // 其他标签页正常获取数据
+    fetchFoods();
+  }
+};
+
+// 在前端本地应用筛选和排序
+const applyFiltersLocally = () => {
+  // 先应用菜系筛选
+  let filtered = [...allFoods.value];
+
+  if (selectedCuisineType.value) {
+    filtered = filtered.filter(item =>
+      item.cuisine_type === selectedCuisineType.value
+    );
+  }
+
+  // 再应用排序
+  if (sortBy.value) {
+    filtered.sort((a, b) => {
+      let valueA, valueB;
+
+      switch (sortBy.value) {
+        case 'popularity':
+          valueA = a.number_of_view || 0;
+          valueB = b.number_of_view || 0;
+          break;
+        case 'rating':
+          valueA = a.rating || 0;
+          valueB = b.rating || 0;
+          break;
+        case 'price':
+          valueA = a.average_price || 0;
+          valueB = b.average_price || 0;
+          break;
+        default:
+          valueA = a.number_of_view || 0;
+          valueB = b.number_of_view || 0;
+      }
+
+      // 根据排序顺序返回比较结果
+      return sortOrder.value === 'asc' ? valueA - valueB : valueB - valueA;
+    });
+  }
+
+  // 更新过滤后的餐馆列表
+  filteredFoods.value = filtered;
 };
 
 // 处理位置变化
@@ -335,13 +406,65 @@ const fetchFoods = async () => {
         if (userId) {
           // 用户已登录，使用协同过滤推荐
           try {
-            // 先尝试使用协同过滤推荐
-            response = await getCollaborativeRecommendations(userId, params.limit);
+            // 先尝试使用协同过滤推荐，但保留排序和筛选参数
+            // 注意：协同过滤API可能不支持所有排序参数，但我们仍然传递它们
+
+            // 传递排序和筛选参数给协同过滤API
+            const options = {
+              cuisine_type: params.cuisine_type,
+              sort_by: params.sort_by,
+              order: params.order
+            };
+            response = await getCollaborativeRecommendations(userId, params.limit, options);
 
             // 如果协同过滤推荐没有结果，使用个性化推荐
             if (response.code === 0 && (!response.data || response.data.length === 0)) {
               ElMessage.info('暂无个性化推荐，显示热门餐馆');
+
+              // 使用热门餐馆API，但保留用户的排序和筛选选择
               response = await getPopularFood(params);
+            } else if (response.code === 0 && response.data && response.data.length > 0) {
+              // 如果协同过滤推荐有结果，但用户选择了特定的排序方式或菜系筛选
+              // 我们在前端对结果进行排序和筛选
+              let filteredData = [...response.data];
+
+              // 应用菜系筛选
+              if (params.cuisine_type) {
+                filteredData = filteredData.filter(item =>
+                  item.cuisine_type === params.cuisine_type
+                );
+              }
+
+              // 应用排序
+              if (params.sort_by) {
+                filteredData.sort((a, b) => {
+                  let valueA, valueB;
+
+                  switch (params.sort_by) {
+                    case 'popularity':
+                      valueA = a.number_of_view || 0;
+                      valueB = b.number_of_view || 0;
+                      break;
+                    case 'rating':
+                      valueA = a.evaluation || 0;
+                      valueB = b.evaluation || 0;
+                      break;
+                    case 'price':
+                      valueA = a.average_price || 0;
+                      valueB = b.average_price || 0;
+                      break;
+                    default:
+                      valueA = a.number_of_view || 0;
+                      valueB = b.number_of_view || 0;
+                  }
+
+                  // 根据排序顺序返回比较结果
+                  return params.order === 'asc' ? valueA - valueB : valueB - valueA;
+                });
+              }
+
+              // 更新响应数据
+              response.data = filteredData;
             }
           } catch (error) {
             console.error('协同过滤推荐出错:', error);
@@ -381,6 +504,49 @@ const fetchFoods = async () => {
         // 我收藏的餐馆：获取用户收藏的餐馆
         if (userId) {
           response = await getUserFavoriteRestaurants(userId);
+
+          // 如果获取成功，应用排序和筛选
+          if (response.code === 0 && response.data && response.data.length > 0) {
+            let filteredData = [...response.data];
+
+            // 应用菜系筛选
+            if (params.cuisine_type) {
+              filteredData = filteredData.filter(item =>
+                item.cuisine_type === params.cuisine_type
+              );
+            }
+
+            // 应用排序
+            if (params.sort_by) {
+              filteredData.sort((a, b) => {
+                let valueA, valueB;
+
+                switch (params.sort_by) {
+                  case 'popularity':
+                    valueA = a.number_of_view || 0;
+                    valueB = b.number_of_view || 0;
+                    break;
+                  case 'rating':
+                    valueA = a.evaluation || 0;
+                    valueB = b.evaluation || 0;
+                    break;
+                  case 'price':
+                    valueA = a.average_price || 0;
+                    valueB = b.average_price || 0;
+                    break;
+                  default:
+                    valueA = a.number_of_view || 0;
+                    valueB = b.number_of_view || 0;
+                }
+
+                // 根据排序顺序返回比较结果
+                return params.order === 'asc' ? valueA - valueB : valueB - valueA;
+              });
+            }
+
+            // 更新响应数据
+            response.data = filteredData;
+          }
         } else {
           ElMessage.warning('请先登录后再查看收藏的餐馆');
           recommendationType.value = 'smart'; // 切换回智能推荐
@@ -579,6 +745,16 @@ onMounted(() => {
   // 获取购物车商品数量
   fetchCartItemCount();
   setupCartRefreshInterval();
+
+  // 监听allFoods变化，当数据加载完成后应用本地筛选
+  watch(allFoods, (newValue) => {
+    if (newValue.length > 0 && (recommendationType.value === 'smart' || recommendationType.value === 'favorites')) {
+      // 如果有筛选条件或排序条件，应用本地筛选
+      if (selectedCuisineType.value || sortBy.value !== 'popularity') {
+        applyFiltersLocally();
+      }
+    }
+  });
 });
 
 // 组件卸载前清除定时器

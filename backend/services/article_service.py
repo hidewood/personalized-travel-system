@@ -195,12 +195,13 @@ class ArticleService:
             print(f"Error adding article: {e}")
             return None
 
-    def get_article(self, article_id: int) -> Dict[str, Any]:
+    def get_article(self, article_id: int, increment_popularity: bool = True) -> Dict[str, Any]:
         """
         Get article by ID
 
         Args:
             article_id: Article ID
+            increment_popularity: Whether to increment the popularity counter (default: True)
 
         Returns:
             Article data dictionary
@@ -210,9 +211,10 @@ class ArticleService:
             if not article:
                 return None
 
-            # Update popularity
-            article.popularity += 1
-            db.session.commit()
+            # Update popularity only if increment_popularity is True
+            if increment_popularity:
+                article.popularity += 1
+                db.session.commit()
 
             # Get user information
             user = User.query.get(article.user_id)
@@ -246,6 +248,7 @@ class ArticleService:
                 'article_id': article.article_id,
                 'user_id': article.user_id,
                 'username': user.username if user else None,
+                'avatar': user.avatar if user else None,  # 添加用户头像
                 'title': article.title,
                 'content': content,
                 'location': article.location,

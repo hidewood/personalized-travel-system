@@ -285,12 +285,20 @@ export function getRestaurantComments(restaurantId, limit = 10) {
  * 获取基于协同过滤的餐馆推荐
  * @param {number} userId - 用户ID
  * @param {number} [limit=10] - 返回结果数量限制
+ * @param {Object} [options] - 其他可选参数
+ * @param {string} [options.cuisine_type] - 菜系类型
+ * @param {string} [options.sort_by] - 排序方式
+ * @param {string} [options.order] - 排序顺序
  * @returns {Promise} - 返回协同过滤推荐的Promise
  */
-export function getCollaborativeRecommendations(userId, limit = 10) {
+export function getCollaborativeRecommendations(userId, limit = 10, options = {}) {
   return request({
     url: '/api/food/collaborative-recommendations',
     method: 'get',
-    params: { user_id: userId, limit }
+    params: {
+      user_id: userId,
+      limit,
+      ...options
+    }
   });
 }

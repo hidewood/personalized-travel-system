@@ -251,6 +251,7 @@ import { useRouter } from 'vue-router'
 import { article as articleApi, location as locationApi } from '@/api/articles'
 import axios from 'axios'
 import DiaryCard from '@/components/DiaryCard.vue'
+import defaultAvatar from '@/assets/belog.jpg'
 
 const router = useRouter()
 
@@ -527,7 +528,7 @@ const processArticles = (data) => {
         ratingCount: article.rating_count || 0, // 评分人数
         author: {
           username: article.username || '未知用户',
-          avatar: article.user_avatar || require('@/assets/belog.jpg')
+          avatar: getFullAvatarUrl(article.avatar || article.user_avatar)
         },
         isLiked: article.is_liked || false,
         isFavorited: article.is_favorited || false,
@@ -608,7 +609,9 @@ const processArticles = (data) => {
               // 找到对应的日记项并更新
               const index = diaryList.value.findIndex(item => item.id === article.article_id);
               if (index !== -1) {
-                diaryList.value[index].avgRating = ratingResponse.data.data.average_score || 0;
+                // 格式化评分，保留一位小数
+                const rawAvgRating = ratingResponse.data.data.average_score || 0;
+                diaryList.value[index].avgRating = parseFloat(formatRatingScore(rawAvgRating));
                 diaryList.value[index].ratingCount = ratingResponse.data.data.rating_count || 0;
                 console.log(`文章ID: ${article.article_id} 的平均评分更新为: ${diaryList.value[index].avgRating}, 评分人数: ${diaryList.value[index].ratingCount}`);
               }
@@ -743,6 +746,17 @@ const handleImageRemove = (file) => {
 
 // 图片预览功能已移至详情页面
 
+// 格式化评分，保留一位小数
+const formatRatingScore = (value) => {
+  // 确保值是数字
+  const numValue = parseFloat(value);
+  if (isNaN(numValue)) return '0.0';
+
+  // 使用toFixed(1)保留一位小数，然后再次转换为数字并格式化
+  // 这样可以确保不会出现无限循环小数
+  return parseFloat(numValue.toFixed(1)).toFixed(1);
+};
+
 // 获取完整图片URL
 const getFullImageUrl = (url) => {
   if (!url) return require('@/assets/belog.jpg'); // 使用已有的图片作为替代
@@ -754,6 +768,24 @@ const getFullImageUrl = (url) => {
 
   // 如果是相对路径，添加基础URL
   return `http://localhost:5000${url}`;
+}
+
+// 获取完整头像URL
+const getFullAvatarUrl = (url) => {
+  if (!url) return defaultAvatar;
+
+  // 如果是完整URL或数据URL，直接返回
+  if (url.startsWith('http') || url.startsWith('data:')) {
+    return url;
+  }
+
+  // 如果是相对路径，添加后端基础URL
+  if (url.startsWith('/uploads/')) {
+    return `http://localhost:5000${url}`;
+  }
+
+  // 其他情况返回默认头像
+  return defaultAvatar;
 }
 
 // 获取完整视频URL
@@ -1061,14 +1093,14 @@ const handlePostSubmit = () => {
       if (response.data.code === 0) {
         // 获取当前用户信息
         let username = '当前用户';
-        let avatar = require('@/assets/belog.jpg');
+        let avatar = null;
 
         try {
           const userStr = localStorage.getItem('currentUser');
           if (userStr) {
             const userData = JSON.parse(userStr);
             username = userData.username || '当前用户';
-            avatar = userData.avatar || require('@/assets/belog.jpg');
+            avatar = userData.avatar;
           }
         } catch (e) {
           console.error('解析用户信息失败:', e);
@@ -1081,7 +1113,7 @@ const handlePostSubmit = () => {
           content: newDiary.content,
           author: {
             username: username,
-            avatar: avatar
+            avatar: getFullAvatarUrl(avatar)
           },
           createTime: Date.now(),
           images: imageUrl ? [imageUrl] : [],

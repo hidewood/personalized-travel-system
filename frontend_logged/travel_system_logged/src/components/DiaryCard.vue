@@ -2,7 +2,7 @@
   <el-card class="diary-card">
     <div class="diary-header">
       <div class="author-info">
-        <img :src="diary.author.avatar" class="author-avatar">
+        <img :src="authorAvatar" class="author-avatar">
         <div>
           <h3 class="author-name">{{ diary.author.username }}</h3>
           <span class="post-date">{{ formatDate(diary.createTime) }}</span>
@@ -88,9 +88,7 @@
         <el-rate
           :model-value="diary.avgRating || 0"
           disabled
-          show-score
           text-color="#ff9900"
-          score-template="{value}"
         ></el-rate>
         <el-button type="primary" class="read-more-btn" @click="$emit('view', diary)">
           阅读全文
@@ -102,8 +100,8 @@
 
 <script setup>
 import { computed } from 'vue';
-import { format } from 'date-fns';
 import { Message, Star, View, CaretTop } from '@element-plus/icons-vue';
+import defaultAvatar from '@/assets/belog.jpg';
 
 const props = defineProps({
   diary: {
@@ -127,6 +125,27 @@ const favoritesCount = computed(() => {
   return count;
 });
 
+// 计算作者头像URL，确保始终有有效的头像
+const authorAvatar = computed(() => {
+  if (!props.diary.author) return defaultAvatar;
+
+  const avatar = props.diary.author.avatar;
+  if (!avatar) return defaultAvatar;
+
+  // 如果是完整URL或数据URL，直接返回
+  if (avatar.startsWith('http') || avatar.startsWith('data:')) {
+    return avatar;
+  }
+
+  // 如果是相对路径，添加后端基础URL
+  if (avatar.startsWith('/uploads/')) {
+    return `http://localhost:5000${avatar}`;
+  }
+
+  // 其他情况返回默认头像
+  return defaultAvatar;
+});
+
 const commentsCount = computed(() => {
   const count = Number(props.diary.commentsCount || props.diary.comments_count || 0);
   console.log(`DiaryCard - 文章ID: ${props.diary.id} 的评论数: ${count}`);
@@ -142,7 +161,22 @@ const viewsCount = computed(() => {
 // 格式化日期
 const formatDate = (timestamp) => {
   if (!timestamp) return '未知时间';
-  return format(new Date(timestamp), 'yyyy-MM-dd HH:mm');
+
+  // 将ISO字符串转换为Date对象，确保正确处理UTC时间
+  const d = new Date(timestamp);
+
+  // 使用toLocaleString获取本地时间格式
+  const options = {
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false
+  };
+
+  // 返回本地时间格式的日期和时间
+  return d.toLocaleString('zh-CN', options).replace(/\//g, '-');
 };
 
 // 去除HTML标签
@@ -170,7 +204,7 @@ const getFullVideoUrl = (url) => {
 // 处理图片加载错误
 const handleImageError = (e) => {
   console.error('图片加载失败:', e);
-  e.target.src = require('@/assets/belog.jpg'); // 使用已有的图片
+  e.target.src = defaultAvatar; // 使用导入的默认头像
 };
 
 // 处理视频加载错误
@@ -185,6 +219,8 @@ const handleVideoError = (e) => {
     e.target.style.display = 'none';
   }
 };
+
+
 </script>
 
 <style scoped>

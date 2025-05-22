@@ -41,7 +41,7 @@
           <h1 v-if="!diary.image_url">{{ diary.title }}</h1>
           <div class="diary-meta">
             <div class="author-info">
-              <el-avatar :size="40" :src="diary.author?.avatar || 'https://cube.elemecdn.com/3/7c/3ea6beec64369c2642b92c6726f1epng.png'"></el-avatar>
+              <el-avatar :size="40" :src="diary.avatar || 'https://cube.elemecdn.com/3/7c/3ea6beec64369c2642b92c6726f1epng.png'"></el-avatar>
               <div class="author-details">
                 <span class="author-name">{{ diary.username }}</span>
                 <span class="publish-date">{{ formatDate(diary.created_at) }}</span>
@@ -293,7 +293,7 @@
 </template>
 
 <script setup>
-import { ref, onMounted, watch } from 'vue';
+import { ref, onMounted, watch, onBeforeUnmount } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { ElMessage } from 'element-plus';
 import { ArrowLeft, View, ChatDotRound, Collection, StarFilled, PictureFilled, ThumbUp } from '@element-plus/icons-vue';
@@ -346,13 +346,33 @@ const diary = ref({
 // 格式化日期
 const formatDate = (date) => {
   if (!date) return '';
+
+  // 将ISO字符串转换为Date对象，确保正确处理UTC时间
   const d = new Date(date);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
+  // 使用toLocaleString获取本地时间格式
+  const options = {
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false
+  };
+
+  // 返回本地时间格式的日期和时间
+  return d.toLocaleString('zh-CN', options).replace(/\//g, '-');
 };
 
 // 格式化评分，保留一位小数
 const formatRatingScore = (value) => {
-  return value.toFixed(1);
+  // 确保值是数字
+  const numValue = parseFloat(value);
+  if (isNaN(numValue)) return '0.0';
+
+  // 使用toFixed(1)保留一位小数，然后再次转换为数字并格式化
+  // 这样可以确保不会出现无限循环小数
+  return parseFloat(numValue.toFixed(1)).toFixed(1);
 };
 
 // 处理图片和视频URL
@@ -387,7 +407,7 @@ const goBack = () => {
 };
 
 // 获取日记详情
-const fetchDiaryDetail = async () => {
+const fetchDiaryDetail = async (incrementPopularity = true) => {
   loading.value = true;
   error.value = false;
 
@@ -401,10 +421,10 @@ const fetchDiaryDetail = async () => {
       return;
     }
 
-    console.log('获取日记详情，ID:', diaryId);
+    console.log('获取日记详情，ID:', diaryId, '增加浏览量:', incrementPopularity);
 
-    // 使用API函数而不是直接使用axios
-    const response = await articleApi.getArticleById(diaryId);
+    // 使用API函数而不是直接使用axios，传递是否增加浏览量的参数
+    const response = await articleApi.getArticleById(diaryId, incrementPopularity);
     console.log('日记详情响应:', response);
 
     if (response.data && response.data.code === 0 && response.data.data) {
@@ -596,7 +616,9 @@ const fetchAverageRating = async () => {
       const oldRatingCount = diary.value.ratingCount;
 
       // 更新值
-      diary.value.avgRating = response.data.data.average_score || 0;
+      const rawAvgRating = response.data.data.average_score || 0;
+      // 使用formatRatingScore函数确保一致的格式化
+      diary.value.avgRating = parseFloat(formatRatingScore(rawAvgRating));
       diary.value.ratingCount = response.data.data.rating_count || 0;
 
       console.log('更新平均评分: 从', oldAvgRating, '到', diary.value.avgRating);
@@ -613,7 +635,8 @@ const fetchAverageRating = async () => {
             const scores = allScoresResponse.data.data.scores;
             if (scores.length > 0) {
               const totalScore = scores.reduce((sum, score) => sum + score.score, 0);
-              const calculatedAvg = parseFloat((totalScore / scores.length).toFixed(1));
+              // 使用formatRatingScore函数确保一致的格式化
+              const calculatedAvg = parseFloat(formatRatingScore(totalScore / scores.length));
               console.log('手动计算的平均评分:', calculatedAvg, '基于', scores.length, '个评分');
               diary.value.avgRating = calculatedAvg;
 
@@ -634,7 +657,8 @@ const fetchAverageRating = async () => {
           const scores = allScoresResponse.data.data.scores;
           if (scores.length > 0) {
             const totalScore = scores.reduce((sum, score) => sum + score.score, 0);
-            const calculatedAvg = parseFloat((totalScore / scores.length).toFixed(1));
+            // 使用formatRatingScore函数确保一致的格式化
+            const calculatedAvg = parseFloat(formatRatingScore(totalScore / scores.length));
             console.log('API返回无效数据，手动计算的平均评分:', calculatedAvg, '基于', scores.length, '个评分');
             diary.value.avgRating = calculatedAvg;
             diary.value.ratingCount = scores.length;
@@ -653,7 +677,8 @@ const fetchAverageRating = async () => {
         const scores = allScoresResponse.data.data.scores;
         if (scores.length > 0) {
           const totalScore = scores.reduce((sum, score) => sum + score.score, 0);
-          const calculatedAvg = parseFloat((totalScore / scores.length).toFixed(1));
+          // 使用formatRatingScore函数确保一致的格式化
+          const calculatedAvg = parseFloat(formatRatingScore(totalScore / scores.length));
           console.log('API调用失败，手动计算的平均评分:', calculatedAvg, '基于', scores.length, '个评分');
           diary.value.avgRating = calculatedAvg;
           diary.value.ratingCount = scores.length;
@@ -1369,11 +1394,14 @@ const submitRating = async () => {
     const originalRatingCount = diary.value.ratingCount;
 
     try {
+      // 确保评分是格式化的
+      const formattedScore = parseFloat(formatRatingScore(userRating.value));
+
       // 直接使用axios调用API提交评分
       const response = await axios.post('http://localhost:5000/api/article_score', {
         user_id: userId,
         article_id: articleId,
-        score: userRating.value
+        score: formattedScore
       });
 
       console.log('评分提交响应:', response);
@@ -1403,8 +1431,8 @@ const submitRating = async () => {
           let userRatings = localStorage.getItem('userRatings');
           userRatings = userRatings ? JSON.parse(userRatings) : {};
 
-          // 更新当前文章的评分
-          userRatings[articleId] = userRating.value;
+          // 更新当前文章的评分，确保使用格式化的评分
+          userRatings[articleId] = parseFloat(formatRatingScore(userRating.value));
 
           // 保存回本地存储
           localStorage.setItem('userRatings', JSON.stringify(userRatings));
@@ -1468,16 +1496,23 @@ const loadUserRatingFromStorage = () => {
 
 // 组件挂载时获取数据
 onMounted(() => {
-  fetchDiaryDetail();
+  // 首次加载时增加浏览量
+  fetchDiaryDetail(true);
   fetchCurrentUser();
 
   // 监听路由变化，确保在文章ID变化时重新加载数据
   watch(() => route.params.id, (newId, oldId) => {
     if (newId !== oldId) {
-      fetchDiaryDetail();
+      // 路由变化时增加浏览量
+      fetchDiaryDetail(true);
       loadUserRatingFromStorage();
     }
   });
+});
+
+// 组件卸载前不增加浏览量
+onBeforeUnmount(() => {
+  console.log('组件卸载，不增加浏览量');
 });
 </script>
 

@@ -90,6 +90,7 @@ def get_articles():
                 'article_id': article.article_id,
                 'user_id': article.user_id,
                 'username': users[article.user_id].username if article.user_id in users else None,
+                'avatar': users[article.user_id].avatar if article.user_id in users else None,  # 添加用户头像
                 'title': article.title,
                 'content': content,  # 添加解压后的内容
                 'location': article.location,
@@ -327,16 +328,20 @@ def get_article(article_id):
 
     Query parameters:
     - content_only: If set to 'true', only returns the article content
+    - increment_popularity: If set to 'false', does not increment the popularity counter
     """
     try:
         # Check if only content is requested
         content_only = request.args.get('content_only', 'false').lower() == 'true'
 
+        # Check if popularity should be incremented
+        increment_popularity = request.args.get('increment_popularity', 'true').lower() == 'true'
+
         # Initialize service
         service = ArticleService()
 
-        # Get article
-        article = service.get_article(article_id)
+        # Get article with the increment_popularity parameter
+        article = service.get_article(article_id, increment_popularity)
 
         if not article:
             return error('Article not found', 404)
@@ -566,6 +571,7 @@ def search_articles():
                 'article_id': article.article_id,
                 'user_id': article.user_id,
                 'username': users[article.user_id].username if article.user_id in users else None,
+                'avatar': users[article.user_id].avatar if article.user_id in users else None,  # 添加用户头像
                 'title': article.title,
                 'content': content,  # 添加解压后的内容
                 'location': article.location,
@@ -636,6 +642,9 @@ def get_user_articles(user_id):
 
         # 不需要获取location信息，因为现在直接存储location字符串
 
+        # 获取用户信息
+        user = User.query.get(user_id)
+
         # Build response
         result = []
         for article in articles:
@@ -671,6 +680,8 @@ def get_user_articles(user_id):
             result.append({
                 'article_id': article.article_id,
                 'user_id': article.user_id,
+                'username': user.username if user else None,
+                'avatar': user.avatar if user else None,  # 添加用户头像
                 'title': article.title,
                 'content': content,  # 使用解压后的内容
                 'location': article.location,
