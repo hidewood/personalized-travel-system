@@ -39,7 +39,6 @@
               </el-icon>
               {{ isFavorite ? '取消收藏' : '收藏' }}
             </el-button>
-            <el-button type="primary" @click="showRatingDialog">评分</el-button>
           </div>
         </div>
       </div>
@@ -154,26 +153,7 @@
     </template>
     <el-empty v-else description="未找到美食信息" />
 
-    <!-- 评分对话框 -->
-    <el-dialog v-model="ratingDialogVisible" title="为美食评分" width="30%">
-      <div class="rating-dialog-content">
-        <h3>{{ foodData?.name }}</h3>
-        <div class="dialog-rating">
-          <span>您的评分:</span>
-          <el-rate
-            v-model="userRating"
-            :allow-half="false"
-            :colors="['#FF9900', '#FF9900', '#FF9900']"
-          ></el-rate>
-        </div>
-      </div>
-      <template #footer>
-        <span class="dialog-footer">
-          <el-button @click="ratingDialogVisible = false">取消</el-button>
-          <el-button type="primary" @click="submitRating">提交</el-button>
-        </span>
-      </template>
-    </el-dialog>
+
   </div>
 </template>
 
@@ -189,7 +169,6 @@ import {
   checkRestaurantFavorite,
   commentRestaurant,
   getRestaurantComments,
-  rateRestaurant,
   getRestaurantRating
 } from '@/api/restaurant';
 import { addToCart as addToCartApi } from '@/api/cart';
@@ -202,8 +181,7 @@ const loading = ref(false);
 const foodData = ref(null);
 const relatedFoods = ref([]);
 const isFavorite = ref(false);
-const ratingDialogVisible = ref(false);
-const userRating = ref(0);
+
 const restaurantRating = ref({
   average_rating: 0,
   rating_count: 0,
@@ -364,69 +342,7 @@ const toggleFavorite = async () => {
   }
 };
 
-// 显示评分对话框
-const showRatingDialog = () => {
-  const userId = localStorage.getItem('userId');
-  if (!userId) {
-    ElMessage.warning('请先登录后再评分');
-    return;
-  }
-  ratingDialogVisible.value = true;
-};
 
-// 提交评分
-const submitRating = async () => {
-  try {
-    const userId = localStorage.getItem('userId');
-    if (!userId) {
-      ElMessage.warning('请先登录后再评分');
-      return;
-    }
-
-    if (userRating.value <= 0) {
-      ElMessage.warning('请选择评分');
-      return;
-    }
-
-    // 使用新的评分API
-    const response = await rateRestaurant({
-      restaurant_id: route.params.id,
-      user_id: userId,
-      rating: userRating.value
-    });
-
-    // 由于我们修改了axios拦截器，response现在直接是后端返回的数据
-    if (response && response.code === 0) {
-      ElMessage.success('评分成功');
-      ratingDialogVisible.value = false;
-
-      // 如果用户还输入了评论内容，则提交评论
-      if (newReview.value.content) {
-        await commentRestaurant({
-          restaurant_id: route.params.id,
-          user_id: userId,
-          rating: userRating.value,
-          content: newReview.value.content
-        });
-      }
-
-      // 重置评分和评论
-      userRating.value = 0;
-      newReview.value.content = '';
-
-      // 刷新餐馆评分
-      fetchRestaurantRating();
-      // 刷新餐馆评论
-      fetchRestaurantComments();
-    } else {
-      ElMessage.error(response?.message || '评分失败');
-      console.error('评分失败，响应数据:', response);
-    }
-  } catch (error) {
-    console.error('提交评分出错:', error);
-    ElMessage.error('评分失败，请稍后再试');
-  }
-};
 
 // 提交评价
 const submitReview = async () => {
@@ -588,10 +504,7 @@ const fetchRestaurantRating = async () => {
     if (response && response.code === 0 && response.data) {
       restaurantRating.value = response.data;
 
-      // 如果用户已评分，设置用户评分
-      if (response.data.user_rating) {
-        userRating.value = response.data.user_rating;
-      }
+
 
       // 更新foodData中的评分
       if (foodData.value) {
