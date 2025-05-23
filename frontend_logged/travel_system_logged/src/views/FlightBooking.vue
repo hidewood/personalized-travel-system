@@ -154,7 +154,7 @@
           </div>
         </el-card>
 
-        <!-- 返程航班 -->
+        <!-- 返程航班 (如果是往返行程) -->
         <div v-if="searchForm.tripType === 'roundTrip' && returnFlights.length > 0" class="return-flights">
           <div class="flight-direction">
             <h3>{{ searchForm.arrivalCity }} → {{ searchForm.departureCity }}</h3>
@@ -201,9 +201,16 @@
 </template>
 
 <script setup>
-import { ref, reactive } from 'vue';
+import { ref, reactive,watch } from 'vue';
 import { ElMessage } from 'element-plus';
-
+import { flightTemplates} from '@/assets/data/flightData'
+const generatePrice = (basePrice, departureDate) => {
+  if (!departureDate) return basePrice;
+  const date = new Date(departureDate);
+  const dayOffset = date.getDate() % 7;
+  const fluctuation = [0, 50, 100, -30, 20, -50, 80];
+  return basePrice + fluctuation[dayOffset];
+};
 // 搜索表单数据
 const searchForm = reactive({
   tripType: 'roundTrip',
@@ -214,6 +221,21 @@ const searchForm = reactive({
   passengers: 1,
   cabinClass: 'economy'
 });
+watch(
+  () => searchForm.returnDate, // 监听returnDate的响应式值
+  (newVal) => {
+    if (newVal && searchForm.departureDate) {
+      const returnDate = new Date(newVal);
+      const departureDate = new Date(searchForm.departureDate);
+      
+      // 检查返程日期是否早于出发日期
+      if (returnDate < departureDate) {
+        ElMessage.warning('返程日期不能早于出发日期');
+        searchForm.returnDate = null; // 清空返程日期
+      }
+    }
+  }
+);
 
 // 状态变量
 const loading = ref(false);
@@ -221,9 +243,9 @@ const showResults = ref(false);
 const flights = ref([]);
 const returnFlights = ref([]);
 
-// 完整城市列表（包含机场代码）
+// 城市建议数据
 const cities = [
-  { value: '北京', label: '北京 (PEK/BJS)' },
+  { value: '北京', label: '北京 (PEK)' },
   { value: '上海', label: '上海 (SHA/PVG)' },
   { value: '广州', label: '广州 (CAN)' },
   { value: '深圳', label: '深圳 (SZX)' },
@@ -232,87 +254,34 @@ const cities = [
   { value: '西安', label: '西安 (XIY)' },
   { value: '重庆', label: '重庆 (CKG)' },
   { value: '南京', label: '南京 (NKG)' },
-  { value: '厦门', label: '厦门 (XMN)' },
-  { value: '武汉', label: '武汉 (WUH)' },
-  { value: '青岛', label: '青岛 (TAO)' }
+  { value: '厦门', label: '厦门 (XMN)' }
 ];
-
-// 完整航空公司列表
-const airlines = [
-  { name: '中国国际航空', code: 'CA' },
-  { name: '东方航空', code: 'MU' },
-  { name: '南方航空', code: 'CZ' },
-  { name: '海南航空', code: 'HU' },
-  { name: '厦门航空', code: 'MF' },
-  { name: '四川航空', code: '3U' },
-  { name: '深圳航空', code: 'ZH' },
-  { name: '山东航空', code: 'SC' },
-  { name: '吉祥航空', code: 'HO' },
-  { name: '春秋航空', code: '9C' },
-  { name: '首都航空', code: 'JD' },
-  { name: '天津航空', code: 'GS' }
-];
-
-// 完整固定航班数据
-const flightData = {
-  // 北京出发
-  '北京-上海': [
-    { 
-      airline: '中国国际航空',
-      flightNumber: 'CA1501',
-      departureTime: '08:30',
-      arrivalTime: '10:45',
-      duration: '2小时15分',
-      price: 680,
-      departureAirport: '北京首都国际机场T3',
-      arrivalAirport: '上海虹桥机场T2'
-    },
-    {
-      airline: '东方航空',
-      flightNumber: 'MU5102',
-      departureTime: '10:00',
-      arrivalTime: '12:15',
-      duration: '2小时15分',
-      price: 650,
-      departureAirport: '北京大兴国际机场',
-      arrivalAirport: '上海浦东机场T1'
-    },
-    {
-      airline: '南方航空',
-      flightNumber: 'CZ6111',
-      departureTime: '14:20',
-      arrivalTime: '16:35',
-      duration: '2小时15分',
-      price: 620,
-      departureAirport: '北京大兴国际机场',
-      arrivalAirport: '上海虹桥机场T2'
-    }
-  ],
-  '上海-北京': [
-    {
-      airline: '中国国际航空',
-      flightNumber: 'CA1855',
-      departureTime: '18:00',
-      arrivalTime: '20:15',
-      duration: '2小时15分',
-      price: 710,
-      departureAirport: '上海浦东机场T2',
-      arrivalAirport: '北京首都国际机场T3'
-    },
-    {
-      airline: '东方航空',
-      flightNumber: 'MU5155',
-      departureTime: '07:30',
-      arrivalTime: '09:45',
-      duration: '2小时15分',
-      price: 680,
-      departureAirport: '上海虹桥机场T2',
-      arrivalAirport: '北京大兴国际机场'
-    }
-  ],
-  // 其他航线数据...
+const logoMap = {
+  '中国国航': require('../../src/assets/airlogo/中国国航.jpg'),
+  '东方航空': require('../../src/assets/airlogo/东方航空.jpg'),
+  '海南航空':require('../../src/assets/airlogo/海南航空.jpg'),
+  '中国联合航空':require('../../src/assets/airlogo/中国联合航空.jpg'),
+  '吉祥航空':require('../../src/assets/airlogo/吉祥航空.jpg'),
+  '南方航空':require('../../src/assets/airlogo/南方航空.jpg'),
+  '华夏航空':require('../../src/assets/airlogo/华夏航空.jpg'),
+  '成都航空':require('../../src/assets/airlogo/成都航空.jpg'),
+  '深圳航空':require('../../src/assets/airlogo/深圳航空.jpg'),
+  '四川航空':require('../../src/assets/airlogo/四川航空.jpg'),
+  '首都航空':require('../../src/assets/airlogo/首都航空.jpg'),
+  '西藏航空':require('../../src/assets/airlogo/西藏航空.jpg'),
+  '长龙航空':require('../../src/assets/airlogo/长龙航空.jpg'),
+  '河北航空':require('../../src/assets/airlogo/河北航空.jpg'),
+  '厦门航空':require('../../src/assets/airlogo/厦门航空.jpg'), 
+  '海航旗下福航':require('../../src/assets/airlogo/海航旗下福航.jpg'),
+  '山东航空':require('../../src/assets/airlogo/山东航空.jpg'),
+  '海航旗下天津航':require('../../src/assets/airlogo/海航旗下天津航.jpg'),
+  '海航旗下长安航空':require('../../src/assets/airlogo/海航旗下长安航空.jpg'),
 };
 
+const getAirlineLogo = (airline) => {
+  const airlineName = airline.replace(/\s+/g, '');
+  return logoMap[airlineName] || require('../../src/assets/airlogo/default.jpg');
+};
 // 城市搜索建议
 const queryCity = (queryString, callback) => {
   const results = queryString
@@ -320,31 +289,37 @@ const queryCity = (queryString, callback) => {
     : cities;
   callback(results);
 };
-
-// 日期禁用逻辑
+ 
+// 禁用过去的日期
 const disablePastDates = (date) => {
   return date < new Date(new Date().setHours(0, 0, 0, 0));
 };
 
+// 禁用无效的返程日期（早于出发日期）
 const disableInvalidReturnDates = (date) => {
   if (!searchForm.departureDate) return disablePastDates(date);
   return date < searchForm.departureDate;
 };
 
-// 日期格式化
+// 格式化日期
 const formatDate = (date) => {
   if (!date) return '';
   const d = new Date(date);
-  const options = { year: 'numeric', month: '2-digit', day: '2-digit', weekday: 'short' };
-  return d.toLocaleDateString('zh-CN', options).replace(/\//g, '-');
+  const year = d.getFullYear();
+  const month = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  const weekdays = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+  const weekday = weekdays[d.getDay()];
+  return `${year}年${month}月${day}日 ${weekday}`;
 };
 
-// 获取航空公司Logo
-const getAirlineLogo = (airlineName) => {
-  const airline = airlines.find(a => a.name === airlineName);
-  return airline 
-    ? `https://via.placeholder.com/40x40.png?text=${airline.code}`
-    : 'https://via.placeholder.com/40x40.png?text=LOGO';
+// 生成模拟航班数据
+const generateMockFlights = (departure, arrival) => {
+  const routeKey = `${departure}-${arrival}`;
+  return (flightTemplates[routeKey] || []).map(flight => ({
+    ...flight,
+    price: generatePrice(flight.price, searchForm.departureDate)
+  }));
 };
 
 // 搜索航班
@@ -359,7 +334,7 @@ const searchFlights = () => {
     return;
   }
   if (searchForm.departureCity === searchForm.arrivalCity) {
-    ElMessage.error('始发地和目的地不能相同');
+    ElMessage.warning('始发地和目的地不能相同');
     return;
   }
   if (!searchForm.departureDate) {
@@ -374,14 +349,11 @@ const searchFlights = () => {
   loading.value = true;
   showResults.value = true;
 
-  // 模拟API请求
   setTimeout(() => {
-    const routeKey = `${searchForm.departureCity}-${searchForm.arrivalCity}`;
-    flights.value = flightData[routeKey] || [];
+    flights.value = generateMockFlights(searchForm.departureCity, searchForm.arrivalCity);
 
     if (searchForm.tripType === 'roundTrip') {
-      const returnRouteKey = `${searchForm.arrivalCity}-${searchForm.departureCity}`;
-      returnFlights.value = flightData[returnRouteKey] || [];
+      returnFlights.value = generateMockFlights(searchForm.arrivalCity, searchForm.departureCity);
     } else {
       returnFlights.value = [];
     }
@@ -393,12 +365,9 @@ const searchFlights = () => {
 // 预订航班
 const bookFlight = (flight) => {
   ElMessage.success(`已选择 ${flight.airline} ${flight.flightNumber} 航班，即将跳转到预订页面`);
-  // 实际跳转逻辑...
 };
 </script>
-
 <style scoped>
-/* 保持原有完整样式不变 */
 .flight-booking {
   max-width: 1200px;
   margin: 0 auto;
@@ -421,13 +390,165 @@ const bookFlight = (flight) => {
   box-shadow: 0 2px 12px rgba(0, 0, 0, 0.1);
 }
 
-/* ...其余完整样式保持不变... */
+.search-form {
+  width: 100%;
+}
 
-.price-info .price {
+.full-width {
+  width: 100%;
+}
+
+.trip-type-group {
+  margin-bottom: 1rem;
+}
+
+.search-button-container {
+  display: flex;
+  justify-content: center;
+  margin-top: 1.5rem;
+}
+
+.search-button {
+  padding: 12px 36px;
+  font-size: 1.1rem;
+}
+
+.search-results {
+  margin-top: 3rem;
+}
+
+.results-title {
+  font-size: 1.5rem;
+  margin-bottom: 1.5rem;
+  color: #333;
+}
+
+.loading-container {
+  padding: 2rem;
+}
+
+.no-results {
+  padding: 3rem;
+  text-align: center;
+}
+
+.flight-direction {
+  margin: 2rem 0 1rem;
+  padding-bottom: 0.5rem;
+  border-bottom: 1px solid #eee;
+}
+
+.flight-date {
+  color: #666;
+  margin-top: 0.5rem;
+}
+
+.flight-card {
+  margin-bottom: 1rem;
+}
+
+.flight-info {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.airline-info {
+  display: flex;
+  align-items: center;
+  width: 20%;
+}
+
+.airline-logo {
+  width: 40px;
+  height: 40px;
+  margin-right: 1rem;
+  border-radius: 50%;
+}
+
+.airline-name {
+  font-weight: bold;
+}
+
+.flight-number {
+  color: #666;
+  font-size: 0.9rem;
+}
+
+.time-info {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 50%;
+}
+
+.departure, .arrival {
+  text-align: center;
+}
+
+.time {
+  font-size: 1.2rem;
+  font-weight: bold;
+}
+
+.airport {
+  color: #666;
+  font-size: 0.9rem;
+}
+
+.flight-duration {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  position: relative;
+  width: 40%;
+}
+
+.duration-line {
+  height: 2px;
+  background-color: #ddd;
+  width: 100%;
+  position: relative;
+}
+
+.duration-line::before, .duration-line::after {
+  content: '';
+  position: absolute;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background-color: #ddd;
+  top: -2px;
+}
+
+.duration-line::before {
+  left: 0;
+}
+
+.duration-line::after {
+  right: 0;
+}
+
+.duration-text {
+  font-size: 0.8rem;
+  color: #666;
+  margin-top: 0.5rem;
+}
+
+.price-info {
+  text-align: right;
+  width: 20%;
+}
+
+.price {
   font-size: 1.5rem;
   font-weight: bold;
   color: #f56c6c;
   margin-bottom: 0.5rem;
+}
+
+.return-flights {
+  margin-top: 3rem;
 }
 
 @media (max-width: 768px) {
