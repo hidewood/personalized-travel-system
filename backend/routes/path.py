@@ -119,7 +119,7 @@ def get_edges():
 @path_bp.route('/spots', methods=['GET', 'POST'])
 def get_spots():
     """
-    Get spots near a location
+    Get spots near a location using shortest path algorithm instead of Euclidean distance
     """
     current_app.logger.info("spots API被调用")
     print("spots API被调用")
@@ -130,49 +130,87 @@ def get_spots():
             if not data:
                 return jsonify({'error': 'No data provided'}), 400
 
+            # 支持通过地点名称或坐标查询
+            location_name = data.get('location_name')
+            start_vertex_id = data.get('start_vertex_id')
             x = data.get('x')
             y = data.get('y')
             distance = data.get('distance', 1000)  # Default 1000 meters
             type_val = data.get('type')
             keyword = data.get('keyword')
             name = data.get('name')
-            print(f"POST请求参数: x={x}, y={y}, distance={distance}, type={type_val}, keyword={keyword}, name={name}")
+            limit = data.get('limit', 20)  # 默认返回20个结果
+            strategy = data.get('strategy', 0)  # 路径规划策略
+            print(f"POST请求参数: location_name={location_name}, start_vertex_id={start_vertex_id}, x={x}, y={y}, distance={distance}, type={type_val}, keyword={keyword}, name={name}, limit={limit}, strategy={strategy}")
         else:
+            location_name = request.args.get('location_name')
+            start_vertex_id = request.args.get('start_vertex_id')
             x = request.args.get('x')
             y = request.args.get('y')
-            distance = request.args.get('distance', 1000)  # Default 1000 meters
+            distance = request.args.get('distance', 1000)
             type_val = request.args.get('type')
             keyword = request.args.get('keyword')
             name = request.args.get('name')
-            print(f"GET请求参数: x={x}, y={y}, distance={distance}, type={type_val}, keyword={keyword}, name={name}")
+            limit = request.args.get('limit', 20)
+            strategy = request.args.get('strategy', 0)
+            print(f"GET请求参数: location_name={location_name}, start_vertex_id={start_vertex_id}, x={x}, y={y}, distance={distance}, type={type_val}, keyword={keyword}, name={name}, limit={limit}, strategy={strategy}")
 
-        if not x or not y:
-            print("错误: 缺少坐标参数")
-            return jsonify({'error': 'Missing coordinates'}), 400
+        # 确定起始顶点
+        start_vertex = None
+
+        if start_vertex_id:
+            # 直接使用提供的顶点ID
+            try:
+                start_vertex_id = int(start_vertex_id)
+                start_vertex = Vertex.query.get(start_vertex_id)
+                if not start_vertex:
+                    return jsonify({'error': f'Vertex with ID {start_vertex_id} not found'}), 404
+            except ValueError:
+                return jsonify({'error': 'Invalid start_vertex_id format'}), 400
+        elif location_name:
+            # 通过地点名称查找顶点
+            start_vertex = Vertex.query.filter(Vertex.label.ilike(f'%{location_name}%')).first()
+            if not start_vertex:
+                return jsonify({'error': f'Location "{location_name}" not found'}), 404
+            start_vertex_id = start_vertex.vertex_id
+        elif x and y:
+            # 通过坐标查找最近的顶点
+            try:
+                x = int(x)
+                y = int(y)
+                # 找到距离最近的顶点作为起点
+                all_vertices = Vertex.query.all()
+                min_distance = float('inf')
+                for vertex in all_vertices:
+                    euclidean_dist = ((vertex.x - x) ** 2 + (vertex.y - y) ** 2) ** 0.5
+                    if euclidean_dist < min_distance:
+                        min_distance = euclidean_dist
+                        start_vertex = vertex
+                        start_vertex_id = vertex.vertex_id
+
+                if not start_vertex:
+                    return jsonify({'error': 'No vertices found in database'}), 500
+            except ValueError as e:
+                return jsonify({'error': f'Invalid coordinate format: {str(e)}'}), 400
+        else:
+            return jsonify({'error': 'Must provide either start_vertex_id, location_name, or coordinates (x, y)'}), 400
 
         try:
-            x = int(x)
-            y = int(y)
             distance = int(distance)
+            limit = int(limit)
+            strategy = int(strategy)
         except ValueError as e:
-            print(f"参数转换错误: {str(e)}")
             return jsonify({'error': f'Invalid parameter format: {str(e)}'}), 400
 
-        print(f"处理后的参数: x={x}, y={y}, distance={distance}, type={type_val}")
+        print(f"起始顶点: ID={start_vertex_id}, 名称={start_vertex.label}, 坐标=({start_vertex.x}, {start_vertex.y})")
 
-        # 检查数据库中的顶点总数
-        vertex_count = Vertex.query.count()
-        print(f"数据库中顶点总数: {vertex_count}")
-
-        # Query vertices that are spots (type between 2 and 11)
+        # 查询候选顶点
         query = Vertex.query
 
+        # 类型过滤
         if type_val is not None:
-            # 如果type_val是字符串，尝试转换为整数
             if isinstance(type_val, str) and type_val.isdigit():
                 type_val = int(type_val)
-                print(f"类型参数转换为整数: {type_val}")
-            # 如果type_val是整数，直接使用
             if isinstance(type_val, int):
                 print(f"按类型 {type_val} 过滤")
                 query = query.filter(Vertex.type == type_val)
@@ -183,132 +221,225 @@ def get_spots():
             print("使用默认类型范围过滤 (2-11)")
             query = query.filter(Vertex.type >= 2, Vertex.type <= 11)
 
-        # 如果提供了名称参数，按名称模糊匹配（改为模糊匹配以提高查询成功率）
+        # 名称过滤
         if name:
             print(f"按名称 '{name}' 模糊匹配")
-
-            # 获取所有顶点，用于手动匹配
-            all_vertices = Vertex.query.all()
-            print(f"数据库中共有 {len(all_vertices)} 个顶点")
-
-            # 手动查找所有包含搜索词的顶点
-            matching_vertices = []
-            for v in all_vertices:
-                if v.label and name.lower() in v.label.lower():
-                    matching_vertices.append(v)
-                    print(f"  - 匹配顶点: ID: {v.vertex_id}, 名称: {v.label}, 类型: {v.type}")
-
-            print(f"手动匹配找到 {len(matching_vertices)} 个包含 '{name}' 的顶点")
-
-            # 使用手动匹配的结果替代查询
-            if matching_vertices:
-                # 获取匹配顶点的ID列表
-                matching_ids = [v.vertex_id for v in matching_vertices]
-
-                # 使用IN操作符查询这些ID
-                from sqlalchemy import or_
-                query = Vertex.query.filter(Vertex.vertex_id.in_(matching_ids))
-
-                # 如果有类型过滤，应用类型过滤
-                if type_val is not None:
-                    query = query.filter(Vertex.type == type_val)
-            else:
-                # 如果手动匹配没有找到结果，使用原来的模糊匹配
-                query = query.filter(Vertex.label.ilike(f'%{name}%'))
-
-            # 打印查询结果数量
-            result_count = query.count()
-            print(f"最终查询结果数量: {result_count}")
-
-            # 如果仍然没有找到结果，尝试更宽松的匹配
-            if result_count == 0:
-                print("没有找到匹配的结果，尝试更宽松的匹配...")
-                # 将名称拆分为单词，只要包含任一单词就匹配
-                words = name.split()
-                if len(words) > 1:
-                    print(f"拆分名称为单词: {words}")
-                    # 重置查询
-                    query = Vertex.query
-                    if type_val is not None:
-                        query = query.filter(Vertex.type == type_val)
-                    else:
-                        query = query.filter(Vertex.type >= 2, Vertex.type <= 11)
-
-                    # 构建OR条件
-                    conditions = [Vertex.label.ilike(f'%{word}%') for word in words]
-                    query = query.filter(or_(*conditions))
-
-                    # 打印查询结果数量
-                    result_count = query.count()
-                    print(f"宽松匹配后的结果数量: {result_count}")
-
-        # 如果提供了关键词参数，按关键词模糊匹配
+            query = query.filter(Vertex.label.ilike(f'%{name}%'))
         elif keyword:
             print(f"按关键词 '{keyword}' 模糊匹配")
             query = query.filter(Vertex.label.ilike(f'%{keyword}%'))
 
-        vertices = query.all()
-        print(f"查询到 {len(vertices)} 个符合条件的顶点")
+        # 排除起始顶点本身
+        query = query.filter(Vertex.vertex_id != start_vertex_id)
 
-        # 打印一些顶点示例，用于调试
-        if vertices:
-            print(f"顶点示例: {vertices[0].to_dict()}")
+        candidate_vertices = query.all()
+        print(f"查询到 {len(candidate_vertices)} 个候选顶点")
 
-        # 打印坐标范围，用于调试
-        if vertices:
-            x_values = [v.x for v in vertices]
-            y_values = [v.y for v in vertices]
-            print(f"顶点x坐标范围: {min(x_values)} - {max(x_values)}")
-            print(f"顶点y坐标范围: {min(y_values)} - {max(y_values)}")
-            print(f"查询坐标: x={x}, y={y}")
+        if not candidate_vertices:
+            return jsonify([]), 200
 
-        # Calculate distance and filter
+        # 使用最短路算法计算距离
+        from services.path_planning_service import PathPlanningService
+        path_service = PathPlanningService()
+
         spots = []
 
-        # 如果是按名称搜索，放宽距离限制
-        distance_multiplier = 5 if name else 1
-        adjusted_distance = distance * distance_multiplier
+        for vertex in candidate_vertices:
+            try:
+                # 计算从起始顶点到候选顶点的最短路径
+                result = path_service.get_shortest_path(start_vertex_id, vertex.vertex_id, strategy)
 
-        print(f"原始距离限制: {distance}, 调整后的距离限制: {adjusted_distance}")
+                if 'error' not in result and 'total_distance' in result:
+                    path_distance = result['total_distance']
 
-        for vertex in vertices:
-            # Calculate Euclidean distance
-            vertex_distance = int(((vertex.x - x) ** 2 + (vertex.y - y) ** 2) ** 0.5)
-
-            # 打印距离计算过程，用于调试
-            print(f"顶点 {vertex.vertex_id} ({vertex.label}) 距离计算: |({vertex.x},{vertex.y}) - ({x},{y})| = {vertex_distance}, 限制: {adjusted_distance}")
-
-            # 使用调整后的距离限制
-            if vertex_distance <= adjusted_distance:
-                spots.append({
-                    'vertex_id': vertex.vertex_id,
-                    'name': vertex.label,
-                    'x': vertex.x,
-                    'y': vertex.y,
-                    'type': vertex.type,
-                    'distance': vertex_distance
-                })
-            elif name and vertex.label and name.lower() in vertex.label.lower():
-                # 如果是按名称搜索，且名称匹配，即使超出距离也添加
-                print(f"顶点 {vertex.vertex_id} ({vertex.label}) 名称匹配但超出距离范围，仍然添加")
-                spots.append({
-                    'vertex_id': vertex.vertex_id,
-                    'name': vertex.label,
-                    'x': vertex.x,
-                    'y': vertex.y,
-                    'type': vertex.type,
-                    'distance': vertex_distance
-                })
+                    # 如果距离在限制范围内，添加到结果中
+                    if path_distance <= distance:
+                        spots.append({
+                            'vertex_id': vertex.vertex_id,
+                            'name': vertex.label,
+                            'x': vertex.x,
+                            'y': vertex.y,
+                            'type': vertex.type,
+                            'distance': path_distance,
+                            'path_length': len(result.get('path', [])),
+                            'strategy_used': strategy
+                        })
+                        print(f"顶点 {vertex.vertex_id} ({vertex.label}) 最短路径距离: {path_distance}")
+                else:
+                    # 如果无法计算路径，使用欧几里得距离作为备选
+                    euclidean_dist = int(((vertex.x - start_vertex.x) ** 2 + (vertex.y - start_vertex.y) ** 2) ** 0.5)
+                    if euclidean_dist <= distance:
+                        spots.append({
+                            'vertex_id': vertex.vertex_id,
+                            'name': vertex.label,
+                            'x': vertex.x,
+                            'y': vertex.y,
+                            'type': vertex.type,
+                            'distance': euclidean_dist,
+                            'path_length': 0,
+                            'strategy_used': -1,  # 表示使用欧几里得距离
+                            'note': 'No path found, using Euclidean distance'
+                        })
+                        print(f"顶点 {vertex.vertex_id} ({vertex.label}) 无路径，使用欧几里得距离: {euclidean_dist}")
+            except Exception as e:
+                print(f"计算到顶点 {vertex.vertex_id} 的距离时出错: {str(e)}")
+                continue
 
         print(f"距离过滤后剩余 {len(spots)} 个顶点")
 
-        # Sort by distance
+        # 按距离排序并限制结果数量
         spots.sort(key=lambda spot: spot['distance'])
+        spots = spots[:limit]
 
         return jsonify(spots), 200
     except Exception as e:
         import traceback
         print(f"处理请求时发生错误: {str(e)}")
+        traceback.print_exc()
+        return jsonify({'error': str(e)}), 500
+
+@path_bp.route('/location-suggestions', methods=['GET'])
+def get_location_suggestions():
+    """
+    Get location name suggestions for autocomplete
+    支持前端输入框的模糊查询和自动补全
+    """
+    try:
+        query_text = request.args.get('q', '').strip()
+        limit = request.args.get('limit', 10, type=int)
+        type_filter = request.args.get('type', type=int)
+
+        print(f"地点建议API被调用: query='{query_text}', limit={limit}, type={type_filter}")
+
+        # 使用新的附近景点服务
+        from services.nearby_spots_service import NearbySpotService
+        nearby_service = NearbySpotService()
+
+        suggestions = nearby_service.get_location_suggestions(query_text, limit, type_filter)
+
+        print(f"返回 {len(suggestions)} 个地点建议")
+        return jsonify(suggestions), 200
+
+    except Exception as e:
+        import traceback
+        print(f"获取地点建议时发生错误: {str(e)}")
+        traceback.print_exc()
+        return jsonify({'error': str(e)}), 500
+
+@path_bp.route('/nearby-spots', methods=['POST'])
+def get_nearby_spots_by_path():
+    """
+    Get nearby spots using shortest path algorithm
+    专门用于基于最短路径算法的附近景点查询
+    """
+    try:
+        data = request.get_json()
+        if not data:
+            return jsonify({'error': 'No data provided'}), 400
+
+        # 必需参数
+        location_name = data.get('location_name')
+        start_vertex_id = data.get('start_vertex_id')
+
+        # 可选参数
+        max_distance = data.get('distance', 500)  # 最大距离
+        spot_type = data.get('type')  # 景点类型
+        limit = data.get('limit', 15)  # 返回结果数量
+        strategy = data.get('strategy', 0)  # 路径策略
+
+        print(f"附近景点查询API被调用: location_name={location_name}, start_vertex_id={start_vertex_id}, max_distance={max_distance}, type={spot_type}, limit={limit}, strategy={strategy}")
+
+        # 使用新的附近景点服务
+        from services.nearby_spots_service import NearbySpotService
+        nearby_service = NearbySpotService()
+
+        # 根据输入参数选择查询方式
+        if start_vertex_id:
+            try:
+                start_vertex_id = int(start_vertex_id)
+                result = nearby_service.find_nearby_spots_by_vertex_id(
+                    start_vertex_id, max_distance, spot_type, limit, strategy
+                )
+            except ValueError:
+                return jsonify({'error': 'Invalid start_vertex_id format'}), 400
+        elif location_name:
+            result = nearby_service.find_nearby_spots_by_name(
+                location_name, max_distance, spot_type, limit, strategy
+            )
+        else:
+            return jsonify({'error': 'Must provide either start_vertex_id or location_name'}), 400
+
+        # 检查是否有错误
+        if 'error' in result:
+            return jsonify(result), 404
+
+        print(f"返回 {result['total_found']} 个附近景点")
+        return jsonify(result), 200
+
+    except Exception as e:
+        import traceback
+        print(f"查询附近景点时发生错误: {str(e)}")
+        traceback.print_exc()
+        return jsonify({'error': str(e)}), 500
+
+@path_bp.route('/spots-by-criteria', methods=['POST'])
+def get_spots_by_criteria():
+    """
+    Get spots by multiple criteria
+    根据多个条件查询景点
+    """
+    try:
+        data = request.get_json()
+        if not data:
+            return jsonify({'error': 'No data provided'}), 400
+
+        start_vertex_id = data.get('start_vertex_id')
+        location_name = data.get('location_name')
+
+        if not start_vertex_id and not location_name:
+            return jsonify({'error': 'Must provide either start_vertex_id or location_name'}), 400
+
+        # 构建查询条件
+        criteria = {
+            'max_distance': data.get('distance', 500),
+            'spot_types': data.get('types', []),  # 支持多个类型
+            'name_keywords': data.get('keywords', []),  # 支持多个关键词
+            'limit': data.get('limit', 15),
+            'strategy': data.get('strategy', 0)
+        }
+
+        print(f"多条件景点查询API被调用: start_vertex_id={start_vertex_id}, location_name={location_name}, criteria={criteria}")
+
+        # 使用附近景点服务
+        from services.nearby_spots_service import NearbySpotService
+        nearby_service = NearbySpotService()
+
+        # 确定起始顶点ID
+        if start_vertex_id:
+            try:
+                start_vertex_id = int(start_vertex_id)
+            except ValueError:
+                return jsonify({'error': 'Invalid start_vertex_id format'}), 400
+        else:
+            # 通过地点名称查找顶点
+            start_vertex = Vertex.query.filter(Vertex.label.ilike(f'%{location_name}%')).first()
+            if not start_vertex:
+                return jsonify({'error': f'Location "{location_name}" not found'}), 404
+            start_vertex_id = start_vertex.vertex_id
+
+        # 执行查询
+        result = nearby_service.find_spots_by_multiple_criteria(start_vertex_id, criteria)
+
+        # 检查是否有错误
+        if 'error' in result:
+            return jsonify(result), 404
+
+        print(f"返回 {result['total_found']} 个符合条件的景点")
+        return jsonify(result), 200
+
+    except Exception as e:
+        import traceback
+        print(f"多条件查询景点时发生错误: {str(e)}")
         traceback.print_exc()
         return jsonify({'error': str(e)}), 500
 
