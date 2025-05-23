@@ -342,12 +342,24 @@
           </el-form-item>
 
           <el-form-item label="旅行地点" prop="location">
-            <el-input
+            <el-autocomplete
               v-model="newDiary.location"
+              :fetch-suggestions="queryLocationSuggestions"
               placeholder="请输入旅行地点"
-              maxlength="100"
-              show-word-limit
-            ></el-input>
+              clearable
+              @select="handleLocationSelect"
+              :trigger-on-focus="true"
+              :highlight-first-item="true"
+              :debounce="300"
+              style="width: 100%"
+            >
+              <template #default="{ item }">
+                <div class="location-suggestion-item">
+                  <div class="location-name">{{ item.name }}</div>
+                  <div class="location-type">{{ item.type === 0 ? '学校' : '景点' }}</div>
+                </div>
+              </template>
+            </el-autocomplete>
           </el-form-item>
 
           <el-form-item label="标签" prop="tags">
@@ -448,7 +460,7 @@
             </div>
             <div class="upload-tip">
               <el-icon><InfoFilled /></el-icon>
-              <span>最多上传6张图片，每张不超过50MB，支持jpg、png、gif格式</span>
+              <span>最多上传6张图片，大小不超过50MB，支持jpg、png、gif格式</span>
             </div>
           </el-form-item>
 
@@ -1613,6 +1625,60 @@ const locationOptions = ref([
   { value: 9, label: '丽江' },
   { value: 10, label: '大理' }
 ])
+
+// 地点建议相关函数
+const queryLocationSuggestions = async (queryString, callback) => {
+  console.log('queryLocationSuggestions 被调用，查询字符串:', queryString);
+
+  if (!queryString || queryString.trim().length < 1) {
+    console.log('查询字符串为空，返回空数组');
+    callback([]);
+    return;
+  }
+
+  try {
+    console.log('准备调用API，URL:', `http://localhost:5000/api/locations/query`);
+    console.log('请求参数:', { name: queryString, sortOrder: '0' });
+
+    // 调用后端API获取地点建议
+    const response = await axios.get(`http://localhost:5000/api/locations/query`, {
+      params: {
+        name: queryString,
+        sortOrder: '0' // 按人气排序
+      }
+    });
+
+    console.log('API响应:', response);
+    console.log('响应数据:', response.data);
+
+    if (response.data && Array.isArray(response.data)) {
+      // 转换数据格式，添加value字段供el-autocomplete使用
+      const suggestions = response.data.slice(0, 10).map(location => ({
+        ...location,
+        value: location.name, // el-autocomplete需要的value字段
+        name: location.name,
+        type: location.type,
+        location_id: location.location_id
+      }));
+
+      console.log('转换后的建议数据:', suggestions);
+      callback(suggestions);
+    } else {
+      console.log('响应数据格式不正确或为空');
+      callback([]);
+    }
+  } catch (error) {
+    console.error('获取地点建议失败:', error);
+    console.error('错误详情:', error.response);
+    callback([]);
+  }
+};
+
+// 处理地点选择
+const handleLocationSelect = (item) => {
+  console.log('选择了地点:', item);
+  newDiary.location = item.name;
+};
 
 // 图片上传处理
 const handleImageUpload = (file) => {
@@ -3588,6 +3654,28 @@ const handleLogout = async () => {
   background-color: #f0f2f5 !important;
   color: #606266 !important;
   border: 1px solid #e4e7ed !important;
+}
+
+/* 地点建议样式 */
+.location-suggestion-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 8px 0;
+}
+
+.location-name {
+  font-size: 14px;
+  font-weight: 500;
+  color: #303133;
+}
+
+.location-type {
+  font-size: 12px;
+  color: #909399;
+  background-color: #f5f7fa;
+  padding: 2px 8px;
+  border-radius: 12px;
 }
 
 </style>
