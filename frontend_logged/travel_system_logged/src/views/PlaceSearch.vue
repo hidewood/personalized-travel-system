@@ -1,54 +1,61 @@
 <template>
   <div class="search-page">
+      <div class="search-container">
+    <div class="search-form">
+      <!-- 起始地点和查询方式并排 -->
+      <div class="form-row dual-column">
+        <div class="form-item compact">
+          <label class="form-label">起始地点</label>
+          <el-select
+            v-model="startLocation"
+            filterable
+            remote
+            placeholder="请输入或选择起始位置"
+            class="elegant-select"
+            :remote-method="mockRemoteMethod"
+          >
+            <el-option
+              v-for="item in mockLocations"
+              :key="item.value"
+              :label="item.label"
+              :value="item.value"
+            />
+          </el-select>
+        </div>
 
-    <div class="search-container">
-      <div class="search-form">
-        <div class="form-item">
-          <label>查询方式</label>
-          <el-radio-group v-model="searchMode" class="search-mode-group">
-            <el-radio :label="'type'">按类型查询</el-radio>
-            <el-radio :label="'name'">按名称查询</el-radio>
+        <div class="form-item compact">
+          <label class="form-label">查询方式</label>
+          <el-radio-group v-model="searchMode" class="modern-radio-group">
+            <el-radio-button label="type">类型查询</el-radio-button>
+            <el-radio-button label="name">名称查询</el-radio-button>
           </el-radio-group>
         </div>
+      </div>
 
-        <div class="form-item" v-if="searchMode === 'name'">
-          <label>名称查询</label>
-          <div class="input-group">
+      <!-- 动态查询输入区域 -->
+      <div class="form-row">
+        <div class="form-item full-width">
+          <div v-if="searchMode === 'name'">
+            <label class="form-label">场所名称</label>
             <el-input
               v-model="nameQuery"
-              placeholder="输入场所名称（支持部分匹配）"
+              placeholder="输入场所名称（支持模糊匹配）"
+              class="modern-input"
               clearable
-              @input="type = null"
             >
-              <template #append>
-                <el-tooltip
-                  content="可以输入完整或部分名称，系统会自动匹配包含该名称的场所"
-                  placement="top"
-                >
-                  <el-icon><QuestionFilled /></el-icon>
-                </el-tooltip>
+              <template #prefix>
+                <el-icon><Search /></el-icon>
               </template>
             </el-input>
-            <el-button
-              type="primary"
-              @click="searchPlaces"
-              :loading="loading"
-            >
-              查询
-            </el-button>
           </div>
-        </div>
 
-        <div class="form-item" v-if="searchMode === 'type'">
-          <label>场所类型</label>
-          <div class="input-group">
+          <div v-if="searchMode === 'type'">
+            <label class="form-label">场所类型</label>
             <el-select
               v-model="type"
               placeholder="选择场所类型"
-              clearable
-              class="type-select"
-              @change="nameQuery = ''"
-              popper-class="type-select-dropdown"
+              class="modern-select"
+              clearable @change="nameQuery = ''"
             >
               <el-option label="全部场所" :value="null" />
               <el-option label="教育类" :value="0" />
@@ -57,94 +64,119 @@
               <el-option label="娱乐类" :value="3" />
               <el-option label="交通类" :value="4" />
             </el-select>
-            <el-button
-              type="primary"
-              @click="searchPlaces"
-              :loading="loading"
-            >
-              查询
-            </el-button>
           </div>
         </div>
+      </div>
 
-        <!-- 距离选择器 -->
-        <div class="form-item">
-          <label>查询距离 ({{ distance }}米)</label>
-          <el-slider
-            v-model="distance"
-            :min="500"
-            :max="5000"
-            :step="500"
-            show-stops
-          />
+      <!-- 距离选择 -->
+      <div class="form-row">
+        <div class="form-item full-width">
+          <label class="form-label">搜索范围</label>
+          <div class="slider-container">
+            <el-slider
+              v-model="distance"
+              :min="500"
+              :max="5000"
+              :step="500"
+              show-stops
+              class="modern-slider"
+            />
+            <div class="distance-display">{{ distance }}米</div>
+          </div>
         </div>
       </div>
+
+      <!-- 搜索按钮 -->
+      <div class="form-row">
+        <el-button
+          type="primary"
+          class="search-btn"
+          @click="searchPlaces"
+          :loading="loading"
+        >
+          <el-icon class="btn-icon"><Search /></el-icon>
+          <span>立即搜索</span>
+        </el-button>
+      </div>
     </div>
+  </div>
 
     <!-- 查询结果 -->
     <div v-if="showResults" class="results-section">
       <div class="result-count">找到 {{ places.length }} 个场所</div>
-
+      
       <div class="place-grid">
-        <div
+        <div 
           v-for="place in places"
           :key="place.vertex_id"
           class="place-card"
         >
-          <div class="place-header">
-            <h3>{{ place.name }}</h3>
-            <span class="distance-text" :class="{ 'distance-exceed': place.distance > distance }">
-              {{ Math.round(place.distance) }}米
-              <span v-if="place.distance > distance" class="distance-warning">
-                (超出范围)
-              </span>
-            </span>
+         <div class="card-header">
+      <h3 class="place-title">
+        <el-icon class="pin-icon"><Location /></el-icon>
+        {{ place.name }}
+      </h3>
+      <div class="type-tag" :style="typeTagStyle(place.type)">
+        {{ getTypeName(place.type) }}
+      </div>
+    </div>
+
+    <div class="card-content">
+      <div class="metric-group">
+        <div class="metric-item">
+          <el-icon class="metric-icon"><Position /></el-icon>
+          <div class="metric-value">
+            <span class="number">{{ Math.round(place.distance) }}</span>
+            <span class="unit">米</span>
+            <span v-if="place.distance > distance" class="exceed-tag">超出范围</span>
           </div>
-
-          <div class="place-content">
-            <div class="place-type">
-              <span class="type-text">{{ getTypeName(place.type) }}</span>
-            </div>
-
-            <div class="place-actions">
-              <el-button
-                type="primary"
-                size="small"
-                @click="viewOnMap(place)"
-                plain
-              >
-                在地图上查看
-              </el-button>
-
-              <el-button
-                type="success"
-                size="small"
-                @click="planRoute(place)"
-                plain
-              >
-                规划路线
-              </el-button>
-            </div>
+        </div>
+        <div class="metric-item">
+          <el-icon class="metric-icon"><Clock /></el-icon>
+          <div class="metric-value">
+            步行约<span class="number">{{ Math.round(place.distance/80) }}</span>分钟
           </div>
         </div>
       </div>
 
+      <div class="action-buttons">
+        <button 
+          class="map-btn"
+          @click="viewOnMap(place)"
+        >
+          <div class="btn-gradient"></div>
+          <el-icon class="btn-icon"><MapLocation /></el-icon>
+          <span class="btn-text">查看地图</span>
+        </button>
+        
+        <button 
+          class="route-btn"
+          @click="planRoute(place)"
+        >
+          <div class="btn-gradient"></div>
+          <el-icon class="btn-icon"><Promotion /></el-icon>
+          <span class="btn-text">路线规划</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="card-footer-line" :style="typeLineStyle(place.type)"></div>
+        </div>
+      </div>
+
       <!-- 无结果提示 -->
-      <el-empty
-        v-if="places.length === 0"
-        description="未找到符合条件的场所"
-      >
+      <el-empty v-if="places.length === 0" description=" ">
         <template #description>
-          <div>
+          <div class="empty-tips">
             <p>未找到符合条件的场所</p>
             <p v-if="searchMode === 'name'" class="search-tips">
-              提示：请尝试输入完整的场所名称，或者使用更短的关键词
+              提示：尝试缩短关键词或检查拼写
             </p>
           </div>
         </template>
       </el-empty>
     </div>
-  </div>
+    </div>
 </template>
 
 <script>
@@ -152,13 +184,39 @@ import { ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 //import axios from 'axios'
 import { ElMessage } from 'element-plus'
-
 export default {
-  name: 'PlaceSearch',
+  name: 'PlaceSearch',    
   setup() {
     const router = useRouter()
-
-    // 查询参数
+     const startLocation = ref('')
+    const mockLocations = ref([
+      { value: '1', label: '北京邮电大学西门' },
+      { value: '2', label: '中关村地铁站' },
+      { value: '3', label: '五道口购物中心' }
+    ])
+    const mockRemoteMethod = (query) => {
+      console.log('搜索地点:', query)
+    }
+    const typeLineStyle = (type) => {
+  const lineColors = {
+    0: '#1976d2',
+    1: '#827717', 
+    2: '#2e7d32',
+    3: '#c62828',
+    4: '#6a1b9a'
+  }
+  return { backgroundColor: lineColors[type] || '#666' }
+}
+const typeTagStyle = (type) => {
+  const typeColors = {
+    0: { background: '#e3f2fd', color: '#1976d2' },
+    1: { background: '#f0f4c3', color: '#827717' },
+    2: { background: '#c8e6c9', color: '#2e7d32' },
+    3: { background: '#ffcdd2', color: '#c62828' },
+    4: { background: '#e1bee7', color: '#6a1b9a' }
+  }
+  return typeColors[type] || { background: '#f5f5f5', color: '#666' }
+} 
     const searchMode = ref('type') // 默认使用类型查询
     const nameQuery = ref('') // 名称查询字段
     const type = ref(null)
@@ -167,15 +225,6 @@ export default {
       x: 116.3588, // 默认经度（北京邮电大学）
       y: 39.9615   // 默认纬度（北京邮电大学）
     }
-
-    // 数据库中的坐标是整数，范围大约在0-1000之间
-    // 而不是经纬度格式，需要进行适当的转换
-    // const dbCoords = {
-    //   x: 150,
-    //   y: 400
-    // }
-
-    // 监听查询模式变化
     watch(searchMode, (newMode) => {
       if (newMode === 'type') {
         nameQuery.value = ''; // 清空名称
@@ -430,6 +479,10 @@ export default {
     }
 
     return {
+      startLocation,
+      mockLocations,
+      mockRemoteMethod,
+      typeTagStyle,
       searchMode,
       nameQuery,
       type,
@@ -440,38 +493,186 @@ export default {
       searchPlaces,
       getTypeName,
       viewOnMap,
-      planRoute
+      planRoute,
+      typeLineStyle
     }
   }
 }
 </script>
 
-<style scoped>
+<style scoped> 
 .search-page {
   max-width: 1200px;
   margin: 0 auto;
   padding: 20px;
+  background-color: #f8f9fa;
 }
 
-.page-title {
-  text-align: center;
-  margin-bottom: 30px;
-  color: #333;
-}
+
+
+
 
 .search-container {
-  background: white;
-  border-radius: 8px;
-  padding: 20px;
-  box-shadow: 0 2px 12px rgba(0,0,0,0.1);
-  margin-bottom: 30px;
+  background: #ffffff;
+  border-radius: 16px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.06);
+  padding: 2rem;
+  margin: 2rem auto;
+  max-width: 800px;
 }
 
-.search-form {
-  max-width: 600px;
-  margin: 0 auto;
+.form-row {
+  margin-bottom: 1.5rem;
+  &.dual-column {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 1.5rem;
+  }
 }
 
+.form-label {
+  display: block;
+  margin-bottom: 0.75rem;
+  font-weight: 500;
+  color: #2d3436;
+  font-size: 0.9rem;
+}
+
+/* 现代输入样式 */
+:deep(.elegant-select) {
+  --el-select-input-focus-border-color: #6c5ce7;
+  --el-select-border-color-hover: #a8a4f0;
+
+  .el-input__wrapper {
+    border-radius: 10px;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.05);
+    transition: all 0.3s ease;
+
+    &:hover {
+      box-shadow: 0 4px 8px rgba(108, 92, 231, 0.1);
+    }
+
+    &.is-focus {
+      box-shadow: 0 0 0 3px rgba(108, 92, 231, 0.2);
+    }
+  }
+}
+
+/* 现代单选按钮组 */
+.modern-radio-group {
+  :deep(.el-radio-button) {
+    --el-radio-button-checked-bg-color: #6c5ce7;
+    --el-radio-button-checked-text-color: white;
+
+    .el-radio-button__inner {
+      border-radius: 8px !important;
+      padding: 0.7rem 1.2rem;
+      transition: all 0.2s ease;
+      border: 2px solid #e0e0e0;
+
+      &:hover {
+        transform: translateY(-1px);
+        box-shadow: 0 3px 6px rgba(0, 0, 0, 0.08);
+      }
+    }
+  }
+}
+
+/* 统一输入控件 */
+.modern-input, .modern-select {
+  :deep(.el-input__wrapper) {
+    background: #f8f9fa;
+    border-radius: 10px;
+    padding: 0.8rem 1rem;
+    border: 2px solid #e9ecef;
+    transition: all 0.3s ease;
+
+    &:hover {
+      border-color: #d4d4f0;
+      background: white;
+    }
+
+    &.is-focus {
+      border-color: #6c5ce7;
+      box-shadow: 0 0 0 3px rgba(108, 92, 231, 0.15);
+    }
+  }
+}
+
+/* 现代滑块样式 */
+.modern-slider {
+  :deep(.el-slider__runway) {
+    height: 6px;
+    background: #f1f3f5;
+    border-radius: 3px;
+
+    .el-slider__bar {
+      background: linear-gradient(90deg, #6c5ce7, #857ceb);
+      height: 6px;
+    }
+
+    .el-slider__button {
+      width: 18px;
+      height: 18px;
+      border: 3px solid #6c5ce7;
+      background: white;
+      box-shadow: 0 2px 6px rgba(108, 92, 231, 0.3);
+    }
+  }
+}
+
+.slider-container {
+  position: relative;
+  padding-top: 1.5rem;
+
+  .distance-display {
+    position: absolute;
+    top: -5px;
+    right: 0;
+    background: #6c5ce7;
+    color: white;
+    padding: 4px 12px;
+    border-radius: 20px;
+    font-size: 0.85rem;
+    box-shadow: 0 2px 6px rgba(108, 92, 231, 0.3);
+  }
+}
+
+/* 搜索按钮 */
+.search-btn {
+  width: 100%;
+  padding: 1rem;
+  border-radius: 12px;
+  font-size: 1rem;
+  font-weight: 500;
+  letter-spacing: 0.5px;
+  background: linear-gradient(135deg, #6c5ce7, #857ceb);
+  border: none;
+  transition: all 0.3s ease;
+
+  &:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 12px rgba(108, 92, 231, 0.3);
+  }
+
+  .btn-icon {
+    margin-right: 0.8rem;
+    font-size: 1.1rem;
+  }
+}
+
+
+
+
+
+
+
+
+
+
+
+
+ 
 .form-item {
   margin-bottom: 20px;
 }
@@ -479,135 +680,252 @@ export default {
 .form-item label {
   display: block;
   margin-bottom: 8px;
-  font-weight: 500;
-  color: #333;
+  color: #2d3436;
+  font-weight: 600;
 }
 
-.input-group {
-  display: flex;
-  gap: 10px;
-}
-
-.input-group .el-input {
-  flex: 1;
-}
-
-.type-select {
+/* 自定义下拉框样式 */
+.custom-select {
   width: 100%;
+  padding: 12px 16px;
+  border: 2px solid #e0e0e0;
+  border-radius: 8px;
+  font-size: 14px;
+  transition: all 0.3s ease;
 }
 
-.search-mode-group {
-  margin-bottom: 10px;
-  display: flex;
-  justify-content: flex-start;
+.custom-select:focus {
+  border-color: #6c5ce7;
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(108,92,231,0.1);
 }
 
-/* 提示图标样式 */
-.el-input-group__append .el-icon {
-  cursor: pointer;
-  color: #909399;
-  transition: color 0.3s;
-}
-
-.el-input-group__append .el-icon:hover {
-  color: #409EFF;
-}
-
-/* 类型下拉框样式 */
-.type-select-dropdown {
-  max-width: 300px;
-}
-
-/* 查询提示样式 */
-.search-tips {
-  font-size: 0.9em;
-  color: #909399;
-  margin-top: 10px;
-  max-width: 300px;
-  margin-left: auto;
-  margin-right: auto;
-}
-
-.results-section {
-  margin-top: 30px;
-}
-
-.result-count {
-  text-align: center;
-  color: #666;
-  margin-bottom: 20px;
-}
-
+/* 场所卡片布局 */
 .place-grid {
   display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
   gap: 20px;
-  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  padding: 15px 0;
 }
-
 .place-card {
-  background: white;
-  border-radius: 8px;
-  padding: 16px;
-  box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+  background: #ffffff;
+  border-radius: 18px;
+  padding: 20px;
+  position: relative;
+  overflow: hidden;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  box-shadow: 0 6px 12px rgba(0, 0, 0, 0.08);
+  border: 1px solid rgba(0, 0, 0, 0.06);
 }
 
-.place-header {
+.place-card:hover {
+  transform: translateY(-5px);
+  box-shadow: 0 12px 24px rgba(0, 0, 0, 0.12);
+}
+
+/* 头部区域 */
+.card-header {
   display: flex;
-  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 18px;
+  position: relative;
+}
+
+.pin-icon {
+  color: #ff6b6b;
+  font-size: 20px;
+  margin-right: 8px;
+}
+
+.place-title {
+  font-size: 18px;
+  font-weight: 600;
+  color: #2d3436;
+  margin: 0;
+  flex: 1;
+  letter-spacing: 0.5px;
+}
+
+/* 类型标签 */
+.type-tag {
+  font-size: 12px;
+  padding: 6px 14px;
+  border-radius: 20px;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.08);
+}
+
+/* 数据指标 */
+.metric-group {
+  background: linear-gradient(135deg, #f8f9fa 0%, #f1f3f5 100%);
+  border-radius: 14px;
+  padding: 16px;
+  margin: 16px 0;
+}
+
+.metric-item {
+  display: flex;
   align-items: center;
   margin-bottom: 12px;
 }
 
-.place-header h3 {
-  margin: 0;
-  font-size: 1.1em;
+.metric-item:last-child {
+  margin-bottom: 0;
 }
 
-.place-type {
-  margin-bottom: 10px;
-}
-
-.type-text {
-  color: #909399;
-  font-size: 0.9em;
-}
-
-.place-location {
-  color: #666;
-  font-size: 0.9em;
-  margin-bottom: 15px;
-}
-
-.place-actions {
+.metric-icon {
+  width: 32px;
+  height: 32px;
   display: flex;
-  gap: 10px;
+  align-items: center;
+  justify-content: center;
+  background: rgba(108, 92, 231, 0.1);
+  border-radius: 8px;
+  color: #6c5ce7;
+  margin-right: 12px;
 }
 
-.distance-text {
-  color: #909399;
+.metric-value {
+  font-size: 14px;
+  color: #636e72;
+}
+
+.number {
+  font-weight: 600;
+  color: #2d3436;
+  margin: 0 4px;
+}
+
+.unit {
   font-size: 0.9em;
 }
 
-.distance-exceed {
-  color: #E6A23C;
+.exceed-tag {
+  background: #fff3cd;
+  color: #856404;
+  font-size: 12px;
+  padding: 2px 8px;
+  border-radius: 10px;
+  margin-left: 8px;
 }
 
-.distance-warning {
-  font-size: 0.8em;
-  margin-left: 4px;
-  font-weight: bold;
+/* 按钮深度优化 */
+.action-buttons {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 12px;
 }
 
+.map-btn, .route-btn {
+  position: relative;
+  height: 48px;
+  border: none;
+  border-radius: 12px;
+  overflow: hidden;
+  background: white;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  box-shadow: 0 4px 6px rgba(0, 0, 0, 0.05);
+}
+
+.map-btn {
+  color: #1976d2;
+}
+
+.route-btn {
+  color: #2e7d32;
+}
+
+.btn-gradient {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  opacity: 0.1;
+  transition: opacity 0.3s ease;
+}
+
+.map-btn .btn-gradient {
+  background: linear-gradient(135deg, #1976d2 0%, #64b5f6 100%);
+}
+
+.route-btn .btn-gradient {
+  background: linear-gradient(135deg, #2e7d32 0%, #81c784 100%);
+}
+
+.btn-icon {
+  font-size: 18px;
+  margin-right: 8px;
+  position: relative;
+  z-index: 1;
+}
+
+.btn-text {
+  font-weight: 500;
+  position: relative;
+  z-index: 1;
+}
+
+/* 悬停效果 */
+.map-btn:hover, .route-btn:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 12px rgba(0, 0, 0, 0.1);
+}
+
+.map-btn:hover .btn-gradient {
+  opacity: 0.15;
+}
+
+.route-btn:hover .btn-gradient {
+  opacity: 0.15;
+}
+
+/* 底部装饰线 */
+.card-footer-line {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 4px;
+  background: currentColor;
+  opacity: 0.2;
+}
 @media (max-width: 768px) {
-  .place-grid {
+  .form-row.dual-column {
     grid-template-columns: 1fr;
   }
 
-  .input-group {
-    flex-direction: column;
+  .search-container {
+    padding: 1.5rem;
+    margin: 1rem;
+  }
+
+  .form-label {
+    font-size: 0.85rem;
   }
 }
+/* 响应式优化 */
+/* @media (max-width: 768px) {
+  .place-card {
+    padding: 16px;
+  }
+  
+  .action-buttons {
+    grid-template-columns: 1fr;
+  }
+  
+  .map-btn, .route-btn {
+    height: 44px;
+  }
+} */
 </style>
+
 
 
 

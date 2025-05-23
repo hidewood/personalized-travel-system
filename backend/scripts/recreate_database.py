@@ -124,7 +124,7 @@ SET collation_server = utf8mb4_unicode_ci;
 def main():
     """主函数"""
     parser = argparse.ArgumentParser(description='数据库重建脚本')
-    parser.add_argument('--sql-file', default=r'C:\4th_semester\data_structure\personalized-travel-system\backend\database\study_tour_system.sql', help='SQL文件路径')
+    parser.add_argument('--sql-file', default=r'D:\personalized-travel-system\backend\database\study_tour_system.sql', help='SQL文件路径')
     parser.add_argument('--user', default='root', help='数据库用户名')
     parser.add_argument('--password', default='', help='数据库密码')
     parser.add_argument('--host', default='localhost', help='数据库主机')

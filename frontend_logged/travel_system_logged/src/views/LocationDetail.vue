@@ -505,21 +505,23 @@ const submitRating = async () => {
 // 获取当前用户信息
 const fetchCurrentUser = async () => {
   try {
-    // 设置硬编码的用户信息，用于测试
-    currentUser.value = {
-      user_id: 1,
-      id: 1,
-      username: 'testuser',
-      email: 'test@example.com'
-    };
+    // // 设置硬编码的用户信息，用于测试
 
-    console.log('设置硬编码的用户信息:', currentUser.value);
 
-    // 将用户ID存储到localStorage中
-    localStorage.setItem('userId', '1');
-    localStorage.setItem('currentUser', JSON.stringify(currentUser.value));
+    // currentUser.value = {
+    //   user_id: 1,
+    //   id: 1,
+    //   username: 'testuser',
+    //   email: 'test@example.com'
+    // };
 
-    // 获取用户评分和收藏状态
+    // console.log('设置硬编码的用户信息:', currentUser.value);
+
+    // // 将用户ID存储到localStorage中
+    // localStorage.setItem('userId', '1');
+    // localStorage.setItem('currentUser', JSON.stringify(currentUser.value));
+
+    // // 获取用户评分和收藏状态
     if (location.value) {
       fetchUserRating();
       checkFavoriteStatus();
@@ -527,9 +529,13 @@ const fetchCurrentUser = async () => {
     }
   } catch (error) {
     console.error('获取用户信息失败:', error);
-    currentUser.value = null;
+   // currentUser.value = null;
   }
 };
+
+
+ 
+
 
 // 监听location变化，获取用户评分和收藏状态
 watch(location, (newLocation) => {
