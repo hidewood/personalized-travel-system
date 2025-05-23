@@ -13,16 +13,31 @@
     <!-- 搜索和筛选区域 -->
     <div class="search-filter-container">
       <div class="search-box">
-        <el-input
+        <el-autocomplete
           v-model="searchQuery"
+          :fetch-suggestions="fetchSearchSuggestions"
           placeholder="搜索游记标题或内容..."
           clearable
-          @input="handleSearch"
+          @input="handleSearchInput"
+          @select="handleSuggestionSelect"
+          :trigger-on-focus="false"
+          :debounce="300"
+          value-key="title"
+          popper-class="search-suggestions-popper"
         >
           <template #prefix>
             <el-icon><Search /></el-icon>
           </template>
-        </el-input>
+          <template #default="{ item }">
+            <div class="suggestion-item">
+              <div class="suggestion-title">{{ item.title }}</div>
+              <div class="suggestion-meta">
+                <span class="suggestion-author">{{ item.author.username }}</span>
+                <span class="suggestion-date">{{ formatSuggestionDate(item.createTime) }}</span>
+              </div>
+            </div>
+          </template>
+        </el-autocomplete>
       </div>
 
       <div class="filter-options">
@@ -772,7 +787,9 @@ const getFullImageUrl = (url) => {
 
 // 获取完整头像URL
 const getFullAvatarUrl = (url) => {
-  if (!url) return defaultAvatar;
+  if (!url || url === '' || url === null || url === undefined || url === 'default_avatar.jpg') {
+    return defaultAvatar;
+  }
 
   // 如果是完整URL或数据URL，直接返回
   if (url.startsWith('http') || url.startsWith('data:')) {
@@ -982,41 +999,50 @@ const handlePostSubmit = () => {
         location: newDiary.location
       }
 
-      // 如果有图片，先上传图片
-      let imageUrl = null
+      // 如果有图片，上传图片（最多6张）
+      const imageUrls = []
       if (newDiary.images.length > 0) {
-        // 这里我们只处理第一张图片，实际应用可能需要处理多张
-        try {
-          // 将base64转换为Blob对象
-          const base64Data = newDiary.images[0]
-          const byteString = atob(base64Data.split(',')[1])
-          const mimeString = base64Data.split(',')[0].split(':')[1].split(';')[0]
-          const ab = new ArrayBuffer(byteString.length)
-          const ia = new Uint8Array(ab)
-          for (let i = 0; i < byteString.length; i++) {
-            ia[i] = byteString.charCodeAt(i)
-          }
-          const blob = new Blob([ab], { type: mimeString })
-          const file = new File([blob], `image_${Date.now()}.jpg`, { type: mimeString })
+        // 获取token
+        const token = localStorage.getItem('token') || localStorage.getItem('authToken')
 
-          // 上传图片
-          const formData = new FormData()
-          formData.append('file', file)
-          // 获取token
-          const token = localStorage.getItem('token') || localStorage.getItem('authToken')
-
-          const uploadRes = await axios.post('http://localhost:5000/api/upload/image', formData, {
-            headers: {
-              'Content-Type': 'multipart/form-data',
-              'Authorization': token ? `Bearer ${token}` : undefined
+        // 逐个上传图片
+        for (let i = 0; i < Math.min(newDiary.images.length, 6); i++) {
+          const base64Data = newDiary.images[i]
+          try {
+            // 将base64转换为Blob对象
+            const byteString = atob(base64Data.split(',')[1])
+            const mimeString = base64Data.split(',')[0].split(':')[1].split(';')[0]
+            const ab = new ArrayBuffer(byteString.length)
+            const ia = new Uint8Array(ab)
+            for (let j = 0; j < byteString.length; j++) {
+              ia[j] = byteString.charCodeAt(j)
             }
-          })
-          if (uploadRes.data.code === 0) {
-            imageUrl = uploadRes.data.data.url
+            const blob = new Blob([ab], { type: mimeString })
+            const file = new File([blob], `image_${Date.now()}_${i}.jpg`, { type: mimeString })
+
+            // 上传图片
+            const formData = new FormData()
+            formData.append('file', file)
+            formData.append('image_index', i + 1)
+
+            console.log(`准备上传图片 ${i+1}:`, file.name, file.size, file.type)
+
+            const uploadRes = await axios.post('http://localhost:5000/api/upload/image', formData, {
+              headers: {
+                'Content-Type': 'multipart/form-data',
+                'Authorization': token ? `Bearer ${token}` : undefined
+              }
+            })
+            console.log(`图片 ${i+1} 上传响应:`, uploadRes.data)
+
+            if (uploadRes.data.code === 0) {
+              imageUrls.push(uploadRes.data.data.url)
+              console.log(`图片 ${i+1} 上传成功，URL:`, uploadRes.data.data.url)
+            }
+          } catch (error) {
+            console.error(`图片 ${i+1} 上传失败:`, error)
+            ElMessage.warning(`图片 ${i+1} 上传失败，将只保存其他内容`)
           }
-        } catch (error) {
-          console.error('图片上传失败:', error)
-          ElMessage.warning('图片上传失败，将只保存文字内容')
         }
       }
 
@@ -1065,8 +1091,13 @@ const handlePostSubmit = () => {
       }
 
       // 如果成功上传了图片，添加到文章数据中
-      if (imageUrl) {
-        articleData.image_url = imageUrl
+      if (imageUrls.length > 0) {
+        articleData.image_url = imageUrls[0]
+        if (imageUrls.length > 1) articleData.image_url_2 = imageUrls[1]
+        if (imageUrls.length > 2) articleData.image_url_3 = imageUrls[2]
+        if (imageUrls.length > 3) articleData.image_url_4 = imageUrls[3]
+        if (imageUrls.length > 4) articleData.image_url_5 = imageUrls[4]
+        if (imageUrls.length > 5) articleData.image_url_6 = imageUrls[5]
       }
 
       // 如果成功上传了视频，添加到文章数据中
@@ -1116,7 +1147,7 @@ const handlePostSubmit = () => {
             avatar: getFullAvatarUrl(avatar)
           },
           createTime: Date.now(),
-          images: imageUrl ? [imageUrl] : [],
+          images: imageUrls,
           videos: videoUrls,
           commentsCount: 0,
           likes: 0,
@@ -1585,6 +1616,106 @@ const updateHeat = (diary) => {
 
 
 
+// 搜索建议相关函数
+const fetchSearchSuggestions = async (queryString, callback) => {
+  if (!queryString || queryString.trim().length < 2) {
+    callback([]);
+    return;
+  }
+
+  try {
+    // 从当前已加载的文章中筛选建议
+    const suggestions = diaryList.value
+      .filter(diary =>
+        diary.title.toLowerCase().includes(queryString.toLowerCase()) ||
+        diary.content.toLowerCase().includes(queryString.toLowerCase()) ||
+        diary.author.username.toLowerCase().includes(queryString.toLowerCase())
+      )
+      .slice(0, 8) // 最多显示8个建议
+      .map(diary => ({
+        ...diary,
+        value: diary.title // el-autocomplete需要的value字段
+      }));
+
+    // 如果本地建议不足，尝试从服务器获取更多建议
+    if (suggestions.length < 5) {
+      try {
+        const response = await axios.get(`http://localhost:5000/api/articles/search?title=${encodeURIComponent(queryString)}`);
+        if (response.data && response.data.code === 0) {
+          const serverSuggestions = (response.data.data || [])
+            .filter(article => !suggestions.some(s => s.id === article.article_id))
+            .slice(0, 8 - suggestions.length)
+            .map(article => ({
+              id: article.article_id,
+              title: article.title || '无标题',
+              content: article.content || '',
+              createTime: article.created_at ? new Date(article.created_at).getTime() : Date.now(),
+              author: {
+                username: article.username || '未知用户',
+                avatar: getFullAvatarUrl(article.avatar)
+              },
+              value: article.title || '无标题'
+            }));
+
+          suggestions.push(...serverSuggestions);
+        }
+      } catch (error) {
+        console.error('获取服务器搜索建议失败:', error);
+      }
+    }
+
+    callback(suggestions);
+  } catch (error) {
+    console.error('获取搜索建议失败:', error);
+    callback([]);
+  }
+};
+
+// 处理搜索输入
+const handleSearchInput = (value) => {
+  // 防抖处理，避免频繁搜索
+  if (searchInputTimer) {
+    clearTimeout(searchInputTimer);
+  }
+
+  searchInputTimer = setTimeout(async () => {
+    if (!value || value.trim().length === 0) {
+      // 如果搜索框为空，重新加载所有文章
+      await fetchArticles();
+    }
+  }, 500);
+};
+
+// 搜索输入防抖定时器
+let searchInputTimer = null;
+
+// 处理建议选择
+const handleSuggestionSelect = (item) => {
+  console.log('选择了搜索建议:', item);
+  searchQuery.value = item.title;
+  // 执行搜索
+  handleSearch();
+};
+
+// 格式化建议日期
+const formatSuggestionDate = (timestamp) => {
+  if (!timestamp) return '';
+  const date = new Date(timestamp);
+  const now = new Date();
+  const diffTime = now - date;
+  const diffDays = Math.floor(diffTime / (1000 * 60 * 60 * 24));
+
+  if (diffDays === 0) {
+    return '今天';
+  } else if (diffDays === 1) {
+    return '昨天';
+  } else if (diffDays < 7) {
+    return `${diffDays}天前`;
+  } else {
+    return date.toLocaleDateString('zh-CN', { month: 'short', day: 'numeric' });
+  }
+};
+
 // 搜索处理
 const handleSearch = async () => {
   try {
@@ -1691,8 +1822,8 @@ const handleViewClick = async (diary) => {
       console.error('API调用失败:', apiError);
     }
 
-    // 跳转到详情页
-    const detailPath = `/diary/detail/${diary.id}`;
+    // 跳转到详情页，添加来源参数
+    const detailPath = `/diary/detail/${diary.id}?from=diary-community`;
     console.log('跳转到:', detailPath);
     router.push(detailPath);
   } catch (error) {
@@ -1700,7 +1831,7 @@ const handleViewClick = async (diary) => {
 
     // 尝试直接跳转
     try {
-      router.push(`/diary/detail/${diary.id}`);
+      router.push(`/diary/detail/${diary.id}?from=diary-community`);
     } catch (routerError) {
       console.error('路由跳转失败:', routerError);
       ElMessage.error('无法跳转到详情页，请稍后再试');
@@ -1796,6 +1927,72 @@ const handleViewClick = async (diary) => {
 
 .search-box :deep(.el-input__wrapper.is-focus) {
   box-shadow: 0 0 0 1px #409EFF inset !important;
+}
+
+/* 搜索建议样式 */
+:deep(.search-suggestions-popper) {
+  border-radius: 12px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+  border: 1px solid #e4e7ed;
+  overflow: hidden;
+}
+
+:deep(.search-suggestions-popper .el-autocomplete-suggestion__list) {
+  padding: 8px 0;
+  max-height: 300px;
+  overflow-y: auto;
+}
+
+:deep(.search-suggestions-popper .el-autocomplete-suggestion__item) {
+  padding: 12px 16px;
+  border-bottom: 1px solid #f5f7fa;
+  transition: all 0.2s ease;
+  cursor: pointer;
+}
+
+:deep(.search-suggestions-popper .el-autocomplete-suggestion__item:last-child) {
+  border-bottom: none;
+}
+
+:deep(.search-suggestions-popper .el-autocomplete-suggestion__item:hover) {
+  background-color: #f5f7fa;
+}
+
+:deep(.search-suggestions-popper .el-autocomplete-suggestion__item.highlighted) {
+  background-color: #ecf5ff;
+}
+
+.suggestion-item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.suggestion-title {
+  font-size: 14px;
+  font-weight: 500;
+  color: #303133;
+  line-height: 1.4;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.suggestion-meta {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 12px;
+  color: #909399;
+}
+
+.suggestion-author {
+  font-weight: 500;
+  color: #606266;
+}
+
+.suggestion-date {
+  color: #c0c4cc;
 }
 
 .filter-options {

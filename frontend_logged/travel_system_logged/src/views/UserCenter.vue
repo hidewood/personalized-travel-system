@@ -12,12 +12,6 @@
               @click="handleAvatarClick"
               style="cursor: pointer"
             />
-            <div class="add-icon" @click="handleAddDiary">
-              <svg viewBox="0 0 1024 1024" width="20" height="20" fill="white">
-                <path d="M474 152m50 0q50 0 50 50v620q0 50-50 50t-50-50V202q0-50 50-50Z" />
-                <path d="M10 474m50 0q50 0 50 50t-50 50h824q50 0 50-50t-50-50H150Z" />
-              </svg>
-            </div>
           </div>
           <div class="user-basic" style="text-align: left !important; width: 100% !important;">
             <h2 @click="handleUsernameClick" style="cursor: pointer; text-align: left !important;">{{ userInfo.username }}</h2>
@@ -172,14 +166,7 @@
             <!-- 无数据时显示空状态 -->
             <template v-else>
               <div class="empty-state">
-                <el-empty description="暂无游记，快来发布第一条吧！">
-                  <template #default>
-                    <div class="debug-actions">
-                      <el-button type="primary" @click="handleAddDiary">
-                        <el-icon><Plus /></el-icon> 发布游记
-                      </el-button>
-                    </div>
-                  </template>
+                <el-empty description="暂无游记">
                 </el-empty>
               </div>
             </template>
@@ -328,12 +315,7 @@
         </el-tab-pane>
       </el-tabs>
 
-      <!-- 发布旅游日记按钮 - 只在"我的日记"标签页显示 -->
-      <div class="global-diary-actions" v-if="activeTab === 'diaries'">
-        <el-button type="primary" @click="handleAddDiary" class="add-diary-btn">
-          <el-icon><Plus /></el-icon> 发布旅游日记
-        </el-button>
-      </div>
+
 
 
       <!-- 发布旅游日记对话框 -->
@@ -663,14 +645,24 @@ const diaryList = ref([])
 const formatDate = (timestamp) => {
   if (!timestamp) return '未知时间';
 
-  // 检查timestamp是否是ISO格式的字符串（带有Z或+00:00的UTC时间）
-  if (typeof timestamp === 'string' && (timestamp.includes('Z') || timestamp.includes('+00:00'))) {
-    // 这是ISO格式的UTC时间字符串，直接创建Date对象会自动转换为本地时间
-    return format(new Date(timestamp), 'yyyy-MM-dd HH:mm');
-  }
+  let date;
 
-  // 对于时间戳或其他格式的时间，创建Date对象并格式化
-  const date = new Date(timestamp);
+  // 处理不同类型的时间输入
+  if (typeof timestamp === 'string') {
+    // 如果是ISO格式的字符串
+    if (timestamp.includes('T') || timestamp.includes('Z') || timestamp.includes('+')) {
+      date = new Date(timestamp);
+    } else {
+      // 如果是普通字符串，尝试解析
+      date = new Date(timestamp);
+    }
+  } else if (typeof timestamp === 'number') {
+    // 如果是时间戳
+    date = new Date(timestamp);
+  } else {
+    // 其他情况，直接尝试创建Date对象
+    date = new Date(timestamp);
+  }
 
   // 检查日期是否有效
   if (isNaN(date.getTime())) {
@@ -685,7 +677,8 @@ const formatDate = (timestamp) => {
 const handleViewClick = (diary) => {
   // 直接跳转到详情页，不增加浏览量
   // 浏览量将在详情页加载时更新一次
-  router.push(`/diary/detail/${diary.id}`)
+  // 添加来源参数，便于返回按钮识别
+  router.push(`/diary/detail/${diary.id}?from=user-center`)
 }
 
 // 获取地点名称
@@ -1061,13 +1054,24 @@ const avatarUrl = computed(() => {
   if (store.getters.isAuthenticated && store.getters.currentUser) {
     const avatar = store.getters.currentUser.avatar;
     console.log('UserCenter.vue - 从Vuex获取头像:', avatar);
+    // 如果用户没有头像或头像为默认值，返回默认头像
+    if (!avatar || avatar === '' || avatar === null || avatar === undefined || avatar === 'default_avatar.jpg') {
+      console.log('UserCenter.vue - Vuex中用户无头像或为默认头像，使用默认头像');
+      return defaultAvatar;
+    }
     return getFullAvatarUrl(avatar);
   }
 
   // 2. 从组件内的userInfo获取
-  if (userInfo.value && userInfo.value.avatar) {
-    console.log('UserCenter.vue - 从userInfo获取头像:', userInfo.value.avatar);
-    return getFullAvatarUrl(userInfo.value.avatar);
+  if (userInfo.value) {
+    const avatar = userInfo.value.avatar;
+    console.log('UserCenter.vue - 从userInfo获取头像:', avatar);
+    // 如果用户没有头像或头像为默认值，返回默认头像
+    if (!avatar || avatar === '' || avatar === null || avatar === undefined || avatar === 'default_avatar.jpg') {
+      console.log('UserCenter.vue - userInfo中用户无头像或为默认头像，使用默认头像');
+      return defaultAvatar;
+    }
+    return getFullAvatarUrl(avatar);
   }
 
   // 3. 从localStorage获取
@@ -1075,8 +1079,14 @@ const avatarUrl = computed(() => {
     const currentUser = localStorage.getItem('currentUser');
     if (currentUser) {
       const userData = JSON.parse(currentUser);
-      console.log('UserCenter.vue - 从localStorage获取头像:', userData.avatar);
-      return getFullAvatarUrl(userData.avatar);
+      const avatar = userData.avatar;
+      console.log('UserCenter.vue - 从localStorage获取头像:', avatar);
+      // 如果用户没有头像或头像为默认值，返回默认头像
+      if (!avatar || avatar === '' || avatar === null || avatar === undefined || avatar === 'default_avatar.jpg') {
+        console.log('UserCenter.vue - localStorage中用户无头像或为默认头像，使用默认头像');
+        return defaultAvatar;
+      }
+      return getFullAvatarUrl(avatar);
     }
   } catch (e) {
     console.error('UserCenter.vue - 解析localStorage中的用户信息失败:', e);
@@ -1401,7 +1411,7 @@ const viewFavoriteDetail = (item) => {
   if (item.type === 'article') {
     const articleId = item.article_id || item.id;
     console.log('跳转到文章详情页:', articleId);
-    router.push(`/diary/detail/${articleId}`);
+    router.push(`/diary/detail/${articleId}?from=user-center`);
     return;
   }
 
@@ -1415,7 +1425,7 @@ const viewFavoriteDetail = (item) => {
   // 如果没有类型字段，尝试根据ID判断
   if (item.article_id) {
     console.log('跳转到文章详情页:', item.article_id);
-    router.push(`/diary/detail/${item.article_id}`);
+    router.push(`/diary/detail/${item.article_id}?from=user-center`);
     return;
   }
 
@@ -1430,7 +1440,7 @@ const viewFavoriteDetail = (item) => {
     // 根据item的属性判断是文章还是地点
     if (item.title && item.content && !item.address) {
       console.log('使用id跳转到文章详情页:', item.id);
-      router.push(`/diary/detail/${item.id}`);
+      router.push(`/diary/detail/${item.id}?from=user-center`);
     } else {
       console.log('使用id跳转到地点详情页:', item.id);
       router.push(`/location/${item.id}`);
@@ -1448,7 +1458,7 @@ const viewCommentDetail = (comment) => {
   // 检查是否有文章ID
   if (comment.article_id) {
     console.log('跳转到文章详情页:', comment.article_id);
-    router.push(`/diary/detail/${comment.article_id}`);
+    router.push(`/diary/detail/${comment.article_id}?from=user-center`);
     return;
   }
 
@@ -1469,7 +1479,7 @@ const viewLikeDetail = (item) => {
   // 检查是否有文章ID
   if (item.article_id) {
     console.log('跳转到文章详情页:', item.article_id);
-    router.push(`/diary/detail/${item.article_id}`);
+    router.push(`/diary/detail/${item.article_id}?from=user-center`);
     return;
   }
 
@@ -1483,7 +1493,7 @@ const viewLikeDetail = (item) => {
   // 如果都没有，尝试使用id字段
   if (item.id) {
     console.log('使用id跳转到文章详情页:', item.id);
-    router.push(`/diary/detail/${item.id}`);
+    router.push(`/diary/detail/${item.id}?from=user-center`);
     return;
   }
 
@@ -1603,14 +1613,6 @@ const locationOptions = ref([
   { value: 9, label: '丽江' },
   { value: 10, label: '大理' }
 ])
-
-// 打开添加日记对话框
-const handleAddDiary = () => {
-  // 重置表单
-  resetForm()
-  // 打开对话框
-  diaryDialogVisible.value = true
-}
 
 // 图片上传处理
 const handleImageUpload = (file) => {
@@ -2351,12 +2353,20 @@ const handleEmailClick = async () => {
 
 const handleLogout = async () => {
   try {
+    // 调用API登出
     await logout()
-  ElMessage.success('已退出登录')
-  router.push('/')
+
+    // 调用store的logout action清除所有状态
+    store.dispatch('logout')
+
+    ElMessage.success('已退出登录')
+    router.push('/')
   } catch (error) {
     console.error('登出失败:', error)
+    // 即使API调用失败，也要清除本地状态
+    store.dispatch('logout')
     ElMessage.error('登出失败')
+    router.push('/')
   }
 }
 </script>
@@ -2367,25 +2377,7 @@ const handleLogout = async () => {
   border-color:transparent;
   color: #000;
 }
-.global-diary-actions {
-  position: fixed;
-  right: 30px;
-  bottom: 600px;
-  z-index: 100;
-}
 
-.global-diary-actions .add-diary-btn {
-  font-size: 16px;
-  padding: 12px 20px;
-  border-radius: 8px;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
-  transition: all 0.3s ease;
-}
-
-.global-diary-actions .add-diary-btn:hover {
-  transform: translateY(-3px);
-  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.2);
-}
 
 /* 表单提示样式 */
 .form-tip {
@@ -2585,10 +2577,7 @@ const handleLogout = async () => {
 /* 日记相关样式 */
 /* 移除了.diary-actions样式，避免在其他标签页中显示 */
 
-.add-diary-btn {
-  padding: 10px 20px;
-  font-size: 16px;
-}
+
 
 .diary-uploader {
   width: 100%;
@@ -2843,36 +2832,6 @@ const handleLogout = async () => {
   cursor: pointer;
 }
 
-
-.add-icon {
-  /* 缩小圆圈 */
-  width: 30px;  /* 原40px */
-  height: 30px;
-  background-color: rgba(64, 158, 255, 0.5);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-
-  position: absolute;
-  bottom: 0;
-  right: 0;
-  border-radius: 50%;
-  cursor: pointer;
-  border: 3px solid white;
-  box-shadow: 0 0 6px rgba(0, 0, 0, 0.15);
-  transition: transform 0.2s;
-}
-
-.add-icon:hover {
-  transform: scale(1.1);
-  background-color: rgba(64, 158, 255, 0.7); /* 悬停时稍加深 */
-}
-
-.add-icon svg {
-  width: 20px;
-  height: 20px;
-  fill: white;
-}
 .user-basic h2 {
   margin: 0;
   font-size: 24px;

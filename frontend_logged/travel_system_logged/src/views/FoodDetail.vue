@@ -610,6 +610,9 @@ const fetchRestaurantRating = async () => {
 
 // 页面加载时获取数据
 onMounted(() => {
+  // 滚动到页面顶部
+  window.scrollTo(0, 0);
+
   fetchFoodDetail(); // 这个API调用已经会增加浏览量
   fetchRestaurantComments();
   fetchRestaurantRating(); // 获取餐馆评分

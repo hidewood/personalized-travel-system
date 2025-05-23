@@ -52,9 +52,15 @@ export default createStore({
       state.user = null
       state.token = null
       state.isAuthenticated = false
-      // 清除localStorage
+      // 清除所有localStorage中的用户相关信息
       localStorage.removeItem('user')
       localStorage.removeItem('token')
+      localStorage.removeItem('currentUser')
+      localStorage.removeItem('authToken')
+      localStorage.removeItem('userId')
+      localStorage.removeItem('userType')
+      // 清除其他可能的用户相关缓存
+      localStorage.removeItem('refreshToken')
     }
   },
   actions: {
@@ -70,7 +76,7 @@ export default createStore({
       if (!state.token) {
         const token = localStorage.getItem('token')
         const userStr = localStorage.getItem('user')
-        
+
         if (token && userStr) {
           try {
             const user = JSON.parse(userStr)

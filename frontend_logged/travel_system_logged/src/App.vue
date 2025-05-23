@@ -247,6 +247,11 @@ const avatarUrl = computed(() => {
   if (store.getters.isAuthenticated && store.getters.currentUser) {
     const avatar = store.getters.currentUser.avatar;
     console.log('App.vue - 从Vuex获取头像:', avatar);
+    // 如果用户没有头像或头像为默认值，返回默认头像
+    if (!avatar || avatar === '' || avatar === null || avatar === undefined || avatar === 'default_avatar.jpg') {
+      console.log('App.vue - Vuex中用户无头像或为默认头像，使用默认头像');
+      return defaultAvatar;
+    }
     return getFullAvatarUrl(avatar);
   }
 
@@ -256,6 +261,11 @@ const avatarUrl = computed(() => {
     if (currentUser) {
       const userData = JSON.parse(currentUser);
       console.log('App.vue - 从localStorage获取头像:', userData.avatar);
+      // 如果用户没有头像或头像为默认值，返回默认头像
+      if (!userData.avatar || userData.avatar === '' || userData.avatar === null || userData.avatar === undefined || userData.avatar === 'default_avatar.jpg') {
+        console.log('App.vue - localStorage中用户无头像或为默认头像，使用默认头像');
+        return defaultAvatar;
+      }
       return getFullAvatarUrl(userData.avatar);
     }
   } catch (e) {

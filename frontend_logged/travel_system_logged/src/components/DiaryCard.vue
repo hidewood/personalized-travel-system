@@ -130,7 +130,9 @@ const authorAvatar = computed(() => {
   if (!props.diary.author) return defaultAvatar;
 
   const avatar = props.diary.author.avatar;
-  if (!avatar) return defaultAvatar;
+  if (!avatar || avatar === '' || avatar === null || avatar === undefined || avatar === 'default_avatar.jpg') {
+    return defaultAvatar;
+  }
 
   // 如果是完整URL或数据URL，直接返回
   if (avatar.startsWith('http') || avatar.startsWith('data:')) {
@@ -162,8 +164,30 @@ const viewsCount = computed(() => {
 const formatDate = (timestamp) => {
   if (!timestamp) return '未知时间';
 
-  // 将ISO字符串转换为Date对象，确保正确处理UTC时间
-  const d = new Date(timestamp);
+  let date;
+
+  // 处理不同类型的时间输入
+  if (typeof timestamp === 'string') {
+    // 如果是ISO格式的字符串
+    if (timestamp.includes('T') || timestamp.includes('Z') || timestamp.includes('+')) {
+      date = new Date(timestamp);
+    } else {
+      // 如果是普通字符串，尝试解析
+      date = new Date(timestamp);
+    }
+  } else if (typeof timestamp === 'number') {
+    // 如果是时间戳
+    date = new Date(timestamp);
+  } else {
+    // 其他情况，直接尝试创建Date对象
+    date = new Date(timestamp);
+  }
+
+  // 检查日期是否有效
+  if (isNaN(date.getTime())) {
+    console.error('无效的时间戳:', timestamp);
+    return '未知时间';
+  }
 
   // 使用toLocaleString获取本地时间格式
   const options = {
@@ -176,7 +200,7 @@ const formatDate = (timestamp) => {
   };
 
   // 返回本地时间格式的日期和时间
-  return d.toLocaleString('zh-CN', options).replace(/\//g, '-');
+  return date.toLocaleString('zh-CN', options).replace(/\//g, '-');
 };
 
 // 去除HTML标签

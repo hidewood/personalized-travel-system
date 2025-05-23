@@ -1,10 +1,6 @@
 <template>
   <div class="diary-detail">
     <div class="container">
-      <div class="back-button" @click="goBack">
-        <el-icon><ArrowLeft /></el-icon> 返回
-      </div>
-
       <div v-if="loading" class="loading">
         <el-skeleton :rows="10" animated />
       </div>
@@ -21,6 +17,18 @@
       <div v-else class="diary-content">
         <!-- 封面图 -->
         <div class="diary-cover" v-if="diary.image_url">
+          <!-- 返回按钮 - 显示在图片上方 -->
+          <div class="back-button-container">
+            <el-button
+              :icon="ArrowLeft"
+              @click="goBack"
+              class="back-button"
+              circle
+              size="small"
+            >
+            </el-button>
+          </div>
+
           <el-image
             :src="getFullImageUrl(diary.image_url)"
             fit="cover"
@@ -37,11 +45,23 @@
           </div>
         </div>
 
+        <!-- 没有封面图时的返回按钮 -->
+        <div v-else class="back-button-container no-cover-back">
+          <el-button
+            :icon="ArrowLeft"
+            @click="goBack"
+            class="back-button"
+            circle
+            size="small"
+          >
+          </el-button>
+        </div>
+
         <div class="diary-header" :class="{'no-cover': !diary.image_url}">
           <h1 v-if="!diary.image_url">{{ diary.title }}</h1>
           <div class="diary-meta">
             <div class="author-info">
-              <el-avatar :size="40" :src="diary.avatar || 'https://cube.elemecdn.com/3/7c/3ea6beec64369c2642b92c6726f1epng.png'"></el-avatar>
+              <el-avatar :size="40" :src="getAvatarUrl(diary.avatar)"></el-avatar>
               <div class="author-details">
                 <span class="author-name">{{ diary.username }}</span>
                 <span class="publish-date">{{ formatDate(diary.created_at) }}</span>
@@ -95,44 +115,111 @@
           </div>
 
           <!-- 图片展示区域 -->
-          <div class="media-section" v-if="diary.image_url">
+          <div class="media-section" v-if="allImages.length > 0">
             <div class="section-header">
               <div class="section-icon photo-icon">
                 <el-icon><PictureFilled /></el-icon>
               </div>
-              <h2 class="section-title">图片展示</h2>
+              <h2 class="section-title">图片展示 ({{ allImages.length }}张)</h2>
             </div>
             <div class="media-card">
-              <div class="images">
-                <el-image
-                  :src="getFullImageUrl(diary.image_url)"
-                  :preview-src-list="[getFullImageUrl(diary.image_url)]"
-                  class="detail-image"
-                >
-                  <template #error>
-                    <div class="image-error">
-                      <el-icon><PictureFilled /></el-icon>
-                    </div>
-                  </template>
-                </el-image>
+              <div class="image-carousel-container">
+                <div class="image-carousel">
+                  <el-image
+                    :src="getFullImageUrl(allImages[currentImageIndex])"
+                    :preview-src-list="allImages.map(img => getFullImageUrl(img))"
+                    :initial-index="currentImageIndex"
+                    class="carousel-image"
+                    fit="contain"
+                  >
+                    <template #error>
+                      <div class="image-error">
+                        <el-icon><PictureFilled /></el-icon>
+                      </div>
+                    </template>
+                  </el-image>
+
+                  <!-- 左箭头 -->
+                  <div
+                    v-if="allImages.length > 1"
+                    class="carousel-arrow carousel-arrow-left"
+                    @click="previousImage"
+                  >
+                    <el-icon><ArrowLeft /></el-icon>
+                  </div>
+
+                  <!-- 右箭头 -->
+                  <div
+                    v-if="allImages.length > 1"
+                    class="carousel-arrow carousel-arrow-right"
+                    @click="nextImage"
+                  >
+                    <el-icon><ArrowLeft style="transform: rotate(180deg)" /></el-icon>
+                  </div>
+
+                  <!-- 指示器 -->
+                  <div v-if="allImages.length > 1" class="carousel-indicators">
+                    <span
+                      v-for="(image, index) in allImages"
+                      :key="index"
+                      :class="['indicator', { 'active': index === currentImageIndex }]"
+                      @click="currentImageIndex = index"
+                    ></span>
+                  </div>
+                </div>
               </div>
             </div>
           </div>
 
           <!-- 视频展示区域 -->
-          <div class="media-section" v-if="diary.video_url">
+          <div class="media-section" v-if="allVideos.length > 0">
             <div class="section-header">
               <div class="section-icon video-icon">
                 <el-icon><i class="el-icon-video-camera"></i></el-icon>
                 <div class="camera-lens"></div>
               </div>
-              <h2 class="section-title">视频展示</h2>
+              <h2 class="section-title">视频展示 ({{ allVideos.length }}个)</h2>
             </div>
             <div class="media-card">
-              <div class="video-container">
-                <video controls class="diary-video" :src="getFullImageUrl(diary.video_url)">
-                  您的浏览器不支持视频播放
-                </video>
+              <div class="video-carousel-container">
+                <div class="video-carousel">
+                  <div class="video-container">
+                    <video controls class="carousel-video" :src="getFullImageUrl(allVideos[currentVideoIndex])">
+                      您的浏览器不支持视频播放
+                    </video>
+                  </div>
+
+                  <!-- 左箭头 -->
+                  <div
+                    v-if="allVideos.length > 1"
+                    class="carousel-arrow carousel-arrow-left"
+                    @click="previousVideo"
+                  >
+                    <el-icon><ArrowLeft /></el-icon>
+                  </div>
+
+                  <!-- 右箭头 -->
+                  <div
+                    v-if="allVideos.length > 1"
+                    class="carousel-arrow carousel-arrow-right"
+                    @click="nextVideo"
+                  >
+                    <el-icon><ArrowLeft style="transform: rotate(180deg)" /></el-icon>
+                  </div>
+
+                  <!-- 指示器 -->
+                  <div v-if="allVideos.length > 1" class="carousel-indicators">
+                    <span
+                      v-for="(video, index) in allVideos"
+                      :key="index"
+                      :class="['indicator', { 'active': index === currentVideoIndex }]"
+                      @click="currentVideoIndex = index"
+                    ></span>
+                  </div>
+
+                  <!-- 视频标签 -->
+                  <div class="video-label">视频 {{ currentVideoIndex + 1 }} / {{ allVideos.length }}</div>
+                </div>
               </div>
             </div>
           </div>
@@ -241,7 +328,7 @@
             <div class="comments-list" v-if="diary.comments && diary.comments.length > 0">
               <div class="comment-item" v-for="(comment, index) in diary.comments" :key="index">
                 <div class="comment-avatar">
-                  <el-avatar :src="comment.avatar || 'https://cube.elemecdn.com/3/7c/3ea6beec64369c2642b92c6726f1epng.png'"></el-avatar>
+                  <el-avatar :src="getAvatarUrl(comment.avatar)"></el-avatar>
                 </div>
                 <div class="comment-content">
                   <div class="comment-header">
@@ -293,7 +380,7 @@
 </template>
 
 <script setup>
-import { ref, onMounted, watch, onBeforeUnmount } from 'vue';
+import { ref, onMounted, watch, onBeforeUnmount, computed } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { ElMessage } from 'element-plus';
 import { ArrowLeft, View, ChatDotRound, Collection, StarFilled, PictureFilled, ThumbUp } from '@element-plus/icons-vue';
@@ -316,6 +403,10 @@ const likeCount = ref(0);
 const favoriteCount = ref(0);
 const ratingDialogVisible = ref(false);
 const userRating = ref(0);
+
+// 轮播图状态
+const currentImageIndex = ref(0);
+const currentVideoIndex = ref(0);
 
 // 日记数据
 const diary = ref({
@@ -344,11 +435,33 @@ const diary = ref({
 });
 
 // 格式化日期
-const formatDate = (date) => {
-  if (!date) return '';
+const formatDate = (timestamp) => {
+  if (!timestamp) return '未知时间';
 
-  // 将ISO字符串转换为Date对象，确保正确处理UTC时间
-  const d = new Date(date);
+  let date;
+
+  // 处理不同类型的时间输入
+  if (typeof timestamp === 'string') {
+    // 如果是ISO格式的字符串
+    if (timestamp.includes('T') || timestamp.includes('Z') || timestamp.includes('+')) {
+      date = new Date(timestamp);
+    } else {
+      // 如果是普通字符串，尝试解析
+      date = new Date(timestamp);
+    }
+  } else if (typeof timestamp === 'number') {
+    // 如果是时间戳
+    date = new Date(timestamp);
+  } else {
+    // 其他情况，直接尝试创建Date对象
+    date = new Date(timestamp);
+  }
+
+  // 检查日期是否有效
+  if (isNaN(date.getTime())) {
+    console.error('无效的时间戳:', timestamp);
+    return '未知时间';
+  }
 
   // 使用toLocaleString获取本地时间格式
   const options = {
@@ -361,7 +474,7 @@ const formatDate = (date) => {
   };
 
   // 返回本地时间格式的日期和时间
-  return d.toLocaleString('zh-CN', options).replace(/\//g, '-');
+  return date.toLocaleString('zh-CN', options).replace(/\//g, '-');
 };
 
 // 格式化评分，保留一位小数
@@ -373,6 +486,66 @@ const formatRatingScore = (value) => {
   // 使用toFixed(1)保留一位小数，然后再次转换为数字并格式化
   // 这样可以确保不会出现无限循环小数
   return parseFloat(numValue.toFixed(1)).toFixed(1);
+};
+
+// 计算属性：获取所有图片
+const allImages = computed(() => {
+  if (!diary.value) return [];
+
+  const images = [];
+
+  // 收集所有图片URL
+  if (diary.value.image_url) images.push(diary.value.image_url);
+  if (diary.value.image_url_2) images.push(diary.value.image_url_2);
+  if (diary.value.image_url_3) images.push(diary.value.image_url_3);
+  if (diary.value.image_url_4) images.push(diary.value.image_url_4);
+  if (diary.value.image_url_5) images.push(diary.value.image_url_5);
+  if (diary.value.image_url_6) images.push(diary.value.image_url_6);
+
+  return images.filter(url => url && url.trim() !== '');
+});
+
+// 计算属性：获取所有视频
+const allVideos = computed(() => {
+  if (!diary.value) return [];
+
+  const videos = [];
+
+  // 收集所有视频URL
+  if (diary.value.video_url) videos.push(diary.value.video_url);
+  if (diary.value.video_url_2) videos.push(diary.value.video_url_2);
+  if (diary.value.video_url_3) videos.push(diary.value.video_url_3);
+
+  return videos.filter(url => url && url.trim() !== '');
+});
+
+// 轮播图控制函数
+const nextImage = () => {
+  if (allImages.value.length > 1) {
+    currentImageIndex.value = (currentImageIndex.value + 1) % allImages.value.length;
+  }
+};
+
+const previousImage = () => {
+  if (allImages.value.length > 1) {
+    currentImageIndex.value = currentImageIndex.value === 0
+      ? allImages.value.length - 1
+      : currentImageIndex.value - 1;
+  }
+};
+
+const nextVideo = () => {
+  if (allVideos.value.length > 1) {
+    currentVideoIndex.value = (currentVideoIndex.value + 1) % allVideos.value.length;
+  }
+};
+
+const previousVideo = () => {
+  if (allVideos.value.length > 1) {
+    currentVideoIndex.value = currentVideoIndex.value === 0
+      ? allVideos.value.length - 1
+      : currentVideoIndex.value - 1;
+  }
 };
 
 // 处理图片和视频URL
@@ -401,9 +574,47 @@ const getFullImageUrl = (url) => {
   return url;
 };
 
-// 返回上一页
+// 处理头像URL
+const getAvatarUrl = (avatar) => {
+  if (!avatar || avatar === '' || avatar === null || avatar === undefined) {
+    // 如果没有头像，返回服务器上的默认头像
+    return backendBaseUrl + '/uploads/avatars/default_avatar.jpg';
+  }
+
+  if (typeof avatar === 'string') {
+    // 如果是 'default_avatar.jpg'，返回服务器上的默认头像
+    if (avatar === 'default_avatar.jpg') {
+      return backendBaseUrl + '/uploads/avatars/default_avatar.jpg';
+    }
+
+    // 如果是相对路径，添加服务器基础URL
+    if (avatar.startsWith('/uploads/')) {
+      return backendBaseUrl + avatar;
+    }
+
+    // 如果已经是完整URL，直接返回
+    if (
+      avatar.startsWith('http://') ||
+      avatar.startsWith('https://') ||
+      avatar.startsWith('data:')
+    ) {
+      return avatar;
+    }
+
+    // 其他情况，尝试添加基础URL
+    if (!avatar.startsWith('/')) {
+      return backendBaseUrl + '/' + avatar;
+    }
+    return backendBaseUrl + avatar;
+  }
+
+  // 如果都不匹配，返回默认头像
+  return backendBaseUrl + '/uploads/avatars/default_avatar.jpg';
+};
+
+// 返回游记社区
 const goBack = () => {
-  router.back();
+  router.push('/diary');
 };
 
 // 获取日记详情
@@ -1496,6 +1707,9 @@ const loadUserRatingFromStorage = () => {
 
 // 组件挂载时获取数据
 onMounted(() => {
+  // 滚动到页面顶部
+  window.scrollTo(0, 0);
+
   // 首次加载时增加浏览量
   fetchDiaryDetail(true);
   fetchCurrentUser();
@@ -1503,6 +1717,8 @@ onMounted(() => {
   // 监听路由变化，确保在文章ID变化时重新加载数据
   watch(() => route.params.id, (newId, oldId) => {
     if (newId !== oldId) {
+      // 滚动到页面顶部
+      window.scrollTo(0, 0);
       // 路由变化时增加浏览量
       fetchDiaryDetail(true);
       loadUserRatingFromStorage();
@@ -1572,29 +1788,7 @@ onBeforeUnmount(() => {
   overflow: hidden;
 }
 
-.back-button {
-  position: fixed;
-  top: 20px;
-  left: 20px;
-  z-index: 100;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 40px;
-  height: 40px;
-  background-color: rgba(255, 255, 255, 0.9);
-  border-radius: 50%;
-  color: #409EFF;
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.1);
-  transition: all 0.3s ease;
-}
-
-.back-button:hover {
-  transform: scale(1.1);
-  background-color: #409EFF;
-  color: white;
-}
+/* 移除旧的返回按钮样式，使用新的样式 */
 
 /* 封面图样式 */
 .diary-cover {
@@ -1964,6 +2158,49 @@ onBeforeUnmount(() => {
   box-shadow: 0 3px 6px rgba(24, 144, 255, 0.1) !important;
 }
 
+/* 返回按钮样式 */
+.back-button-container {
+  position: absolute;
+  top: 20px;
+  left: 20px;
+  z-index: 100;
+}
+
+/* 没有封面图时的返回按钮 */
+.no-cover-back {
+  position: fixed;
+  top: 20px;
+  left: 20px;
+  z-index: 1000;
+}
+
+.back-button {
+  background-color: rgba(255, 255, 255, 0.95);
+  border: 1px solid rgba(255, 255, 255, 0.8);
+  color: #409EFF;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.15);
+  transition: all 0.3s ease;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+}
+
+.back-button:hover {
+  background-color: #409EFF;
+  border-color: #409EFF;
+  transform: translateY(-2px) scale(1.05);
+  box-shadow: 0 6px 20px rgba(64, 158, 255, 0.3);
+  color: white;
+}
+
+.back-button .el-icon {
+  font-size: 18px;
+}
+
 /* 位置信息样式 */
 .location-info {
   display: flex;
@@ -2111,6 +2348,184 @@ onBeforeUnmount(() => {
   padding: 20px;
 }
 
+/* 轮播图容器样式 */
+.image-carousel-container,
+.video-carousel-container {
+  position: relative;
+  width: 100%;
+  max-width: 800px;
+  margin: 0 auto;
+}
+
+.image-carousel,
+.video-carousel {
+  position: relative;
+  width: 100%;
+  height: 400px;
+  border-radius: 12px;
+  overflow: hidden;
+  background: #f5f5f5;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+}
+
+.carousel-image {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: #fff;
+}
+
+.carousel-video {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: #000;
+}
+
+/* 轮播图箭头样式 */
+.carousel-arrow {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 40px;
+  height: 40px;
+  background: rgba(0, 0, 0, 0.6);
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  z-index: 10;
+  color: white;
+}
+
+.carousel-arrow:hover {
+  background: rgba(0, 0, 0, 0.8);
+  transform: translateY(-50%) scale(1.1);
+}
+
+.carousel-arrow-left {
+  left: 15px;
+}
+
+.carousel-arrow-right {
+  right: 15px;
+}
+
+.carousel-arrow .el-icon {
+  font-size: 18px;
+}
+
+/* 轮播图指示器样式 */
+.carousel-indicators {
+  position: absolute;
+  bottom: 15px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 8px;
+  z-index: 10;
+}
+
+.indicator {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.5);
+  cursor: pointer;
+  transition: all 0.3s ease;
+}
+
+.indicator.active {
+  background: #409EFF;
+  transform: scale(1.2);
+}
+
+.indicator:hover {
+  background: rgba(255, 255, 255, 0.8);
+  transform: scale(1.1);
+}
+
+/* 视频标签样式 */
+.video-label {
+  position: absolute;
+  top: 15px;
+  left: 15px;
+  background: rgba(0, 0, 0, 0.7);
+  color: white;
+  padding: 6px 12px;
+  border-radius: 15px;
+  font-size: 12px;
+  font-weight: 500;
+  z-index: 10;
+}
+
+/* 图片网格布局 */
+.images-grid {
+  display: grid;
+  gap: 15px;
+  perspective: 1000px;
+  padding: 5px;
+}
+
+/* 根据图片数量调整网格布局 */
+.images-grid:has(:nth-child(1):last-child) {
+  grid-template-columns: 1fr;
+}
+
+.images-grid:has(:nth-child(2):last-child) {
+  grid-template-columns: 1fr 1fr;
+}
+
+.images-grid:has(:nth-child(3):last-child) {
+  grid-template-columns: 2fr 1fr 1fr;
+}
+
+.images-grid:has(:nth-child(4):last-child) {
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: 1fr 1fr;
+}
+
+.images-grid:has(:nth-child(5):last-child) {
+  grid-template-columns: 2fr 1fr 1fr;
+  grid-template-rows: 1fr 1fr;
+}
+
+.images-grid:has(:nth-child(6):last-child) {
+  grid-template-columns: 1fr 1fr 1fr;
+  grid-template-rows: 1fr 1fr;
+}
+
+/* 第一张图片在多图布局中占据更大空间 */
+.images-grid:has(:nth-child(3):last-child) :first-child,
+.images-grid:has(:nth-child(5):last-child) :first-child {
+  grid-row: 1 / 3;
+}
+
+/* 视频网格布局 */
+.videos-grid {
+  display: grid;
+  gap: 20px;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+}
+
+.video-item {
+  position: relative;
+}
+
+.video-label {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  background: rgba(0, 0, 0, 0.7);
+  color: white;
+  padding: 5px 10px;
+  border-radius: 15px;
+  font-size: 12px;
+  font-weight: 500;
+}
+
 .images {
   display: flex;
   flex-wrap: wrap;
@@ -2121,8 +2536,8 @@ onBeforeUnmount(() => {
 
 .detail-image {
   width: 100%;
-  max-height: 550px;
-  object-fit: contain;
+  height: 250px;
+  object-fit: cover;
   border-radius: 10px;
   transition: all 0.4s cubic-bezier(0.165, 0.84, 0.44, 1);
   border: none;
@@ -2131,7 +2546,21 @@ onBeforeUnmount(() => {
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
   animation: fadeIn 0.8s ease-out;
   animation-fill-mode: both;
-  margin-bottom: 5px;
+  cursor: pointer;
+}
+
+/* 单张图片时使用不同的样式 */
+.images-grid:has(:nth-child(1):last-child) .detail-image {
+  height: 400px;
+  object-fit: contain;
+  max-height: 550px;
+}
+
+/* 第一张图片在多图布局中的特殊样式 */
+.images-grid:has(:nth-child(3):last-child) :first-child .detail-image,
+.images-grid:has(:nth-child(5):last-child) :first-child .detail-image {
+  height: 100%;
+  min-height: 300px;
 }
 
 /* 为多张图片添加交错动画效果 */
