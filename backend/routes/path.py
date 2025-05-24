@@ -48,7 +48,7 @@ def plan_path():
         if dest_id is None and not dest_ids:
             return jsonify({'error': 'Missing destination parameter'}), 400
 
-        # Get strategy (0: shortest distance, 1: shortest time, 2: rideable, 3: smart travel, 4: cycling shortest distance, 5: cycling shortest time)
+        # Get strategy (0: shortest distance, 1: shortest time, 2: rideable)
         strategy = data.get('strategy', 0)
 
         # Get algorithm (auto, held_karp, simulated_annealing, simple)
@@ -118,29 +118,23 @@ def get_edges():
 
 @path_bp.route('/spots', methods=['GET', 'POST'])
 def get_spots():
-    """
-    Get spots near a location using shortest path algorithm instead of Euclidean distance
-    """
     current_app.logger.info("spots API被调用")
     print("spots API被调用")
-    try:
-        # Handle both GET and POST methods
+    try: 
         if request.method == 'POST':
             data = request.get_json()
             if not data:
                 return jsonify({'error': 'No data provided'}), 400
-
-            # 支持通过地点名称或坐标查询
             location_name = data.get('location_name')
             start_vertex_id = data.get('start_vertex_id')
             x = data.get('x')
             y = data.get('y')
-            distance = data.get('distance', 1000)  # Default 1000 meters
+            distance = data.get('distance', 1000)   
             type_val = data.get('type')
             keyword = data.get('keyword')
             name = data.get('name')
-            limit = data.get('limit', 20)  # 默认返回20个结果
-            strategy = data.get('strategy', 0)  # 路径规划策略
+            limit = data.get('limit', 20)  
+            strategy = data.get('strategy', 0)  
             print(f"POST请求参数: location_name={location_name}, start_vertex_id={start_vertex_id}, x={x}, y={y}, distance={distance}, type={type_val}, keyword={keyword}, name={name}, limit={limit}, strategy={strategy}")
         else:
             location_name = request.args.get('location_name')
@@ -154,12 +148,8 @@ def get_spots():
             limit = request.args.get('limit', 20)
             strategy = request.args.get('strategy', 0)
             print(f"GET请求参数: location_name={location_name}, start_vertex_id={start_vertex_id}, x={x}, y={y}, distance={distance}, type={type_val}, keyword={keyword}, name={name}, limit={limit}, strategy={strategy}")
-
-        # 确定起始顶点
         start_vertex = None
-
         if start_vertex_id:
-            # 直接使用提供的顶点ID
             try:
                 start_vertex_id = int(start_vertex_id)
                 start_vertex = Vertex.query.get(start_vertex_id)
@@ -168,17 +158,14 @@ def get_spots():
             except ValueError:
                 return jsonify({'error': 'Invalid start_vertex_id format'}), 400
         elif location_name:
-            # 通过地点名称查找顶点
             start_vertex = Vertex.query.filter(Vertex.label.ilike(f'%{location_name}%')).first()
             if not start_vertex:
                 return jsonify({'error': f'Location "{location_name}" not found'}), 404
             start_vertex_id = start_vertex.vertex_id
         elif x and y:
-            # 通过坐标查找最近的顶点
             try:
                 x = int(x)
                 y = int(y)
-                # 找到距离最近的顶点作为起点
                 all_vertices = Vertex.query.all()
                 min_distance = float('inf')
                 for vertex in all_vertices:
@@ -203,11 +190,7 @@ def get_spots():
             return jsonify({'error': f'Invalid parameter format: {str(e)}'}), 400
 
         print(f"起始顶点: ID={start_vertex_id}, 名称={start_vertex.label}, 坐标=({start_vertex.x}, {start_vertex.y})")
-
-        # 查询候选顶点
         query = Vertex.query
-
-        # 类型过滤
         if type_val is not None:
             if isinstance(type_val, str) and type_val.isdigit():
                 type_val = int(type_val)
@@ -286,8 +269,6 @@ def get_spots():
                 continue
 
         print(f"距离过滤后剩余 {len(spots)} 个顶点")
-
-        # 按距离排序并限制结果数量
         spots.sort(key=lambda spot: spot['distance'])
         spots = spots[:limit]
 
@@ -326,7 +307,7 @@ def get_location_suggestions():
         traceback.print_exc()
         return jsonify({'error': str(e)}), 500
 
-@path_bp.route('/nearby-spots', methods=['POST'])
+@path_bp.route('/nearby-spots', methods=['POST'])#需要用这个
 def get_nearby_spots_by_path():
     """
     Get nearby spots using shortest path algorithm
@@ -549,6 +530,40 @@ def search_spots_by_name():
         print(f"处理请求时发生错误: {str(e)}")
         traceback.print_exc()
         return jsonify({'error': str(e)}), 500
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 @path_bp.route('/all-vertices', methods=['GET'])
 def get_all_vertices():
