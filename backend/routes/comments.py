@@ -86,7 +86,7 @@ def get_article_comments(article_id):
                 'content': comment.content,
                 'createTime': comment.created_at.isoformat()
             })
-
+        
         return success({'comments': formatted_comments}, 'Comments retrieved successfully')
 
     except Exception as e:

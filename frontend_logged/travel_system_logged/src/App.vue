@@ -421,28 +421,20 @@ const saveAvatar = async () => {
       // 1. 将Base64转换为Blob/File对象
       const base64Response = await fetch(avatarPreview.value);
       const blob = await base64Response.blob();
-      const file = new File([blob], "avatar.jpg", { type: blob.type });
-
-      // 2. 获取用户ID
-      let userId = null;
-
-      // 优先从Vuex获取
+      const file = new File([blob], "avatar.jpg", { type: blob.type }); 
+      let userId = null; 
       if (store.getters.isAuthenticated && store.getters.currentUser) {
         userId = store.getters.currentUser.user_id || store.getters.currentUser.id;
-      }
-
-      // 如果Vuex中没有，尝试从localStorage获取
+      } 
       if (!userId) {
         const currentUser = JSON.parse(localStorage.getItem('currentUser') || '{}');
         userId = currentUser.user_id || currentUser.id;
-      }
-
+      } 
       if (!userId) {
         ElMessage.error('无法获取用户ID，请重新登录');
         return;
       }
-
-      // 3. 创建FormData并调用API
+ 
       const formData = new FormData();
       formData.append('user_id', userId);
       formData.append('avatar', file);
@@ -468,8 +460,7 @@ const saveAvatar = async () => {
           localStorage.setItem('currentUser', JSON.stringify(currentUser));
           console.log('App.vue - 已更新localStorage中的头像');
         }
-
-        // 6. 触发全局事件，通知其他组件更新头像
+ 
         window.dispatchEvent(new CustomEvent('user-avatar-updated', {
           detail: { avatar: newAvatarPath }
         }));
