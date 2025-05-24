@@ -281,7 +281,7 @@ import { article as articleApi, location as locationApi } from '@/api/articles'
 import axios from 'axios'
 import DiaryCard from '@/components/DiaryCard.vue'
 import defaultAvatar from '@/assets/belog.jpg'
- 
+
 
 const router = useRouter()
 const uploadKey = ref(Date.now())
@@ -735,7 +735,7 @@ const tagOptions = [
 
 // 图片上传处理
 const handleImageUpload = (file) => {
-    
+
   // 检查文件类型
   const isImage = file.raw.type.startsWith('image/')
   if (!isImage) {
@@ -765,11 +765,11 @@ const previewUrl = URL.createObjectURL(file.raw)
   // reader.readAsDataURL(file.raw)
   return false // 阻止自动上传
 }
- 
+
 const handleImageRemove = (file) => {
   // 从 uploadFileList 移除
   uploadFileList.value = uploadFileList.value.filter(f => f.uid !== file.uid)
-  
+
   // 从 newDiary.images 移除对应的原始文件
   newDiary.images = newDiary.images.filter(
     rawFile => rawFile.uid !== file.uid
@@ -779,15 +779,15 @@ const handleImageRemove = (file) => {
   URL.revokeObjectURL(file.url)
    uploadKey.value = Date.now()
 }
- 
- 
+
+
 const formatRatingScore = (value) => {
   // 确保值是数字
   const numValue = parseFloat(value);
   if (isNaN(numValue)) return '0.0';
- 
+
   return parseFloat(numValue.toFixed(1)).toFixed(1);
-}; 
+};
 const getFullImageUrl = (url) => {
   if (!url) return require('@/assets/belog.jpg'); // 使用已有的图片作为替代
 
@@ -1018,7 +1018,7 @@ const handlePostSubmit = () => {
       const imageUrls = []
 if (newDiary.images.length > 0) {
   const token = localStorage.getItem('token') || localStorage.getItem('authToken')
-  
+
   // 直接遍历 File 对象
   for (const [index, file] of newDiary.images.entries()) {
     try {
@@ -1860,7 +1860,8 @@ const handleViewClick = async (diary) => {
   try {
     console.log('点击阅读全文，日记ID:', diary.id);
 
-    // 增加浏览量
+    // 只在前端更新显示的浏览量，不调用API
+    // 阅读量的增加将在详情页面进行，避免重复增加
     diary.views += 1;
     if (diary.popularity !== undefined) {
       diary.popularity += 1;
@@ -1869,16 +1870,8 @@ const handleViewClick = async (diary) => {
     // 更新热度
     updateHeat(diary);
 
-    // 调用API更新文章人气
-    try {
-      const response = await articleApi.updateArticlePopularity(diary.id);
-      console.log('更新人气响应:', response);
-    } catch (apiError) {
-      console.error('API调用失败:', apiError);
-    }
-
-    // 跳转到详情页，添加来源参数
-    const detailPath = `/diary/detail/${diary.id}?from=diary-community`;
+    // 跳转到详情页，添加来源参数，告诉详情页这是从社区页面跳转的
+    const detailPath = `/diary/detail/${diary.id}?from=diary-community&increment_popularity=true`;
     console.log('跳转到:', detailPath);
     router.push(detailPath);
   } catch (error) {
@@ -1886,7 +1879,7 @@ const handleViewClick = async (diary) => {
 
     // 尝试直接跳转
     try {
-      router.push(`/diary/detail/${diary.id}?from=diary-community`);
+      router.push(`/diary/detail/${diary.id}?from=diary-community&increment_popularity=true`);
     } catch (routerError) {
       console.error('路由跳转失败:', routerError);
       ElMessage.error('无法跳转到详情页，请稍后再试');

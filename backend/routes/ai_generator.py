@@ -6,6 +6,8 @@ import os
 from utils.response import success, error
 from models.location import Location
 from models.article import Article
+# from services.diary_animation_service import DiaryAnimationService  # 需要安装cv2等库
+from services.simple_diary_animation_service import SimpleDiaryAnimationService
 
 ai_bp = Blueprint('ai', __name__)
 
@@ -664,6 +666,342 @@ def generate_travel_tips():
         import traceback
         traceback.print_exc()
         return error(f'Error generating travel tips: {str(e)}')
+
+@ai_bp.route('/generate_diary_animation', methods=['POST'])
+def generate_diary_animation():
+    """
+    基于日记内容生成旅游动画
+    利用用户的旅游日记中的图片、视频、文本内容生成个性化动画
+    """
+    try:
+        data = request.get_json()
+
+        if not data:
+            return error('No data provided')
+
+        article_id = data.get('article_id')
+        style = data.get('style', 'cinematic')  # cinematic, slideshow, storytelling
+
+        if not article_id:
+            return error('No article_id provided')
+
+        # 验证文章是否存在
+        article = Article.query.get(article_id)
+        if not article:
+            return error('Article not found')
+
+        # 验证动画风格
+        valid_styles = ['cinematic', 'slideshow', 'storytelling']
+        if style not in valid_styles:
+            return error(f'Invalid style. Valid styles: {", ".join(valid_styles)}')
+
+        try:
+            # 使用简化版动画生成服务（完整版需要安装cv2等库）
+            simple_service = SimpleDiaryAnimationService()
+            animation_config = simple_service.generate_diary_animation_config(article_id, style)
+
+            if animation_config:
+                return success({
+                    'animation_config': animation_config,
+                    'preview_url': animation_config.get('preview_url'),
+                    'article_id': article_id,
+                    'style': style,
+                    'message': 'Diary animation config generated successfully',
+                    'note': 'This generates animation configuration. For actual video file, install video processing libraries.'
+                }, 'Diary animation config generated successfully')
+            else:
+                return error('Failed to generate diary animation config')
+
+        except Exception as e:
+            print(f"Diary animation generation failed: {str(e)}")
+            # 回退到简单的动画描述生成
+            return generate_fallback_diary_animation(article, style)
+
+    except Exception as e:
+        import traceback
+        traceback.print_exc()
+        return error(f'Error generating diary animation: {str(e)}')
+
+@ai_bp.route('/generate_diary_storyboard', methods=['POST'])
+def generate_diary_storyboard():
+    """
+    基于日记内容生成动画故事板
+    为用户提供动画预览和编辑建议
+    """
+    try:
+        data = request.get_json()
+
+        if not data:
+            return error('No data provided')
+
+        article_id = data.get('article_id')
+        style = data.get('style', 'cinematic')
+
+        if not article_id:
+            return error('No article_id provided')
+
+        # 验证文章是否存在
+        article = Article.query.get(article_id)
+        if not article:
+            return error('Article not found')
+
+        try:
+            # 使用简化版动画生成服务生成故事板
+            simple_service = SimpleDiaryAnimationService()
+
+            # 提取文章内容
+            content_data = simple_service._extract_article_content(article)
+            if not content_data:
+                return error('Failed to extract article content')
+
+            # 生成动画脚本
+            animation_script = simple_service._generate_animation_script(content_data, style)
+
+            return success({
+                'storyboard': animation_script,
+                'content_summary': {
+                    'title': content_data['title'],
+                    'location': content_data['location'],
+                    'images_count': len(content_data['images']),
+                    'videos_count': len(content_data['videos']),
+                    'content_length': len(content_data['content'])
+                },
+                'article_id': article_id,
+                'style': style
+            }, 'Diary storyboard generated successfully')
+
+        except Exception as e:
+            print(f"Storyboard generation failed: {str(e)}")
+            return error(f'Failed to generate storyboard: {str(e)}')
+
+    except Exception as e:
+        import traceback
+        traceback.print_exc()
+        return error(f'Error generating diary storyboard: {str(e)}')
+
+def generate_fallback_diary_animation(article: Article, style: str):
+    """
+    生成回退的日记动画描述（当真正的动画生成失败时）
+    """
+    try:
+        # 解压文章内容
+        content = article.content
+        if article.huffman_codes:
+            from services.article_service import ArticleService
+            service = ArticleService()
+            huffman_codes = json.loads(article.huffman_codes)
+            content = service.decompress_text(article.content, huffman_codes)
+
+        if isinstance(content, bytes):
+            content = content.decode('utf-8')
+
+        # 收集媒体信息
+        images = []
+        for i in range(1, 7):
+            if i == 1:
+                url = article.image_url
+            else:
+                url = getattr(article, f'image_url_{i}', None)
+            if url:
+                images.append(url)
+
+        videos = []
+        for i in range(1, 4):
+            if i == 1:
+                url = article.video_url
+            else:
+                url = getattr(article, f'video_url_{i}', None)
+            if url:
+                videos.append(url)
+
+        # 生成动画描述
+        animation_description = f"""
+        基于您的旅游日记《{article.title}》生成的{style}风格动画描述：
+
+        📍 地点：{article.location or '未指定'}
+        🖼️ 图片数量：{len(images)}个
+        🎥 视频数量：{len(videos)}个
+        📝 内容长度：{len(content)}字符
+
+        动画构成：
+        1. 开场：标题"{article.title}"淡入效果
+        2. 地点介绍：显示地点信息
+        3. 图片展示：{len(images)}张图片依次展示，每张4秒
+        4. 视频片段：{len(videos)}个视频片段穿插其中
+        5. 文字叙述：基于日记内容的关键句子
+        6. 结尾：感谢观看的文字
+
+        建议配乐：根据{style}风格选择合适的背景音乐
+        总时长：约{(len(images) * 4 + len(videos) * 5 + 10)}秒
+
+        注意：这是动画描述，实际动画生成需要视频处理服务支持。
+        """
+
+        return success({
+            'animation_description': animation_description,
+            'article_id': article.article_id,
+            'style': style,
+            'media_summary': {
+                'images': images,
+                'videos': videos,
+                'images_count': len(images),
+                'videos_count': len(videos)
+            },
+            'note': 'This is a fallback description. Actual video generation requires additional video processing services.'
+        }, 'Diary animation description generated successfully (fallback method)')
+
+    except Exception as e:
+        return error(f'Error generating fallback diary animation: {str(e)}')
+
+@ai_bp.route('/generate_simple_diary_animation', methods=['POST'])
+def generate_simple_diary_animation():
+    """
+    生成简化版日记动画配置
+    不依赖复杂的视频处理库，生成可在前端播放的动画配置
+    """
+    try:
+        data = request.get_json()
+
+        if not data:
+            return error('No data provided')
+
+        article_id = data.get('article_id')
+        style = data.get('style', 'cinematic')
+
+        if not article_id:
+            return error('No article_id provided')
+
+        # 验证文章是否存在
+        article = Article.query.get(article_id)
+        if not article:
+            return error('Article not found')
+
+        # 验证动画风格
+        valid_styles = ['cinematic', 'slideshow', 'storytelling']
+        if style not in valid_styles:
+            return error(f'Invalid style. Valid styles: {", ".join(valid_styles)}')
+
+        try:
+            # 使用简化版动画生成服务
+            simple_service = SimpleDiaryAnimationService()
+            animation_config = simple_service.generate_diary_animation_config(article_id, style)
+
+            if animation_config:
+                return success({
+                    'animation_config': animation_config,
+                    'preview_available': True,
+                    'message': 'Simple diary animation config generated successfully'
+                }, 'Simple diary animation config generated successfully')
+            else:
+                return error('Failed to generate simple diary animation config')
+
+        except Exception as e:
+            print(f"Simple diary animation generation failed: {str(e)}")
+            return error(f'Failed to generate simple diary animation: {str(e)}')
+
+    except Exception as e:
+        import traceback
+        traceback.print_exc()
+        return error(f'Error generating simple diary animation: {str(e)}')
+
+@ai_bp.route('/preview_diary_animation', methods=['GET'])
+def preview_diary_animation():
+    """
+    生成日记动画的HTML预览页面
+    """
+    try:
+        article_id = request.args.get('article_id')
+        style = request.args.get('style', 'cinematic')
+
+        if not article_id:
+            return error('No article_id provided')
+
+        try:
+            article_id = int(article_id)
+        except ValueError:
+            return error('Invalid article_id format')
+
+        # 验证文章是否存在
+        article = Article.query.get(article_id)
+        if not article:
+            return error('Article not found')
+
+        try:
+            # 生成HTML预览
+            simple_service = SimpleDiaryAnimationService()
+            preview_url = simple_service.generate_html_preview(article_id, style)
+
+            if preview_url:
+                # 重定向到预览页面
+                from flask import redirect
+                return redirect(preview_url)
+            else:
+                return error('Failed to generate preview')
+
+        except Exception as e:
+            print(f"Preview generation failed: {str(e)}")
+            return error(f'Failed to generate preview: {str(e)}')
+
+    except Exception as e:
+        import traceback
+        traceback.print_exc()
+        return error(f'Error generating preview: {str(e)}')
+
+@ai_bp.route('/diary_animation_info', methods=['GET'])
+def get_diary_animation_info():
+    """
+    获取日记动画生成的相关信息
+    """
+    try:
+        article_id = request.args.get('article_id')
+
+        if not article_id:
+            return error('No article_id provided')
+
+        try:
+            article_id = int(article_id)
+        except ValueError:
+            return error('Invalid article_id format')
+
+        # 验证文章是否存在
+        article = Article.query.get(article_id)
+        if not article:
+            return error('Article not found')
+
+        # 分析文章内容
+        simple_service = SimpleDiaryAnimationService()
+        content_data = simple_service._extract_article_content(article)
+
+        if not content_data:
+            return error('Failed to extract article content')
+
+        # 返回分析结果
+        return success({
+            'article_info': {
+                'article_id': article_id,
+                'title': content_data['title'],
+                'location': content_data['location'],
+                'content_length': len(content_data['content']),
+                'created_at': content_data['created_at'].isoformat() if content_data['created_at'] else None
+            },
+            'media_analysis': {
+                'images_count': len(content_data['images']),
+                'videos_count': len(content_data['videos']),
+                'images': content_data['images'],
+                'videos': content_data['videos']
+            },
+            'animation_potential': {
+                'can_generate': len(content_data['images']) > 0 or len(content_data['videos']) > 0,
+                'estimated_duration': len(content_data['images']) * 4 + len(content_data['videos']) * 6 + 10,
+                'recommended_style': 'cinematic' if len(content_data['images']) >= 3 else 'slideshow'
+            },
+            'available_styles': ['cinematic', 'slideshow', 'storytelling']
+        }, 'Diary animation info retrieved successfully')
+
+    except Exception as e:
+        import traceback
+        traceback.print_exc()
+        return error(f'Error getting diary animation info: {str(e)}')
 
 def generate_local_description(location, location_type, style, focus):
     """

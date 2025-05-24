@@ -387,19 +387,19 @@ import { ArrowLeft, View, ChatDotRound, Collection, StarFilled, PictureFilled, T
 import axios from 'axios';
 import { getCurrentUser } from '@/api/auth';
 import { article as articleApi } from '@/api/articles';
-// 组件挂载时获取数据
-onMounted(() => { 
-  window.scrollTo(0, 0); 
-  fetchDiaryDetail(true);
-  fetchCurrentUser(); 
-  watch(() => route.params.id, (newId, oldId) => {
-    if (newId !== oldId) {
-      window.scrollTo(0, 0);
-      fetchDiaryDetail(true);
-      loadUserRatingFromStorage();
-    }
-  });
-});
+// 这段代码已被下面的onMounted替换，保留作为备份
+// onMounted(() => {
+//   window.scrollTo(0, 0);
+//   fetchDiaryDetail(true);
+//   fetchCurrentUser();
+//   watch(() => route.params.id, (newId, oldId) => {
+//     if (newId !== oldId) {
+//       window.scrollTo(0, 0);
+//       fetchDiaryDetail(true);
+//       loadUserRatingFromStorage();
+//     }
+//   });
+// });
 
 // 组件卸载前不增加浏览量
 onBeforeUnmount(() => {
@@ -424,7 +424,7 @@ const userRating = ref(0);
 // 轮播图状态
 const currentImageIndex = ref(0);
 const currentVideoIndex = ref(0);
- 
+
 // 日记数据
 const diary = ref({
   article_id: 0,
@@ -596,8 +596,8 @@ const getAvatarUrl = (avatar) => {
   if (!avatar || avatar === '' || avatar === null || avatar === undefined) {
     // 如果没有头像，返回服务器上的默认头像
     return backendBaseUrl + '/uploads/avatars/default_avatar.jpg';
-  } 
-  if (typeof avatar === 'string') { 
+  }
+  if (typeof avatar === 'string') {
     if (avatar === 'default_avatar.jpg') {
       return backendBaseUrl + '/uploads/avatars/default_avatar.jpg';
     }
@@ -605,19 +605,19 @@ const getAvatarUrl = (avatar) => {
     // 如果是相对路径，添加服务器基础URL
     if (avatar.startsWith('/uploads/')) {
       return backendBaseUrl + avatar;
-    } 
+    }
     if (
       avatar.startsWith('http://') ||
       avatar.startsWith('https://') ||
       avatar.startsWith('data:')
     ) {
       return avatar;
-    } 
+    }
     if (!avatar.startsWith('/')) {
       return backendBaseUrl + '/' + avatar;
     }
     return backendBaseUrl + avatar;
-  } 
+  }
   return backendBaseUrl + '/uploads/avatars/default_avatar.jpg';
 };
 
@@ -627,7 +627,7 @@ const goBack = () => {
 };
 
 // 获取日记详情
-const fetchDiaryDetail = async (incrementPopularity = true) => {
+const fetchDiaryDetail = async (incrementPopularity = false) => {
   loading.value = true;
   error.value = false;
 
@@ -738,7 +738,7 @@ const fetchArticleComments = async () => {
       const comments = response.data.data || [];
       // 打印原始评论数据，帮助调试
       console.log( response.data.data )
-      console.log('原始评论数据:', JSON.stringify(comments)); 
+      console.log('原始评论数据:', JSON.stringify(comments));
       // 确保comments是数组
       if (Array.isArray(comments)) {
         diary.value.comments = comments.map(comment => ({
@@ -1718,8 +1718,16 @@ onMounted(() => {
   // 滚动到页面顶部
   window.scrollTo(0, 0);
 
-  // 首次加载时增加浏览量
-  fetchDiaryDetail(true);
+  // 检查URL参数，决定是否增加浏览量
+  const incrementPopularity = route.query.increment_popularity === 'true';
+  const fromDiaryCommunity = route.query.from === 'diary-community';
+
+  // 只有从日记社区页面跳转过来时才增加浏览量，避免重复增加
+  const shouldIncrementPopularity = fromDiaryCommunity && incrementPopularity;
+
+  console.log('页面初始化 - 来源:', route.query.from, '是否增加浏览量:', shouldIncrementPopularity);
+
+  fetchDiaryDetail(shouldIncrementPopularity);
   fetchCurrentUser();
 
   // 监听路由变化，确保在文章ID变化时重新加载数据
@@ -1727,8 +1735,15 @@ onMounted(() => {
     if (newId !== oldId) {
       // 滚动到页面顶部
       window.scrollTo(0, 0);
-      // 路由变化时增加浏览量
-      fetchDiaryDetail(true);
+
+      // 路由变化时检查是否需要增加浏览量
+      const newIncrementPopularity = route.query.increment_popularity === 'true';
+      const newFromDiaryCommunity = route.query.from === 'diary-community';
+      const newShouldIncrementPopularity = newFromDiaryCommunity && newIncrementPopularity;
+
+      console.log('路由变化 - 来源:', route.query.from, '是否增加浏览量:', newShouldIncrementPopularity);
+
+      fetchDiaryDetail(newShouldIncrementPopularity);
       loadUserRatingFromStorage();
     }
   });

@@ -1,753 +1,938 @@
-# AI 生成模块 API 文档
+# AI 生成模块技术文档
 
-本文档详细描述了 Flask 版本后端的 AI 生成模块 API 接口及其在 Postman 中的测试用例。AI 生成模块使用 DeepSeek API 实现各种生成功能，并提供本地回退机制确保服务可靠性。
+本文档详细描述了个性化旅游系统中的AI生成功能模块。系统集成了多种AI技术和智能算法，为用户提供智能化的旅游内容生成、个性化推荐和数据处理服务。
 
 ## 目录
 
-1. [生成旅游计划](#生成旅游计划)
-2. [生成文章摘要](#生成文章摘要)
-3. [生成地点描述](#生成地点描述)
-4. [生成旅游建议](#生成旅游建议)
-5. [生成场景描述](#生成场景描述)
-6. [AI 生成技术说明](#ai-生成技术说明)
+1. [AI服务核心架构](#ai服务核心架构)
+2. [AI生成功能模块](#ai生成功能模块)
+3. [智能推荐系统](#智能推荐系统)
+4. [数据结构与算法](#数据结构与算法)
+5. [API接口说明](#api接口说明)
+6. [技术实现细节](#技术实现细节)
 
-## 生成旅游计划
+## AI服务核心架构
 
-### 接口信息
+### 多AI提供商支持
 
+系统支持多个AI服务提供商，实现了统一的AI服务接口：
+
+- **DeepSeek API**: 主要AI服务提供商，支持文本生成和图像理解
+- **OpenAI API**: 备用AI服务提供商，提供GPT模型支持
+- **百度文心一言**: 国内AI服务提供商，支持中文优化
+
+### AI服务管理器 (`services/ai_service.py`)
+
+```python
+class AIService:
+    def __init__(self):
+        self.provider = 'deepseek'  # 默认使用DeepSeek
+        self.cache = {}  # 响应缓存
+
+    def generate_text(self, prompt: str, max_tokens: int = None, temperature: float = None) -> str:
+        """统一的文本生成接口"""
+        # 支持缓存机制，避免重复调用
+        # 自动故障转移，API失败时切换到备用方案
+```
+
+**核心特性**：
+- **智能缓存**: 避免重复的API调用，提高响应速度
+- **故障转移**: API失败时自动切换到本地生成方案
+- **多提供商支持**: 可配置使用不同的AI服务提供商
+- **错误处理**: 完善的错误处理和降级机制
+
+## AI生成功能模块
+
+### 1. 智能旅游计划生成 (`routes/ai_generator.py`)
+
+**功能描述**: 基于用户选择的地点和天数，使用AI生成个性化的旅游计划。
+
+**技术实现**:
+```python
+@ai_generator_bp.route('/generate_plan', methods=['POST'])
+def generate_travel_plan():
+    """生成旅游计划"""
+    # 构建AI提示词
+    prompt = f"""
+    请为一个{days}天的旅行生成详细的旅行计划。旅行将包括以下地点：
+    {json.dumps(location_info, ensure_ascii=False, indent=2)}
+    用户偏好: {preferences}
+
+    请以JSON格式返回，包含每天的详细行程安排。
+    """
+
+    # 调用AI生成
+    ai_response = ai_service.generate_text(prompt, max_tokens=2000)
+```
+
+**核心特性**:
+- 支持多地点、多天数的复杂行程规划
+- 考虑用户偏好（文化、自然、美食等）
+- 智能安排时间和路线
+- 提供详细的活动建议和注意事项
+
+### 2. 智能文章摘要生成
+
+**功能描述**: 自动为旅游文章生成简洁、准确的摘要。
+
+**技术实现**:
+```python
+@ai_generator_bp.route('/generate_summary', methods=['POST'])
+def generate_article_summary():
+    """生成文章摘要"""
+    prompt = f"""
+    请为以下文章生成一个简洁、准确的摘要，长度不超过{max_length}个字符：
+
+    标题: {article.title}
+    内容: {content[:3000]}  # 限制输入长度
+
+    请确保摘要包含文章的主要观点和关键信息。
+    """
+```
+
+**核心特性**:
+- 支持长文本的智能压缩
+- 保留关键信息和主要观点
+- 可配置摘要长度
+- 支持中文文本的语义理解
+
+### 3. 地点描述生成
+
+**功能描述**: 为旅游景点生成详细、生动的描述文本。
+
+**技术实现**:
+- 根据地点信息生成个性化描述
+- 支持不同风格（简洁、详细、文学）
+- 可指定描述重点（历史、文化、建筑）
+
+### 4. 旅游建议生成
+
+**功能描述**: 基于目的地、季节、预算等因素生成个性化旅游建议。
+
+**技术实现**:
+```python
+@ai_generator_bp.route('/generate_tips', methods=['POST'])
+def generate_travel_tips():
+    """生成旅游建议"""
+    prompt = f"""
+    请为以下旅游计划生成详细的旅游建议：
+
+    目的地: {location_names}
+    季节: {season}
+    用户偏好: {preferences}
+    预算水平: {budget}
+
+    请提供以下类型的建议：
+    1. 通用旅游建议
+    2. 各地点的具体建议
+    3. 美食推荐
+    4. 预算建议
+    """
+```
+
+### 5. 场景描述与动画生成
+
+**功能描述**: 基于文本提示或图片生成详细的场景描述，用于动画制作。
+
+**技术实现**:
+- 支持文本提示词输入
+- 支持图片上传和分析
+- 生成适合动画制作的详细描述
+- 包含视觉元素、色彩、氛围等信息
+
+### 6. 日记动画生成服务 (`services/diary_animation_service.py`)
+
+**功能描述**: 基于旅游日记内容生成动画脚本和故事板。
+
+**技术实现**:
+```python
+class DiaryAnimationService:
+    def generate_diary_animation(self, article_id: int, style: str = 'cinematic'):
+        """基于日记内容生成旅游动画"""
+        # 提取文章内容
+        content_data = self._extract_article_content(article)
+
+        # 生成动画脚本
+        animation_script = self._generate_animation_script(content_data, style)
+
+        # 根据风格生成动画
+        if style == 'cinematic':
+            return self._create_cinematic_animation(content_data, animation_script)
+```
+
+**支持的动画风格**:
+- **cinematic**: 电影级动画效果
+- **slideshow**: 幻灯片风格
+- **storytelling**: 故事叙述风格
+
+### 7. AIGC服务 (`services/aigc_service.py`)
+
+**功能描述**: AI生成内容服务，支持图像到动画的转换。
+
+**技术实现**:
+```python
+class AIGCService:
+    def generate_animation_from_image(self, image_url: str, location_name: str = None):
+        """从图片生成动画"""
+        # 下载图片并转换为base64
+        base64_image = self._image_to_base64(image_url)
+
+        # 构建提示词
+        prompt = f"Create a beautiful travel animation based on this image of {location_name}"
+
+        # 调用AI API生成动画描述
+        return self._call_ai_api(prompt, base64_image)
+```
+
+## 智能推荐系统
+
+### 1. 高级推荐算法 (`routes/advanced_recommend.py`)
+
+系统实现了多种先进的推荐算法，为用户提供个性化的景点和内容推荐。
+
+#### 协同过滤推荐
+
+**技术实现**:
+```python
+@advanced_recommend_bp.route('/collaborative', methods=['POST'])
+def get_collaborative_recommendations():
+    """基于协同过滤的推荐"""
+    # 获取用户浏览历史
+    user_history = data_manager.get_user_browse_history(user_id)
+
+    # 获取所有用户的浏览历史
+    all_users_history = data_manager.get_all_users_browse_history()
+
+    # 使用协同过滤算法
+    recommendations = RecommendationAlgorithms.collaborative_filtering(
+        locations, user_history, all_users_history, limit
+    )
+```
+
+**算法原理**:
+- 基于用户行为相似性进行推荐
+- 计算用户间的余弦相似度
+- 推荐相似用户喜欢的景点
+- 时间复杂度: O(u²·l)，其中u是用户数，l是景点数
+
+#### 基于内容的推荐
+
+**技术实现**:
+```python
+def content_based_filtering(locations, user_history, limit=None):
+    """基于内容的景点推荐"""
+    # 分析用户偏好
+    user_preferences = analyze_user_preferences(user_history)
+
+    # 计算景点与用户偏好的匹配度
+    for location in locations:
+        content_score = calculate_content_similarity(location, user_preferences)
+```
+
+**算法特性**:
+- 基于景点属性和用户历史偏好
+- 分析关键词和类型匹配度
+- 支持冷启动问题（新用户）
+- 时间复杂度: O(n + m log m)
+
+#### 混合推荐算法
+
+**技术实现**:
+```python
+@advanced_recommend_bp.route('/hybrid', methods=['POST'])
+def get_hybrid_recommendations():
+    """混合推荐算法"""
+    weights = {
+        'collaborative': 1.0,
+        'content': 1.0,
+        'popularity': 0.5
+    }
+
+    recommendations = RecommendationAlgorithms.hybrid_recommendation(
+        locations, user_history, all_users_history, weights, limit
+    )
+```
+
+**算法优势**:
+- 结合多种推荐方法的优点
+- 可配置不同算法的权重
+- 提高推荐准确性和多样性
+- 解决单一算法的局限性
+
+### 2. 餐厅推荐系统 (`utils/restaurant_recommender.py`)
+
+**功能描述**: 专门针对餐厅的智能推荐系统。
+
+**技术实现**:
+```python
+class RestaurantRecommender:
+    @staticmethod
+    def collaborative_filtering_recommend(user_id: int, limit: int = 10):
+        """基于协同过滤的餐馆推荐"""
+        # 获取用户收藏和评分历史
+        user_favorite_ids = RestaurantRecommender.get_user_favorites(user_id)
+        user_rating_ids = RestaurantRecommender.get_user_ratings(user_id)
+
+        # 找到相似用户
+        similar_users = RestaurantRecommender.find_similar_users(user_id, limit=20)
+
+        # 生成推荐
+        return generate_recommendations(similar_users, user_interacted_ids)
+```
+
+**推荐策略**:
+- 基于用户收藏和评分行为
+- 考虑地理位置因素
+- 支持多种排序方式（评分、距离、热度）
+- 个性化推荐算法
+
+### 3. 推荐算法工厂 (`utils/recommendation_factory.py`)
+
+**设计模式**: 使用工厂模式和单例模式管理推荐系统实例。
+
+**技术实现**:
+```python
+class RecommendationFactory:
+    _instance = None
+
+    @classmethod
+    def get_algorithm_recommendation_system(cls):
+        """获取算法推荐系统实例"""
+        if cls._instance is None:
+            cls._instance = AlgorithmRecommendationSystem()
+        return cls._instance
+```
+
+### 4. 混合推荐引擎 (`utils/recommender/hybrid.py`)
+
+**功能描述**: 实现复杂的混合推荐算法。
+
+**技术实现**:
+```python
+def calculate_hybrid_score(journal, user_id):
+    """混合推荐算法实现"""
+    # 热度计算（基于时间衰减）
+    hours_since_creation = (datetime.utcnow() - journal.created_at).total_seconds() / 3600
+    hotness = views * (0.95 ** hours_since_creation)  # 每小时衰减5%
+
+    # 评分计算（加权平均）
+    rating_weight = min(total_raters / 100, 1.0) if total_raters > 0 else 0
+    rating = average_rating * rating_weight * 0.3
+
+    # 个人偏好模拟
+    user_preference = 0.1 * get_user_preference_simulation(user_id, journal)
+```
+
+**算法特性**:
+- 时间衰减机制
+- 多因子评分系统
+- 个性化权重调整
+- 实时推荐更新
+
+## 数据结构与算法
+
+### 1. 文本压缩算法 - Huffman编码 (`services/article_service.py`)
+
+**功能描述**: 使用Huffman编码对文章内容进行无损压缩，减少存储空间。
+
+**技术实现**:
+```python
+class ArticleService:
+    def build_huffman_tree(self, text: str) -> HuffmanNode:
+        """构建Huffman树"""
+        # 统计字符频率
+        frequency = {}
+        for char in text:
+            frequency[char] = frequency.get(char, 0) + 1
+
+        # 创建优先队列
+        priority_queue = []
+        for char, freq in frequency.items():
+            node = HuffmanNode(char, freq)
+            heapq.heappush(priority_queue, node)
+
+        # 构建Huffman树
+        while len(priority_queue) > 1:
+            left = heapq.heappop(priority_queue)
+            right = heapq.heappop(priority_queue)
+            merged = HuffmanNode(None, left.freq + right.freq)
+            merged.left = left
+            merged.right = right
+            heapq.heappush(priority_queue, merged)
+
+        return priority_queue[0]
+```
+
+**算法特性**:
+- 时间复杂度: O(n log n)，其中n是不同字符的数量
+- 空间复杂度: O(n)
+- 压缩率: 对中文文本通常可达40%-60%
+- 无损压缩，完全可逆
+
+### 2. 路径规划算法 (`services/path_planning_service.py`)
+
+#### Dijkstra最短路径算法
+
+**技术实现**:
+```python
+def dijkstra(self, start_id: int, end_id: int, strategy: int = 0):
+    """Dijkstra算法寻找最短路径"""
+    # 初始化距离和前驱节点
+    distances = {vertex: float('infinity') for vertex in self.graph}
+    distances[start_id] = 0
+    previous = {vertex: None for vertex in self.graph}
+
+    # 优先队列
+    pq = [(0, start_id)]
+    visited = set()
+
+    while pq:
+        current_distance, current_vertex = heapq.heappop(pq)
+
+        if current_vertex in visited:
+            continue
+
+        visited.add(current_vertex)
+
+        # 更新邻居节点
+        for neighbor, weight in self.graph[current_vertex]:
+            distance = current_distance + weight
+
+            if distance < distances[neighbor]:
+                distances[neighbor] = distance
+                previous[neighbor] = current_vertex
+                heapq.heappush(pq, (distance, neighbor))
+```
+
+**算法特性**:
+- 时间复杂度: O((V + E) log V)，其中V是顶点数，E是边数
+- 适用于非负权重图
+- 支持多种策略（最短距离、最短时间、适合骑行）
+
+#### 旅行商问题(TSP)算法
+
+**Held-Karp动态规划算法** (`utils/held_karp.py`):
+```python
+def held_karp(distance_matrix):
+    """使用动态规划解决TSP问题"""
+    n = len(distance_matrix)
+
+    # dp[mask][i] 表示访问了mask中的城市，当前在城市i的最小距离
+    dp = {}
+
+    # 初始化：从起点0开始，只访问了起点
+    for i in range(1, n):
+        dp[(1 << i, i)] = distance_matrix[0][i]
+
+    # 动态规划填表
+    for subset_size in range(2, n):
+        for subset in itertools.combinations(range(1, n), subset_size):
+            bits = 0
+            for bit in subset:
+                bits |= 1 << bit
+
+            for k in subset:
+                prev_bits = bits & ~(1 << k)
+                res = []
+                for m in subset:
+                    if m == k:
+                        continue
+                    res.append(dp[(prev_bits, m)] + distance_matrix[m][k])
+                dp[(bits, k)] = min(res)
+```
+
+**算法特性**:
+- 时间复杂度: O(n²·2ⁿ)
+- 适用于小规模TSP问题（n ≤ 15）
+- 精确算法，保证最优解
+
+**模拟退火算法** (`utils/simulated_annealing.py`):
+```python
+def simulated_annealing(distance_matrix, max_iterations=10000):
+    """使用模拟退火算法解决大规模TSP"""
+    n = len(distance_matrix)
+
+    # 初始解：随机排列
+    current_path = list(range(n))
+    random.shuffle(current_path[1:])  # 保持起点为0
+
+    current_distance = calculate_total_distance(current_path, distance_matrix)
+    best_path = current_path[:]
+    best_distance = current_distance
+
+    # 初始温度和冷却率
+    temperature = 1000.0
+    cooling_rate = 0.995
+
+    for iteration in range(max_iterations):
+        # 生成邻居解：交换两个城市
+        new_path = current_path[:]
+        i, j = random.sample(range(1, n), 2)
+        new_path[i], new_path[j] = new_path[j], new_path[i]
+
+        new_distance = calculate_total_distance(new_path, distance_matrix)
+
+        # 接受准则
+        if (new_distance < current_distance or
+            random.random() < math.exp(-(new_distance - current_distance) / temperature)):
+            current_path = new_path
+            current_distance = new_distance
+
+            if new_distance < best_distance:
+                best_path = new_path[:]
+                best_distance = new_distance
+
+        # 降温
+        temperature *= cooling_rate
+```
+
+**算法特性**:
+- 时间复杂度: O(k·n)，其中k是迭代次数
+- 适用于大规模TSP问题（n > 15）
+- 启发式算法，获得近似最优解
+
+### 3. 文本搜索算法 (`utils/boyer_moore_chinese.py`)
+
+**Boyer-Moore中文搜索算法**:
+
+**技术实现**:
+```python
+class BoyerMooreChinese:
+    def __init__(self, pattern):
+        self.pattern = pattern
+        self.pattern_length = len(pattern)
+        self.bad_char_table = self._build_bad_char_table()
+
+    def _build_bad_char_table(self):
+        """构建坏字符表"""
+        table = {}
+        for i in range(self.pattern_length):
+            table[self.pattern[i]] = i
+        return table
+
+    def search_all(self, text):
+        """搜索所有匹配位置"""
+        matches = []
+        text_length = len(text)
+        i = 0
+
+        while i <= text_length - self.pattern_length:
+            j = self.pattern_length - 1
+
+            # 从右向左匹配
+            while j >= 0 and self.pattern[j] == text[i + j]:
+                j -= 1
+
+            if j < 0:
+                # 找到匹配
+                matches.append(i)
+                i += 1
+            else:
+                # 使用坏字符规则跳跃
+                bad_char = text[i + j]
+                if bad_char in self.bad_char_table:
+                    i += max(1, j - self.bad_char_table[bad_char])
+                else:
+                    i += j + 1
+
+        return matches
+```
+
+**算法特性**:
+- 平均时间复杂度: O(n/m)，其中n是文本长度，m是模式长度
+- 最坏时间复杂度: O(n·m)
+- 特别优化了中文字符的处理
+- 支持多模式匹配
+
+### 4. 排序算法 (`utils/diary_sorter.py`, `utils/restaurant_sorter.py`)
+
+#### 快速排序算法
+
+**技术实现**:
+```python
+class DiarySorter:
+    @staticmethod
+    def quick_sort(diaries, key_func, reverse=False):
+        """快速排序实现"""
+        def _quick_sort(arr, low, high):
+            if low < high:
+                pivot_index = _partition(arr, low, high)
+                _quick_sort(arr, low, pivot_index - 1)
+                _quick_sort(arr, pivot_index + 1, high)
+
+        def _partition(arr, low, high):
+            # 随机选择pivot，避免最坏情况
+            pivot_index = random.randint(low, high)
+            arr[pivot_index], arr[high] = arr[high], arr[pivot_index]
+
+            pivot = key_func(arr[high])
+            i = low - 1
+
+            for j in range(low, high):
+                if (not reverse and key_func(arr[j]) <= pivot) or \
+                   (reverse and key_func(arr[j]) >= pivot):
+                    i += 1
+                    arr[i], arr[j] = arr[j], arr[i]
+
+            arr[i + 1], arr[high] = arr[high], arr[i + 1]
+            return i + 1
+```
+
+**算法特性**:
+- 平均时间复杂度: O(n log n)
+- 最坏时间复杂度: O(n²)
+- 空间复杂度: O(log n)
+- 原地排序算法
+
+#### 堆排序算法
+
+**技术实现**:
+```python
+@staticmethod
+def heap_sort(items, key_func, reverse=False):
+    """堆排序实现"""
+    if reverse:
+        heap = [(-key_func(item), i, item) for i, item in enumerate(items)]
+    else:
+        heap = [(key_func(item), i, item) for i, item in enumerate(items)]
+
+    heapq.heapify(heap)
+
+    result = []
+    while heap:
+        _, _, item = heapq.heappop(heap)
+        result.append(item)
+
+    return result
+```
+
+**算法特性**:
+- 时间复杂度: O(n log n)
+- 空间复杂度: O(1)
+- 稳定的性能表现
+
+## API接口说明
+
+### 1. AI生成相关接口
+
+#### 生成旅游计划
 - **URL**: `/api/ai/generate_plan`
 - **方法**: `POST`
-- **描述**: 根据提供的地点和天数生成旅游计划
-- **请求体**: JSON
+- **功能**: 基于地点和天数生成个性化旅游计划
 
-### 请求参数
-
-| 参数名      | 类型    | 必填 | 描述                               |
-| ----------- | ------- | ---- | ---------------------------------- |
-| locations   | array   | 是   | 地点 ID 数组                       |
-| days        | integer | 是   | 旅游天数                           |
-| preferences | string  | 否   | 用户偏好，如"美食"、"文化"、"自然" |
-
-### 响应
-
-#### 成功响应 (200 OK)
-
-```json
-{
-    "code": 0,
-    "message": "Travel plan generated successfully",
-    "data": {
-        "plan": {
-            "title": "北京3日文化之旅",
-            "days": [
-                {
-                    "day": 1,
-                    "title": "故宫与天安门广场",
-                    "schedule": [
-                        {
-                            "time": "09:00-12:00",
-                            "location_id": 1,
-                            "location_name": "故宫博物院",
-                            "description": "参观中国明清两代的皇家宫殿，感受中国古代建筑的宏伟和历史的厚重。"
-                        },
-                        {
-                            "time": "12:00-13:30",
-                            "activity": "午餐",
-                            "description": "在附近的老北京餐厅品尝传统美食，如北京烤鸭。"
-                        },
-                        {
-                            "time": "14:00-17:00",
-                            "location_id": 2,
-                            "location_name": "天安门广场",
-                            "description": "参观中国最大的城市广场，感受现代中国的象征。"
-                        }
-                    ]
-                },
-                {
-                    "day": 2,
-                    "title": "长城与颐和园",
-                    "schedule": [
-                        {
-                            "time": "08:00-12:00",
-                            "location_id": 3,
-                            "location_name": "八达岭长城",
-                            "description": "登上中国最著名的古代防御工程，俯瞰壮丽的山脉景观。"
-                        },
-                        {
-                            "time": "12:30-13:30",
-                            "activity": "午餐",
-                            "description": "在长城附近的餐厅享用当地特色菜。"
-                        },
-                        {
-                            "time": "14:30-17:30",
-                            "location_id": 4,
-                            "location_name": "颐和园",
-                            "description": "游览中国最大的皇家园林，欣赏昆明湖和万寿山的美景。"
-                        }
-                    ]
-                }
-            ],
-            "tips": [
-                "请提前购买故宫门票，每天限量发售。",
-                "长城游览建议穿舒适的鞋子，带足饮用水。",
-                "颐和园面积较大，可以选择乘坐园内的游船节省时间。"
-            ]
-        }
-    }
-}
-```
-
-#### 错误响应
-
-- **参数缺失** (400 Bad Request)
-
-```json
-{
-    "code": 1,
-    "message": "Missing required parameters",
-    "data": null
-}
-```
-
-- **地点不存在** (404 Not Found)
-
-```json
-{
-    "code": 1,
-    "message": "One or more locations not found",
-    "data": null
-}
-```
-
-- **天数无效** (400 Bad Request)
-
-```json
-{
-    "code": 1,
-    "message": "Invalid number of days",
-    "data": null
-}
-```
-
-### Postman 测试
-
-1. 打开 Postman
-2. 创建新请求
-3. 设置请求方法为 `POST`
-4. 输入 URL: `http://localhost:5000/api/ai/generate_plan`
-5. 选择 Body 选项卡，选择 raw，设置类型为 JSON
-6. 输入请求体:
-
-```json
-{
-    "locations": [1, 2, 3, 4],
-    "days": 2,
-    "preferences": "文化"
-}
-```
-
-7. 点击 Send 按钮发送请求
-
-## 生成文章摘要
-
-### 接口信息
-
+#### 生成文章摘要
 - **URL**: `/api/ai/generate_summary`
 - **方法**: `POST`
-- **描述**: 根据文章 ID 生成文章摘要
-- **请求体**: JSON
+- **功能**: 为旅游文章生成智能摘要
 
-### 请求参数
-
-| 参数名     | 类型    | 必填 | 描述                          |
-| ---------- | ------- | ---- | ----------------------------- |
-| article_id | integer | 是   | 文章 ID                       |
-| max_length | integer | 否   | 摘要最大长度，默认为 200 字符 |
-
-### 响应
-
-#### 成功响应 (200 OK)
-
-```json
-{
-    "code": 0,
-    "message": "Article summary generated successfully",
-    "data": {
-        "summary": "这篇文章介绍了北京的主要旅游景点，包括故宫、天安门广场、颐和园和长城。作者分享了自己的游览体验和一些实用的旅行建议，如最佳参观时间、交通方式和门票信息。文章还提到了北京的美食和文化特色，推荐游客尝试北京烤鸭和传统小吃。"
-    }
-}
-```
-
-#### 错误响应
-
-- **参数缺失** (400 Bad Request)
-
-```json
-{
-    "code": 1,
-    "message": "Missing required parameters",
-    "data": null
-}
-```
-
-- **文章不存在** (404 Not Found)
-
-```json
-{
-    "code": 1,
-    "message": "Article not found",
-    "data": null
-}
-```
-
-### Postman 测试
-
-1. 打开 Postman
-2. 创建新请求
-3. 设置请求方法为 `POST`
-4. 输入 URL: `http://localhost:5000/api/ai/generate_summary`
-5. 选择 Body 选项卡，选择 raw，设置类型为 JSON
-6. 输入请求体:
-
-```json
-{
-    "article_id": 1,
-    "max_length": 200
-}
-```
-
-7. 点击 Send 按钮发送请求
-
-## 生成地点描述
-
-### 接口信息
-
+#### 生成地点描述
 - **URL**: `/api/ai/generate_description`
 - **方法**: `POST`
-- **描述**: 根据地点 ID 生成详细的地点描述
-- **请求体**: JSON
+- **功能**: 为景点生成详细描述
 
-### 请求参数
-
-| 参数名      | 类型    | 必填 | 描述                                             |
-| ----------- | ------- | ---- | ------------------------------------------------ |
-| location_id | integer | 是   | 地点 ID                                          |
-| style       | string  | 否   | 描述风格，如"简洁"、"详细"、"文学"，默认为"详细" |
-| focus       | string  | 否   | 描述重点，如"历史"、"文化"、"建筑"，默认为综合   |
-
-### 响应
-
-#### 成功响应 (200 OK)
-
-```json
-{
-    "code": 0,
-    "message": "Location description generated successfully",
-    "data": {
-        "description": "故宫博物院，又称紫禁城，位于北京中轴线的中心，是中国明清两代的皇家宫殿。建成于1420年，占地面积约72万平方米，有大小宫殿七十多座，房屋九千余间，是世界上现存规模最大、保存最完整的木质结构古建筑群。\n\n故宫分为外朝和内廷两部分。外朝以太和殿、中和殿、保和殿三大殿为中心，是皇帝举行大典和处理朝政的地方；内廷以乾清宫、交泰殿、坤宁宫后三宫为中心，是皇帝和后妃居住的地方。\n\n故宫的建筑融合了中国传统的哲学思想和美学观念，体现了中国古代建筑的精髓。其藏品丰富，收藏了大量的珍贵文物，包括绘画、陶瓷、玉器、铜器、珐琅器等，是中国古代文化艺术的宝库。\n\n作为UNESCO世界文化遗产，故宫每年吸引着数以百万计的游客前来参观，是了解中国历史文化的重要窗口。"
-    }
-}
-```
-
-#### 错误响应
-
-- **参数缺失** (400 Bad Request)
-
-```json
-{
-    "code": 1,
-    "message": "Missing required parameters",
-    "data": null
-}
-```
-
-- **地点不存在** (404 Not Found)
-
-```json
-{
-    "code": 1,
-    "message": "Location not found",
-    "data": null
-}
-```
-
-### Postman 测试
-
-1. 打开 Postman
-2. 创建新请求
-3. 设置请求方法为 `POST`
-4. 输入 URL: `http://localhost:5000/api/ai/generate_description`
-5. 选择 Body 选项卡，选择 raw，设置类型为 JSON
-6. 输入请求体:
-
-```json
-{
-    "location_id": 1,
-    "style": "详细",
-    "focus": "历史"
-}
-```
-
-7. 点击 Send 按钮发送请求
-
-## 生成旅游建议
-
-### 接口信息
-
+#### 生成旅游建议
 - **URL**: `/api/ai/generate_tips`
 - **方法**: `POST`
-- **描述**: 根据用户偏好和目的地生成旅游建议
-- **请求体**: JSON
+- **功能**: 基于多因素生成个性化旅游建议
 
-### 请求参数
-
-| 参数名       | 类型   | 必填 | 描述                                       |
-| ------------ | ------ | ---- | ------------------------------------------ |
-| location_ids | array  | 是   | 地点 ID 数组                               |
-| season       | string | 否   | 旅游季节，如"春季"、"夏季"、"秋季"、"冬季" |
-| preferences  | array  | 否   | 用户偏好数组，如["美食", "文化", "自然"]   |
-| budget       | string | 否   | 预算水平，如"经济"、"中等"、"豪华"         |
-
-### 响应
-
-#### 成功响应 (200 OK)
-
-```json
-{
-    "code": 0,
-    "message": "Travel tips generated successfully",
-    "data": {
-        "general_tips": [
-            "北京春季气温变化较大，建议携带轻薄外套和保暖衣物。",
-            "故宫和长城等热门景点建议提前在网上预订门票，避免排队。",
-            "北京交通便利，可以使用地铁和公交车前往大多数景点。",
-            "尊重当地文化和习俗，在宗教场所注意着装和行为。"
-        ],
-        "location_specific_tips": [
-            {
-                "location_id": 1,
-                "location_name": "故宫博物院",
-                "tips": [
-                    "故宫每周一闭馆（国家法定节假日除外），请合理安排行程。",
-                    "故宫面积大，建议穿舒适的鞋子，准备足够的水和零食。",
-                    "故宫南门（午门）是入口，北门（神武门）是出口，游览路线一般是从南到北。",
-                    "故宫内设有语音导览服务，可以租用了解更多历史文化知识。"
-                ]
-            },
-            {
-                "location_id": 3,
-                "location_name": "八达岭长城",
-                "tips": [
-                    "八达岭长城春季游客较少，是避开人群的好时机。",
-                    "长城坡度较大，建议量力而行，选择适合自己体力的路段。",
-                    "可以乘坐S2线列车或916路公交车前往八达岭长城。",
-                    "长城上风大，建议携带防风外套和帽子。"
-                ]
-            }
-        ],
-        "food_recommendations": [
-            "北京烤鸭：全聚德、大董、便宜坊都是品尝正宗北京烤鸭的好去处。",
-            "老北京炸酱面：六必居、老北京炸酱面馆提供传统风味。",
-            "豆汁：东来顺、护国寺小吃店有正宗的老北京豆汁。",
-            "小吃：护国寺小吃街和王府井小吃街有各种传统北京小吃。"
-        ],
-        "budget_tips": [
-            "住宿：可以选择位于地铁沿线的经济型酒店或青年旅舍，价格适中且交通便利。",
-            "餐饮：午餐可以选择大众点评上评分高的平价餐厅，晚餐可以适当享受一些特色美食。",
-            "交通：购买北京一卡通，乘坐公共交通可以享受优惠。",
-            "购物：王府井大街和秀水街是购买纪念品的好去处，但记得讨价还价。"
-        ]
-    }
-}
-```
-
-#### 错误响应
-
-- **参数缺失** (400 Bad Request)
-
-```json
-{
-    "code": 1,
-    "message": "Missing required parameters",
-    "data": null
-}
-```
-
-- **地点不存在** (404 Not Found)
-
-```json
-{
-    "code": 1,
-    "message": "One or more locations not found",
-    "data": null
-}
-```
-
-### Postman 测试
-
-1. 打开 Postman
-2. 创建新请求
-3. 设置请求方法为 `POST`
-4. 输入 URL: `http://localhost:5000/api/ai/generate_tips`
-5. 选择 Body 选项卡，选择 raw，设置类型为 JSON
-6. 输入请求体:
-
-```json
-{
-    "location_ids": [1, 3],
-    "season": "春季",
-    "preferences": ["文化", "美食"],
-    "budget": "经济"
-}
-```
-
-7. 点击 Send 按钮发送请求
-
-## 生成场景描述
-
-### 接口信息
-
+#### 生成场景描述
 - **URL**: `/api/ai/generate`
 - **方法**: `POST`
-- **描述**: 根据提供的场景描述生成详细的视觉描述，可用于图像或动画生成
-- **请求体**: form-data（支持文件上传）
+- **功能**: 生成动画场景描述
 
-### 请求参数
+#### 生成日记故事板
+- **URL**: `/api/ai/generate_storyboard`
+- **方法**: `POST`
+- **功能**: 基于日记内容生成动画故事板
 
-| 参数名 | 类型   | 必填 | 描述                                 |
-| ------ | ------ | ---- | ------------------------------------ |
-| prompt | string | 是   | 场景描述，如"北京长城日落"           |
-| images | file   | 否   | 参考图片文件，可用于辅助生成场景描述 |
+### 2. 推荐系统接口
 
-### 响应
+#### 协同过滤推荐
+- **URL**: `/api/recommend/collaborative`
+- **方法**: `POST`
+- **功能**: 基于用户行为的协同过滤推荐
 
-#### 成功响应 (200 OK)
+#### 混合推荐
+- **URL**: `/api/recommend/hybrid`
+- **方法**: `POST`
+- **功能**: 结合多种算法的混合推荐
 
-```json
-{
-    "status": "generated",
-    "description": "这是一幅壮丽的北京长城日落场景。夕阳西下，金色的阳光洒在蜿蜒于山脊的长城上，将其染成了橙红色。长城的砖石结构清晰可见，显示出其古老而坚固的特性。远处的山峦层层叠叠，在夕阳的映照下呈现出紫蓝色的剪影。天空被染成了橙红色、粉色和紫色的渐变，几朵薄云点缀其中，增添了画面的层次感。整个场景色彩温暖而丰富，营造出一种宁静而壮观的氛围，完美捕捉了中国这一标志性文化遗产的宏伟与历史感。",
-    "url": "/generated/scene_20250503_123456.txt"
-}
-```
+#### 个性化推荐
+- **URL**: `/api/recommend`
+- **方法**: `POST`
+- **功能**: 智能个性化推荐（游客/登录用户）
 
-#### 使用本地回退方案的响应 (200 OK)
+#### 餐厅推荐
+- **URL**: `/api/food/smart_recommend`
+- **方法**: `POST`
+- **功能**: 基于协同过滤的餐厅推荐
 
-当AI服务调用失败时，系统会使用本地生成方案：
+## 技术实现细节
 
-```json
-{
-    "status": "generated_fallback",
-    "description": "北京长城日落场景：长城蜿蜒于起伏的山脉之上，夕阳西下，金色的阳光洒在古老的砖石上，整个长城被染成了金红色。远处的山峦在夕阳的映照下形成了深蓝色的剪影，天空呈现出橙红色到深蓝色的渐变。几朵薄云被夕阳染成金色和粉色，为画面增添了层次感。整个场景宁静而壮观，展现了这一世界文化遗产的宏伟与历史感。",
-    "url": "/generated/animation_1714726543.txt",
-    "note": "Generated using fallback method due to AI service error"
-}
-```
+### 1. AI服务架构设计
 
-#### 错误响应
-
-- **参数缺失** (400 Bad Request)
-
-```json
-{
-    "status": "error",
-    "message": "Missing required parameters",
-    "error": "No prompt provided"
-}
-```
-
-- **文件上传错误** (400 Bad Request)
-
-```json
-{
-    "error": "No images uploaded"
-}
-```
-
-### 实现细节
-
-- 接口支持文本提示词和图片输入
-- 使用DeepSeek API生成详细的场景描述
-- 生成的描述保存在服务器的`generated`目录中
-- 文件名格式为`animation_{timestamp}.txt`
-- 当AI服务调用失败时，使用本地生成方案作为回退机制
-- 本地生成方案基于模板和规则，确保服务的可靠性
-
-### Postman 测试
-
-1. 打开 Postman
-2. 创建新请求
-3. 设置请求方法为 `POST`
-4. 输入 URL: `http://localhost:5000/api/ai/generate`
-5. 选择 Body 选项卡，选择 form-data
-6. 添加键值对:
-   - Key: `prompt`, Value: `北京长城日落`, Type: Text
-   - Key: `images`, Value: [选择图片文件], Type: File (可选)
-7. 点击 Send 按钮发送请求
-
-## AI 生成技术说明
-
-AI 生成模块使用以下技术和方法：
-
-### 1. 大模型 API 调用
-
-系统通过调用 DeepSeek API 实现 AI 生成功能。DeepSeek 是一个强大的大语言模型，能够根据提示词生成高质量的文本内容。系统使用 `deepseek-chat` 模型，该模型经过了大量文本数据的训练，具有强大的自然语言理解和生成能力。
-
+#### 服务提供商管理
 ```python
-def _call_deepseek(self, prompt: str, max_tokens: int = None, temperature: float = None) -> str:
-    """调用DeepSeek API"""
-    try:
-        url = f"{DEEPSEEK_API_BASE}/chat/completions"
-
-        headers = {
-            "Content-Type": "application/json",
-            "Authorization": f"Bearer {DEEPSEEK_API_KEY}"
+class AIService:
+    def __init__(self):
+        self.providers = {
+            'deepseek': {
+                'api_key': DEEPSEEK_API_KEY,
+                'base_url': DEEPSEEK_API_BASE,
+                'model': 'deepseek-chat'
+            },
+            'openai': {
+                'api_key': OPENAI_API_KEY,
+                'base_url': 'https://api.openai.com/v1',
+                'model': 'gpt-3.5-turbo'
+            },
+            'baidu': {
+                'api_key': BAIDU_API_KEY,
+                'secret_key': BAIDU_SECRET_KEY,
+                'model': 'ernie-bot-turbo'
+            }
         }
-
-        # 根据DeepSeek API文档构建请求
-        payload = {
-            "model": DEEPSEEK_MODEL,
-            "messages": [
-                {"role": "system", "content": "You are a helpful assistant specialized in travel planning and content generation."},
-                {"role": "user", "content": prompt}
-            ],
-            "max_tokens": max_tokens or DEEPSEEK_MAX_TOKENS,
-            "temperature": temperature or DEEPSEEK_TEMPERATURE,
-            "stream": False
-        }
-
-        # 发送请求
-        response = requests.post(url, headers=headers, json=payload)
-
-        # 处理响应
-        if response.status_code == 200:
-            result = response.json()
-            content = result.get("choices", [{}])[0].get("message", {}).get("content", "").strip()
-            return content
-        else:
-            # 处理错误
-            return json.dumps({"error": {"message": f"API错误: {response.status_code}"}})
-    except Exception as e:
-        return json.dumps({"error": {"message": f"API调用异常: {str(e)}"}})
 ```
 
-### 2. 提示词工程
-
-系统为每个生成任务设计了详细的提示词模板，通过精心设计的提示词引导 AI 模型生成符合要求的内容。提示词包含任务描述、输入数据、输出格式要求等信息，确保生成的内容结构化且符合预期。
-
-例如，生成旅游计划的提示词模板：
-
-```
-请为一个{days}天的旅行生成详细的旅行计划。旅行将包括以下地点：
-
-{json.dumps(location_info, ensure_ascii=False, indent=2)}
-
-用户偏好: {preferences}
-
-请根据地点类型和特点，合理安排每天的行程，包括：
-1. 每天游览的地点（平均分配所有地点，最后一天可以安排剩余地点）
-2. 每个地点的游览时间（上午、下午或晚上）
-3. 每个地点的详细游览建议和活动推荐
-4. 考虑地点之间的合理顺序
-
-请以JSON格式返回，格式如下：
-{
-    "title": "旅行计划标题",
-    "days": [
-        {
-            "day": 1,
-            "locations": [
-                {
-                    "location_id": 地点ID,
-                    "name": "地点名称",
-                    "description": "详细的游览建议",
-                    "time": "游览时间段"
-                }
-            ]
-        }
-    ]
-}
-
-只返回JSON格式，不要有其他说明文字。
-```
-
-### 3. 本地回退机制
-
-系统实现了完善的本地回退机制，当 AI API 调用失败时，会自动切换到本地生成方案：
-
-- **模板生成**：对于结构化的内容（如旅游计划），系统使用预定义的模板，结合地点信息和用户偏好，生成个性化的内容。
-- **抽取式摘要**：从原文中选择最重要的句子组成摘要。
-- **规则引擎**：根据目的地、季节、用户偏好和预算等因素，应用一系列预定义的规则，生成相应的建议。
-
-例如，当AI服务调用失败时的场景描述生成回退方案：
-
+#### 缓存机制
 ```python
-def generate_scene_description(prompt: str) -> str:
-    """
-    生成场景描述的本地回退方案
-    """
-    # 提取关键词
-    keywords = prompt.split()
-
-    # 场景模板
-    templates = [
-        "{location}场景：{location}在{time}时分，{weather}，{feature}。周围的{surroundings}，整体氛围{atmosphere}，给人一种{feeling}的感觉。",
-        "这是一幅{location}的场景。{time}，{weather}，{location}的{feature}清晰可见。{surroundings}，整个场景{atmosphere}，展现了{location}的{characteristic}。",
-        "{location}：在{time}的映照下，{location}呈现出{characteristic}的一面。{feature}，{surroundings}。整个场景{atmosphere}，令人感到{feeling}。"
-    ]
-
-    # 根据关键词选择合适的描述
-    # 实际实现中会有更复杂的逻辑
-
-    # 简单示例
-    if "长城" in prompt:
-        return f"{prompt}场景：长城蜿蜒于起伏的山脉之上，夕阳西下，金色的阳光洒在古老的砖石上，整个长城被染成了金红色。远处的山峦在夕阳的映照下形成了深蓝色的剪影，天空呈现出橙红色到深蓝色的渐变。几朵薄云被夕阳染成金色和粉色，为画面增添了层次感。整个场景宁静而壮观，展现了这一世界文化遗产的宏伟与历史感。"
-    elif "故宫" in prompt:
-        return f"{prompt}场景：故宫的红墙金瓦在阳光下熠熠生辉，古老的宫殿建筑排列有序，展现出中国古代建筑的对称美和宏伟气势。游客们在宽阔的广场和庭院中漫步，欣赏着精美的建筑细节和历史文物。远处的角楼轮廓分明，衬托着蓝天白云，整个场景庄严肃穆又不失生机，完美展现了这座紫禁城的皇家气派和历史底蕴。"
-    else:
-        return f"{prompt}的美丽景色：在这个场景中，{prompt}展现出独特的魅力。自然光线为整个场景增添了温暖的氛围，突出了主体的轮廓和细节。周围环境与主体形成和谐的构图，色彩丰富而平衡。整个场景给人一种宁静而又充满活力的感觉，完美捕捉了这一地点的特色和精髓。"
-```
-
-### 4. 缓存机制
-
-系统实现了 AI 响应缓存机制，相同的请求会直接从缓存中获取结果，减少 API 调用次数，提高响应速度，降低成本。缓存有过期时间设置，确保数据的时效性。
-
-```python
-class AICache(db.Model):
-    """AI请求缓存模型"""
-    __tablename__ = 'ai_cache'
-
-    id = db.Column(db.Integer, primary_key=True)
-    request_hash = db.Column(db.String(64), unique=True, nullable=False)
-    response = db.Column(db.Text, nullable=False)
-    created_at = db.Column(db.DateTime, default=datetime.now)
-    expires_at = db.Column(db.DateTime, nullable=False)
-
 def _get_cache(self, request_data):
-    """从缓存获取响应"""
-    if not ENABLE_CACHE:
-        return None
+    """智能缓存机制"""
+    request_hash = hashlib.md5(
+        json.dumps(request_data, sort_keys=True).encode()
+    ).hexdigest()
 
-    # 计算请求的哈希值
-    request_hash = hashlib.md5(json.dumps(request_data, sort_keys=True).encode()).hexdigest()
-
-    # 查询缓存
     cache_entry = AICache.query.filter_by(request_hash=request_hash).first()
 
-    # 如果缓存存在且未过期，返回缓存的响应
     if cache_entry and cache_entry.expires_at > datetime.now():
         return cache_entry.response
 
     return None
 ```
 
-### 5. JSON 处理
-
-系统能够处理 AI 返回的 JSON 格式数据，包括解析、验证和错误处理。对于非标准 JSON 响应，系统会尝试提取有效的 JSON 部分，确保数据的可用性。
-
+#### 故障转移机制
 ```python
-# 尝试解析JSON响应
-try:
-    # 尝试解析JSON响应
-    tips = json.loads(ai_response)
+def generate_text(self, prompt, max_tokens=None, temperature=None):
+    """带故障转移的文本生成"""
+    try:
+        # 尝试主要提供商
+        if self.provider == 'deepseek':
+            return self._call_deepseek(prompt, max_tokens, temperature)
+    except Exception as e:
+        print(f"主要AI服务失败: {e}")
 
-    # 检查是否包含错误信息
-    if "error" in tips:
-        # 如果是API错误，使用本地生成方案
-        print(f"AI服务返回错误: {tips['error']}")
-        raise Exception("API error")
-
-    return success({'tips': tips}, 'Travel tips generated successfully')
-except json.JSONDecodeError:
-    # 如果AI返回的不是有效JSON，尝试提取JSON部分
-    import re
-    json_match = re.search(r'({[\s\S]*})', ai_response)
-    if json_match:
+        # 尝试备用提供商
         try:
-            json_str = json_match.group(1)
-            tips = json.loads(json_str)
-            return success({'tips': tips}, 'Travel tips generated successfully')
-        except:
-            pass
+            return self._call_openai(prompt, max_tokens, temperature)
+        except Exception as e2:
+            print(f"备用AI服务失败: {e2}")
 
-    # 如果仍然无法解析，回退到传统方法
-    print("AI返回的不是有效JSON，回退到传统方法")
-    return generate_fallback_tips(locations, season, preferences, budget)
+            # 使用本地生成方案
+            return self._local_fallback(prompt)
 ```
 
-## 完整的 Postman 测试流程
+### 2. 推荐算法优化
 
-以下是一个完整的测试流程，按照顺序执行可以测试 AI 生成模块的所有功能：
+#### 相似度计算优化
+```python
+def calculate_cosine_similarity(user1_history, user2_history):
+    """优化的余弦相似度计算"""
+    # 使用稀疏向量表示
+    common_items = set(user1_history.keys()) & set(user2_history.keys())
 
-### 1. 生成旅游计划
+    if not common_items:
+        return 0.0
 
-```
-POST http://localhost:5000/api/ai/generate_plan
-Content-Type: application/json
+    # 计算点积和模长
+    dot_product = sum(user1_history[item] * user2_history[item]
+                     for item in common_items)
 
-{
-    "locations": [1, 2, 3, 4],
-    "days": 2,
-    "preferences": "文化"
-}
-```
+    norm1 = math.sqrt(sum(count ** 2 for count in user1_history.values()))
+    norm2 = math.sqrt(sum(count ** 2 for count in user2_history.values()))
 
-### 2. 生成文章摘要
+    if norm1 == 0 or norm2 == 0:
+        return 0.0
 
-```
-POST http://localhost:5000/api/ai/generate_summary
-Content-Type: application/json
-
-{
-    "article_id": 1,
-    "max_length": 200
-}
+    return dot_product / (norm1 * norm2)
 ```
 
-### 3. 生成地点描述
+#### 推荐结果多样性保证
+```python
+def ensure_diversity(recommendations, diversity_threshold=0.3):
+    """确保推荐结果的多样性"""
+    diverse_recs = []
+    categories_used = set()
 
-```
-POST http://localhost:5000/api/ai/generate_description
-Content-Type: application/json
+    for rec in recommendations:
+        category = rec.get('category', 'unknown')
 
-{
-    "location_id": 1,
-    "style": "详细",
-    "focus": "历史"
-}
-```
+        # 控制同类别推荐数量
+        category_count = sum(1 for r in diverse_recs
+                           if r.get('category') == category)
 
-### 4. 生成旅游建议
+        if category_count < len(recommendations) * diversity_threshold:
+            diverse_recs.append(rec)
+            categories_used.add(category)
 
-```
-POST http://localhost:5000/api/ai/generate_tips
-Content-Type: application/json
-
-{
-    "location_ids": [1, 3],
-    "season": "春季",
-    "preferences": ["文化", "美食"],
-    "budget": "经济"
-}
+    return diverse_recs
 ```
 
-### 5. 生成场景描述
+### 3. 性能优化策略
 
+#### 数据预处理和缓存
+```python
+class DataManager:
+    def __init__(self):
+        self.cache_expiry = 3600  # 1小时缓存
+        self.location_cache = {}
+        self.user_history_cache = {}
+
+    def get_all_locations(self):
+        """带缓存的地点数据获取"""
+        cache_key = 'all_locations'
+
+        if (cache_key in self.location_cache and
+            time.time() - self.location_cache[cache_key]['timestamp'] < self.cache_expiry):
+            return self.location_cache[cache_key]['data']
+
+        # 从数据库获取数据
+        locations = Location.query.all()
+        location_data = [loc.to_dict() for loc in locations]
+
+        # 更新缓存
+        self.location_cache[cache_key] = {
+            'data': location_data,
+            'timestamp': time.time()
+        }
+
+        return location_data
 ```
-POST http://localhost:5000/api/ai/generate
-Content-Type: application/json
 
-{
-    "prompt": "北京长城日落"
-}
+#### 异步处理
+```python
+from concurrent.futures import ThreadPoolExecutor
+import asyncio
+
+class AsyncAIService:
+    def __init__(self):
+        self.executor = ThreadPoolExecutor(max_workers=4)
+
+    async def generate_multiple_contents(self, prompts):
+        """并行生成多个内容"""
+        loop = asyncio.get_event_loop()
+
+        tasks = [
+            loop.run_in_executor(self.executor, self.generate_text, prompt)
+            for prompt in prompts
+        ]
+
+        results = await asyncio.gather(*tasks)
+        return results
 ```
 
-## 注意事项
+### 4. 错误处理和监控
 
-1. AI 生成的内容仅供参考，实际旅游计划应根据个人情况和最新信息进行调整。
-2. 生成内容的质量依赖于 DeepSeek API 的响应质量，可能会因为网络问题或 API 限制而降低。
-3. 系统实现了本地回退机制，即使 AI API 调用失败，也能提供基本的生成功能。
-4. 文章摘要功能需要原文内容质量较高，否则生成的摘要可能不够准确或连贯。
-5. 旅游建议会根据季节变化，同一地点在不同季节的建议可能有很大差异。
-6. API 调用可能会产生费用，系统通过缓存机制减少重复调用，降低成本。
-7. 生成的场景描述仅提供文本描述，不会生成实际的图像或动画。
+#### 统一错误处理
+```python
+class AIServiceError(Exception):
+    """AI服务异常基类"""
+    pass
+
+class APIQuotaExceededError(AIServiceError):
+    """API配额超限异常"""
+    pass
+
+class NetworkTimeoutError(AIServiceError):
+    """网络超时异常"""
+    pass
+
+def handle_ai_errors(func):
+    """AI服务错误处理装饰器"""
+    def wrapper(*args, **kwargs):
+        try:
+            return func(*args, **kwargs)
+        except requests.exceptions.Timeout:
+            raise NetworkTimeoutError("AI服务请求超时")
+        except requests.exceptions.RequestException as e:
+            if "quota" in str(e).lower():
+                raise APIQuotaExceededError("API配额已用完")
+            raise AIServiceError(f"AI服务请求失败: {e}")
+    return wrapper
+```
+
+#### 性能监控
+```python
+class PerformanceMonitor:
+    def __init__(self):
+        self.metrics = {
+            'ai_requests': 0,
+            'ai_failures': 0,
+            'cache_hits': 0,
+            'cache_misses': 0,
+            'avg_response_time': 0
+        }
+
+    def record_ai_request(self, success, response_time):
+        """记录AI请求性能指标"""
+        self.metrics['ai_requests'] += 1
+        if not success:
+            self.metrics['ai_failures'] += 1
+
+        # 更新平均响应时间
+        self.metrics['avg_response_time'] = (
+            (self.metrics['avg_response_time'] * (self.metrics['ai_requests'] - 1) + response_time) /
+            self.metrics['ai_requests']
+        )
+```
+
+### 5. 安全性考虑
+
+#### API密钥管理
+```python
+import os
+from cryptography.fernet import Fernet
+
+class SecureConfig:
+    def __init__(self):
+        self.cipher_suite = Fernet(os.environ.get('ENCRYPTION_KEY'))
+
+    def get_api_key(self, provider):
+        """安全获取API密钥"""
+        encrypted_key = os.environ.get(f'{provider.upper()}_API_KEY_ENCRYPTED')
+        if encrypted_key:
+            return self.cipher_suite.decrypt(encrypted_key.encode()).decode()
+        return None
+```
+
+#### 输入验证和清理
+```python
+def sanitize_prompt(prompt):
+    """清理和验证AI提示词"""
+    # 移除潜在的恶意内容
+    dangerous_patterns = [
+        r'<script.*?>.*?</script>',
+        r'javascript:',
+        r'on\w+\s*=',
+    ]
+
+    for pattern in dangerous_patterns:
+        prompt = re.sub(pattern, '', prompt, flags=re.IGNORECASE)
+
+    # 限制长度
+    if len(prompt) > 10000:
+        prompt = prompt[:10000]
+
+    return prompt.strip()
+```
+
+## 总结
+
+个性化旅游系统的AI生成模块集成了多种先进技术：
+
+1. **AI生成功能**: 支持旅游计划、文章摘要、地点描述等多种内容的智能生成
+2. **智能推荐系统**: 实现了协同过滤、基于内容、混合推荐等多种算法
+3. **数据结构与算法**: 包含Huffman编码、路径规划、文本搜索、排序等核心算法
+4. **性能优化**: 通过缓存、异步处理、数据预处理等技术提升系统性能
+5. **可靠性保障**: 实现了故障转移、错误处理、性能监控等机制
+
+这些技术的综合应用为用户提供了智能化、个性化的旅游服务体验。

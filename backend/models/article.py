@@ -1,5 +1,6 @@
 from utils.database import db
 import datetime
+from utils.time_helper import get_china_now, format_time_for_api, ensure_timezone
 
 def get_utc_now():
     """Get current UTC time in a timezone-aware format"""
@@ -60,8 +61,8 @@ class Article(db.Model):
             # 新增多视频支持
             'video_url_2': self.video_url_2,
             'video_url_3': self.video_url_3,
-            'created_at': self.created_at.isoformat() if self.created_at else None,
-            'updated_at': self.updated_at.isoformat() if self.updated_at else None
+            'created_at': format_time_for_api(ensure_timezone(self.created_at)),
+            'updated_at': format_time_for_api(ensure_timezone(self.updated_at))
         }
 
         if include_content:
