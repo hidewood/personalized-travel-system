@@ -16,9 +16,10 @@ def get_locations():
     """
     try:
         locations = Location.query.all()
-        return jsonify([location.to_dict() for location in locations]), 200
+        location_list = [location.to_dict() for location in locations]
+        return success(location_list, 'Locations retrieved successfully')
     except Exception as e:
-        return jsonify({'error': str(e)}), 500
+        return error(str(e))
 
 @location_bp.route('/<int:location_id>', methods=['GET'])
 def get_location(location_id):
@@ -275,3 +276,34 @@ def get_browse_count(location_id):
 # 路由已合并到 /query 中，通过 keyword 参数搜索地点
 
 # 路由已合并到 /browse/<int:location_id> 中，通过请求体参数获取 user_id
+
+@location_bp.route('/fuzzy_search', methods=['GET'])
+def fuzzy_search_locations():
+    """
+    地点模糊查询 - 用于AI生成模块的自动完成
+    """
+    try:
+        query = request.args.get('query', '').strip()
+        limit = int(request.args.get('limit', 10))
+
+        if not query:
+            # 如果没有查询词，返回热门地点
+            locations = Location.query.order_by(Location.popularity.desc()).limit(limit).all()
+        else:
+            # 模糊搜索地点名称和关键词
+            locations = Location.query.filter(
+                db.or_(
+                    Location.name.like(f'%{query}%'),
+                    Location.keyword.like(f'%{query}%')
+                )
+            ).limit(limit).all()
+
+        result = []
+        for location in locations:
+            # 使用Location模型的to_dict方法，确保图片URL正确处理
+            result.append(location.to_dict())
+
+        return success(result, 'Fuzzy search completed successfully')
+
+    except Exception as e:
+        return error(f'Error in fuzzy search: {str(e)}')

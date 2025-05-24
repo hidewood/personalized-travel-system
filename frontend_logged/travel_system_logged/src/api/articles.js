@@ -7,6 +7,16 @@ export const article = {
     return axios.get('/api/articles', { params });
   },
 
+  // 获取所有文章（用于AI生成模块）
+  getAllArticles() {
+    return axios.get('/api/articles', {
+      params: {
+        page: 1,
+        size: 100 // 获取更多文章用于选择
+      }
+    });
+  },
+
   // 获取文章详情
   getArticleById(id, incrementPopularity = true) {
     return axios.get(`/api/articles/${id}`, {
@@ -148,3 +158,7 @@ export const like = {
     return axios.get(`http://localhost:5000/api/article_like/count/${articleId}`);
   }
 };
+
+// 默认导出
+const articlesApi = article;
+export default articlesApi;

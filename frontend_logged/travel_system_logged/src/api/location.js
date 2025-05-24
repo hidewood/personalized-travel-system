@@ -24,6 +24,18 @@ export function getLocationDetail(locationId) {
 }
 
 /**
+ * 根据ID获取地点信息
+ * @param {number} locationId - 地点ID
+ * @returns {Promise} - 返回地点信息的Promise
+ */
+export function getLocationById(locationId) {
+  return request({
+    url: `/api/locations/${locationId}`,
+    method: 'get'
+  });
+}
+
+/**
  * 按条件查询地点
  * @param {Object} params - 查询参数
  * @param {string} [params.name] - 地点名称，支持模糊查询
@@ -154,3 +166,36 @@ export function searchLocations(params) {
     params
   });
 }
+
+/**
+ * 模糊搜索地点
+ * @param {string} query - 搜索关键词
+ * @param {number} limit - 返回结果数量限制
+ * @returns {Promise} - 返回搜索结果的Promise
+ */
+export function fuzzySearchLocations(query, limit = 10) {
+  return request({
+    url: '/api/locations/fuzzy_search',
+    method: 'get',
+    params: { query, limit }
+  });
+}
+
+// 默认导出对象，包含所有API函数
+const locationApi = {
+  getAllLocations,
+  getLocationDetail,
+  getLocationById,
+  queryLocations,
+  updateLocationBrowseCount,
+  rateLocation,
+  getUserRating,
+  favoriteLocation,
+  unfavoriteLocation,
+  checkFavorite,
+  getUserFavorites,
+  searchLocations,
+  fuzzySearch: fuzzySearchLocations
+};
+
+export default locationApi;

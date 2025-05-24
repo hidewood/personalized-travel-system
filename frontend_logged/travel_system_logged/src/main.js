@@ -9,6 +9,9 @@ import 'process/browser'
 import './shims/resize-observer'
 import axios from 'axios'
 
+// 导入highlight.js样式
+import 'highlight.js/styles/github-dark.css'
+
 // 配置Axios
 axios.defaults.withCredentials = true // 允许跨域请求携带凭证
 // 移除错误的请求头设置

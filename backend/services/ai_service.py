@@ -96,17 +96,21 @@ class AIService:
         if not self.enable_cache:
             return None
 
-        # 计算请求数据的哈希值
-        request_hash = hashlib.md5(json.dumps(request_data, sort_keys=True).encode()).hexdigest()
+        try:
+            # 计算请求数据的哈希值
+            request_hash = hashlib.md5(json.dumps(request_data, sort_keys=True).encode()).hexdigest()
 
-        # 查询缓存
-        cache = AICache.query.filter_by(request_hash=request_hash).first()
+            # 查询缓存
+            cache = AICache.query.filter_by(request_hash=request_hash).first()
 
-        # 如果缓存存在且未过期，返回缓存的响应
-        if cache and cache.expires_at > datetime.now():
-            return cache.response
+            # 如果缓存存在且未过期，返回缓存的响应
+            if cache and cache.expires_at > datetime.now():
+                return cache.response
 
-        return None
+            return None
+        except Exception as e:
+            print(f"缓存查询失败，跳过缓存: {e}")
+            return None
 
     def _set_cache(self, request_data: Dict, response: str) -> None:
         """
@@ -119,29 +123,33 @@ class AIService:
         if not self.enable_cache:
             return
 
-        # 计算请求数据的哈希值
-        request_hash = hashlib.md5(json.dumps(request_data, sort_keys=True).encode()).hexdigest()
+        try:
+            # 计算请求数据的哈希值
+            request_hash = hashlib.md5(json.dumps(request_data, sort_keys=True).encode()).hexdigest()
 
-        # 计算过期时间 - 使用MySQL兼容的方式
-        expires_at = datetime.now() + timedelta(seconds=self.cache_expiration)
+            # 计算过期时间 - 使用MySQL兼容的方式
+            expires_at = datetime.now() + timedelta(seconds=self.cache_expiration)
 
-        # 查询是否已存在缓存
-        cache = AICache.query.filter_by(request_hash=request_hash).first()
+            # 查询是否已存在缓存
+            cache = AICache.query.filter_by(request_hash=request_hash).first()
 
-        if cache:
-            # 更新缓存
-            cache.response = response
-            cache.expires_at = expires_at
-        else:
-            # 创建新缓存
-            cache = AICache(
-                request_hash=request_hash,
-                response=response,
-                expires_at=expires_at
-            )
-            db.session.add(cache)
+            if cache:
+                # 更新缓存
+                cache.response = response
+                cache.expires_at = expires_at
+            else:
+                # 创建新缓存
+                cache = AICache(
+                    request_hash=request_hash,
+                    response=response,
+                    expires_at=expires_at
+                )
+                db.session.add(cache)
 
-        db.session.commit()
+            db.session.commit()
+        except Exception as e:
+            print(f"缓存保存失败，跳过缓存: {e}")
+            # 不抛出异常，继续正常流程
 
     def generate_text(self, prompt: str, max_tokens: int = None, temperature: float = None) -> str:
         """
@@ -205,24 +213,59 @@ class AIService:
                 "stream": False
             }
 
-            # 发送请求
-            response = requests.post(url, headers=headers, json=payload)
+            print(f"发送DeepSeek API请求到: {url}")
+            print(f"请求payload模型: {payload['model']}, max_tokens: {payload['max_tokens']}")
 
-            if response.status_code == 200:
-                result = response.json()
-                content = result.get("choices", [{}])[0].get("message", {}).get("content", "").strip()
-                return content
-            else:
-                # 尝试解析错误响应
+            # 添加重试机制
+            max_retries = 2
+            for attempt in range(max_retries + 1):
                 try:
-                    error_json = response.json()
-                    # 直接返回错误JSON，让调用者处理
-                    return json.dumps({"error": error_json})
-                except:
-                    error_message = f"DeepSeek API错误: {response.status_code} - {response.text}"
-                    return json.dumps({"error": {"message": error_message}})
+                    print(f"DeepSeek API调用尝试 {attempt + 1}/{max_retries + 1}")
+
+                    # 发送请求，增加超时时间
+                    response = requests.post(url, headers=headers, json=payload, timeout=45)
+
+                    print(f"DeepSeek API响应状态码: {response.status_code}")
+
+                    if response.status_code == 200:
+                        result = response.json()
+                        content = result.get("choices", [{}])[0].get("message", {}).get("content", "").strip()
+                        print(f"DeepSeek API调用成功，返回内容长度: {len(content)}")
+                        return content
+                    else:
+                        # 尝试解析错误响应
+                        try:
+                            error_json = response.json()
+                            print(f"DeepSeek API错误响应: {error_json}")
+                            # 直接返回错误JSON，让调用者处理
+                            return json.dumps({"error": error_json})
+                        except:
+                            error_message = f"DeepSeek API错误: {response.status_code} - {response.text}"
+                            print(f"DeepSeek API错误: {error_message}")
+                            return json.dumps({"error": {"message": error_message}})
+
+                except requests.exceptions.Timeout:
+                    print(f"DeepSeek API超时 (尝试 {attempt + 1})")
+                    if attempt < max_retries:
+                        print("等待5秒后重试...")
+                        import time
+                        time.sleep(5)
+                        continue
+                    else:
+                        return json.dumps({"error": {"message": "API调用超时，请稍后重试"}})
+
+                except requests.exceptions.ConnectionError:
+                    print(f"DeepSeek API连接错误 (尝试 {attempt + 1})")
+                    if attempt < max_retries:
+                        print("等待3秒后重试...")
+                        import time
+                        time.sleep(3)
+                        continue
+                    else:
+                        return json.dumps({"error": {"message": "网络连接错误，请检查网络"}})
 
         except Exception as e:
+            print(f"DeepSeek API调用异常: {str(e)}")
             return json.dumps({"error": {"message": f"API调用异常: {str(e)}"}})
 
     def _call_openai(self, prompt: str, max_tokens: int = None, temperature: float = None) -> str:

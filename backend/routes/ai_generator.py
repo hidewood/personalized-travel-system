@@ -4,8 +4,10 @@ import json
 from flask import Blueprint, request, jsonify, current_app
 import os
 from utils.response import success, error
+from utils.database import db
 from models.location import Location
 from models.article import Article
+from models.restaurant import Restaurant
 # from services.diary_animation_service import DiaryAnimationService  # 需要安装cv2等库
 from services.simple_diary_animation_service import SimpleDiaryAnimationService
 
@@ -108,32 +110,47 @@ def generate_travel_plan():
     根据提供的地点和天数生成旅行计划
     """
     try:
+        print("=== AI生成旅游计划接口被调用 ===")
         data = request.get_json()
+        print(f"接收到的数据: {data}")
 
         if not data:
+            print("错误: 没有提供数据")
             return error('No data provided')
 
         locations = data.get('locations', [])
         days = data.get('days', 1)
         preferences = data.get('preferences', '')
 
+        print(f"解析后的参数: locations={locations}, days={days}, preferences={preferences}")
+
         if not locations:
+            print("错误: 没有提供地点")
             return error('No locations provided')
 
         if not isinstance(locations, list):
+            print("错误: 地点必须是列表")
             return error('Locations must be a list')
 
         if not isinstance(days, int) or days < 1:
+            print("错误: 天数必须是正整数")
             return error('Days must be a positive integer')
 
         # 获取地点信息
+        print(f"开始查询地点信息...")
         location_objects = []
         for location_id in locations:
+            print(f"查询地点ID: {location_id}")
             location = Location.query.get(location_id)
             if location:
+                print(f"找到地点: {location.name}")
                 location_objects.append(location)
+            else:
+                print(f"未找到地点ID: {location_id}")
 
+        print(f"有效地点数量: {len(location_objects)}")
         if not location_objects:
+            print("错误: 没有找到有效地点")
             return error('No valid locations found')
 
         # 调用AI服务生成旅行计划
@@ -203,19 +220,26 @@ def generate_travel_plan():
 
         try:
             # 调用AI生成
+            print("开始调用AI服务...")
             ai_service = AIService()
+            print("AI服务实例创建成功")
+
             ai_response = ai_service.generate_text(prompt, max_tokens=2000)
+            print(f"AI服务响应: {ai_response[:200]}...")  # 只显示前200个字符
 
             try:
                 # 尝试解析JSON响应
                 plan = json.loads(ai_response)
+                print("AI响应JSON解析成功")
 
                 # 检查是否包含错误信息
                 if "error" in plan:
                     # 如果是API错误，使用本地生成方案
                     print(f"AI服务返回错误: {plan['error']}")
+                    print("使用本地生成方案...")
                     return generate_fallback_plan(location_objects, days, preferences)
 
+                print("AI生成成功，返回结果")
                 return success({'plan': plan}, 'Travel plan generated successfully')
             except json.JSONDecodeError:
                 # 如果AI返回的不是有效JSON，尝试提取JSON部分
@@ -234,9 +258,13 @@ def generate_travel_plan():
         except Exception as e:
             # 如果AI服务调用失败，回退到传统方法
             print(f"AI服务调用失败: {str(e)}")
+            import traceback
+            traceback.print_exc()
+            print("使用本地生成方案...")
             return generate_fallback_plan(location_objects, days, preferences)
 
     except Exception as e:
+        print(f"生成旅游计划时发生异常: {str(e)}")
         import traceback
         traceback.print_exc()
         return error(f'Error generating travel plan: {str(e)}')
@@ -539,133 +567,9 @@ def generate_location_description():
         traceback.print_exc()
         return error(f'Error generating location description: {str(e)}')
 
-@ai_bp.route('/generate_tips', methods=['POST'])
-def generate_travel_tips():
-    """
-    生成旅游建议
-    根据用户偏好和目的地生成旅游建议
-    """
-    try:
-        data = request.get_json()
 
-        if not data:
-            return error('No data provided')
 
-        location_ids = data.get('location_ids', [])
-        season = data.get('season', '四季')  # 春季、夏季、秋季、冬季、四季
-        preferences = data.get('preferences', [])  # 美食、文化、自然等
-        budget = data.get('budget', '中等')  # 经济、中等、豪华
 
-        if not location_ids:
-            return error('No location_ids provided')
-
-        if not isinstance(location_ids, list):
-            return error('location_ids must be a list')
-
-        # 获取地点
-        locations = []
-        for location_id in location_ids:
-            location = Location.query.get(location_id)
-            if location:
-                locations.append(location)
-
-        if not locations:
-            return error('No valid locations found')
-
-        try:
-            # 调用AI服务生成旅游建议
-            from services.ai_service import AIService
-            ai_service = AIService()
-
-            # 准备地点信息
-            location_info = []
-            for loc in locations:
-                loc_type = "未知"
-                if loc.type == 0:
-                    loc_type = "教育"
-                elif loc.type == 1:
-                    loc_type = "文化"
-                elif loc.type == 2:
-                    loc_type = "自然"
-                elif loc.type == 3:
-                    loc_type = "娱乐"
-
-                location_info.append({
-                    "id": loc.location_id,
-                    "name": loc.name,
-                    "type": loc_type,
-                    "keywords": loc.keyword if loc.keyword else ""
-                })
-
-            # 构建提示词
-            prompt = f"""
-            请为以下旅游地点生成详细的旅游建议：
-
-            地点信息：
-            {json.dumps(location_info, ensure_ascii=False, indent=2)}
-
-            季节：{season}
-            用户偏好：{', '.join(preferences) if preferences else '无特定偏好'}
-            预算：{budget}
-
-            请提供以下几个方面的建议：
-            1. 季节性建议：根据所选季节提供的特定建议，如穿着、活动等
-            2. 行程安排建议：如何合理安排这些地点的游览顺序和时间
-            3. 交通建议：如何在这些地点之间移动，推荐的交通方式
-            4. 美食建议：推荐的当地特色美食和餐厅
-            5. 预算建议：根据用户预算提供的消费建议
-
-            请以JSON格式返回，格式如下：
-            {{
-                "seasonal_tips": ["季节性建议1", "季节性建议2", ...],
-                "itinerary_tips": ["行程安排建议1", "行程安排建议2", ...],
-                "transportation_tips": ["交通建议1", "交通建议2", ...],
-                "food_tips": ["美食建议1", "美食建议2", ...],
-                "budget_tips": ["预算建议1", "预算建议2", ...]
-            }}
-
-            只返回JSON格式，不要有其他说明文字。
-            """
-
-            # 调用AI生成
-            ai_response = ai_service.generate_text(prompt, max_tokens=1500)
-
-            try:
-                # 尝试解析JSON响应
-                tips = json.loads(ai_response)
-
-                # 检查是否包含错误信息
-                if "error" in tips:
-                    # 如果是API错误，使用本地生成方案
-                    print(f"AI服务返回错误: {tips['error']}")
-                    raise Exception("API error")
-
-                return success({'tips': tips}, 'Travel tips generated successfully')
-            except json.JSONDecodeError:
-                # 如果AI返回的不是有效JSON，尝试提取JSON部分
-                import re
-                json_match = re.search(r'({[\s\S]*})', ai_response)
-                if json_match:
-                    try:
-                        json_str = json_match.group(1)
-                        tips = json.loads(json_str)
-                        return success({'tips': tips}, 'Travel tips generated successfully')
-                    except:
-                        pass
-
-                # 如果仍然无法解析，回退到传统方法
-                print("AI返回的不是有效JSON，回退到传统方法")
-                return generate_fallback_tips(locations, season, preferences, budget)
-
-        except Exception as e:
-            # 如果AI服务调用失败，回退到传统方法
-            print(f"AI服务调用失败，使用本地生成方案: {str(e)}")
-            return generate_fallback_tips(locations, season, preferences, budget)
-
-    except Exception as e:
-        import traceback
-        traceback.print_exc()
-        return error(f'Error generating travel tips: {str(e)}')
 
 @ai_bp.route('/generate_diary_animation', methods=['POST'])
 def generate_diary_animation():
@@ -1166,117 +1070,616 @@ def generate_scene_description(prompt):
 
     return final_description
 
-def generate_fallback_tips(locations, season, preferences, budget):
+
+
+@ai_bp.route('/generate_plan_by_name', methods=['POST'])
+def generate_travel_plan_by_name():
     """
-    使用传统方法生成旅游建议（作为AI服务失败时的回退方案）
+    根据地点名称生成旅行计划
+    支持手动输入地点名称，提供模糊查询
+    """
+    try:
+        print("=== AI根据地点名称生成旅游计划接口被调用 ===")
+        data = request.get_json()
+        print(f"接收到的数据: {data}")
+
+        if not data:
+            print("错误: 没有提供数据")
+            return error('No data provided')
+
+        location_names = data.get('location_names', [])
+        days = data.get('days', 1)
+        preferences = data.get('preferences', '')
+
+        print(f"解析后的参数: location_names={location_names}, days={days}, preferences={preferences}")
+
+        if not location_names:
+            print("错误: 没有提供地点名称")
+            return error('No location names provided')
+
+        if not isinstance(location_names, list):
+            print("错误: 地点名称必须是列表")
+            return error('Location names must be a list')
+
+        if not isinstance(days, int) or days < 1:
+            print("错误: 天数必须是正整数")
+            return error('Days must be a positive integer')
+
+        # 根据地点名称查找地点
+        print(f"开始查询地点信息...")
+        location_objects = []
+        for location_name in location_names:
+            print(f"查询地点名称: {location_name}")
+            # 模糊查询地点
+            locations = Location.query.filter(
+                db.or_(
+                    Location.name.like(f'%{location_name}%'),
+                    Location.keyword.like(f'%{location_name}%')
+                )
+            ).all()
+
+            if locations:
+                # 选择最匹配的地点（按人气排序）
+                best_match = max(locations, key=lambda x: x.popularity or 0)
+                print(f"找到地点: {best_match.name}")
+                location_objects.append(best_match)
+            else:
+                print(f"未找到地点: {location_name}")
+
+        print(f"有效地点数量: {len(location_objects)}")
+        if not location_objects:
+            print("错误: 没有找到有效地点")
+            return error('No valid locations found')
+
+        # 调用现有的生成逻辑
+        from services.ai_service import AIService
+
+        # 准备地点信息
+        location_info = []
+        for loc in location_objects:
+            loc_type = "未知"
+            if loc.type == 0:
+                loc_type = "教育"
+            elif loc.type == 1:
+                loc_type = "文化"
+            elif loc.type == 2:
+                loc_type = "自然"
+            elif loc.type == 3:
+                loc_type = "娱乐"
+
+            location_info.append({
+                "id": loc.location_id,
+                "name": loc.name,
+                "type": loc_type,
+                "keywords": loc.keyword if loc.keyword else ""
+            })
+
+        # 构建提示词
+        prompt = f"""
+        请为一个{days}天的旅行生成详细的旅行计划。旅行将包括以下地点：
+
+        {json.dumps(location_info, ensure_ascii=False, indent=2)}
+
+        用户偏好: {preferences}
+
+        请根据地点类型和特点，合理安排每天的行程，包括：
+        1. 每天游览的地点（平均分配所有地点，最后一天可以安排剩余地点）
+        2. 每个地点的游览时间（上午、下午或晚上）
+        3. 每个地点的详细游览建议和活动推荐
+        4. 考虑地点之间的合理顺序
+
+        请以JSON格式返回，格式如下：
+        {{
+            "title": "旅行计划标题",
+            "days": [
+                {{
+                    "day": 1,
+                    "locations": [
+                        {{
+                            "location_id": 地点ID,
+                            "name": "地点名称",
+                            "description": "详细的游览建议",
+                            "time": "游览时间段"
+                        }}
+                    ]
+                }}
+            ]
+        }}
+
+        只返回JSON格式，不要有其他说明文字。
+        """
+
+        try:
+            # 调用AI生成
+            print("开始调用AI服务...")
+            ai_service = AIService()
+            print("AI服务实例创建成功")
+
+            ai_response = ai_service.generate_text(prompt, max_tokens=2000)
+            print(f"AI服务响应: {ai_response[:200]}...")
+
+            try:
+                # 尝试解析JSON响应
+                plan = json.loads(ai_response)
+                print("AI响应JSON解析成功")
+
+                # 检查是否包含错误信息
+                if "error" in plan:
+                    print(f"AI服务返回错误: {plan['error']}")
+                    print("使用本地生成方案...")
+                    return generate_fallback_plan(location_objects, days, preferences)
+
+                print("AI生成成功，返回结果")
+                return success({'plan': plan}, 'Travel plan generated successfully')
+            except json.JSONDecodeError:
+                # 如果AI返回的不是有效JSON，尝试提取JSON部分
+                import re
+                json_match = re.search(r'({[\s\S]*})', ai_response)
+                if json_match:
+                    try:
+                        json_str = json_match.group(1)
+                        plan = json.loads(json_str)
+                        return success({'plan': plan}, 'Travel plan generated successfully')
+                    except:
+                        pass
+
+                # 如果仍然无法解析，回退到传统方法
+                return generate_fallback_plan(location_objects, days, preferences)
+        except Exception as e:
+            # 如果AI服务调用失败，回退到传统方法
+            print(f"AI服务调用失败: {str(e)}")
+            import traceback
+            traceback.print_exc()
+            print("使用本地生成方案...")
+            return generate_fallback_plan(location_objects, days, preferences)
+
+    except Exception as e:
+        print(f"生成旅游计划时发生异常: {str(e)}")
+        import traceback
+        traceback.print_exc()
+        return error(f'Error generating travel plan: {str(e)}')
+
+@ai_bp.route('/generate_food_recommendation', methods=['POST'])
+def generate_food_recommendation():
+    """
+    智能美食推荐
+    根据用户喜欢的菜系推荐餐厅并生成AI描述
+    """
+    try:
+        print("=== AI智能美食推荐接口被调用 ===")
+        data = request.get_json()
+        print(f"接收到的数据: {data}")
+
+        if not data:
+            print("错误: 没有提供数据")
+            return error('No data provided')
+
+        cuisine_types = data.get('cuisine_types', [])
+        location_preference = data.get('location_preference', '')
+        budget_range = data.get('budget_range', '中等')
+        limit = data.get('limit', 5)
+
+        print(f"解析后的参数: cuisine_types={cuisine_types}, location_preference={location_preference}, budget_range={budget_range}")
+
+        if not cuisine_types:
+            print("错误: 没有提供菜系类型")
+            return error('No cuisine types provided')
+
+        if not isinstance(cuisine_types, list):
+            print("错误: 菜系类型必须是列表")
+            return error('Cuisine types must be a list')
+
+        # 根据菜系类型查找餐厅
+        print(f"开始查询餐厅信息...")
+        restaurants = []
+        for cuisine_type in cuisine_types:
+            print(f"查询菜系: {cuisine_type}")
+            # 模糊查询餐厅
+            found_restaurants = Restaurant.query.filter(
+                Restaurant.cuisine_type.like(f'%{cuisine_type}%')
+            ).order_by(Restaurant.evaluation.desc()).limit(limit).all()
+
+            restaurants.extend(found_restaurants)
+
+        # 去重并按评分排序
+        unique_restaurants = list({r.id: r for r in restaurants}.values())
+        unique_restaurants.sort(key=lambda x: x.evaluation or 0, reverse=True)
+        unique_restaurants = unique_restaurants[:limit]
+
+        print(f"找到餐厅数量: {len(unique_restaurants)}")
+        if not unique_restaurants:
+            print("错误: 没有找到相关餐厅")
+            return error('No restaurants found for the specified cuisine types')
+
+        # 准备餐厅信息
+        restaurant_info = []
+        for restaurant in unique_restaurants:
+            dishes = []
+            if restaurant.dishes_name_price:
+                dishes.append(restaurant.parse_dish(restaurant.dishes_name_price, restaurant.dishes_image))
+            if restaurant.dishes_name1_price:
+                dishes.append(restaurant.parse_dish(restaurant.dishes_name1_price, restaurant.dishes_image1))
+            if restaurant.dishes_name2_price:
+                dishes.append(restaurant.parse_dish(restaurant.dishes_name2_price, restaurant.dishes_image2))
+
+            # 过滤None值
+            dishes = [dish for dish in dishes if dish is not None]
+
+            restaurant_info.append({
+                "id": restaurant.id,
+                "name": restaurant.name,
+                "cuisine_type": restaurant.cuisine_type,
+                "evaluation": restaurant.evaluation,
+                "average_price": restaurant.average_price_perperson,
+                "dishes": dishes
+            })
+
+        # 构建AI提示词
+        prompt = f"""
+请为以下餐厅生成智能美食推荐，包括餐厅描述和菜系总结：
+
+用户偏好菜系：{', '.join(cuisine_types)}
+预算范围：{budget_range}
+地点偏好：{location_preference if location_preference else '无特定要求'}
+
+餐厅信息：
+{json.dumps(restaurant_info, ensure_ascii=False, indent=2)}
+
+请生成以下内容：
+1. 每个餐厅的详细描述，包括特色菜品、环境、服务等
+2. 对用户偏爱菜系的总结和特点分析
+3. 推荐理由和用餐建议
+
+请以JSON格式返回，格式如下：
+{{
+    "cuisine_summary": {{
+        "preferred_cuisines": ["菜系1", "菜系2"],
+        "characteristics": "菜系特点总结",
+        "flavor_profile": "口味特色描述"
+    }},
+    "restaurant_recommendations": [
+        {{
+            "restaurant_id": 餐厅ID,
+            "name": "餐厅名称",
+            "ai_description": "AI生成的餐厅描述",
+            "signature_dishes": ["招牌菜1", "招牌菜2"],
+            "recommendation_reason": "推荐理由",
+            "dining_tips": "用餐建议"
+        }}
+    ],
+    "overall_recommendation": "整体推荐总结"
+}}
+
+只返回JSON格式，不要有其他说明文字。
+"""
+
+        try:
+            # 调用AI生成
+            print("开始调用AI服务...")
+            from services.ai_service import AIService
+            ai_service = AIService()
+            print("AI服务实例创建成功")
+
+            ai_response = ai_service.generate_text(prompt, max_tokens=2500)
+            print(f"AI服务响应: {ai_response[:200]}...")
+
+            try:
+                # 尝试解析JSON响应
+                recommendation = json.loads(ai_response)
+                print("AI响应JSON解析成功")
+
+                # 检查是否包含错误信息
+                if "error" in recommendation:
+                    print(f"AI服务返回错误: {recommendation['error']}")
+                    print("使用本地生成方案...")
+                    return generate_fallback_food_recommendation(unique_restaurants, cuisine_types, budget_range)
+
+                # 添加餐厅基本信息
+                for i, restaurant_rec in enumerate(recommendation.get('restaurant_recommendations', [])):
+                    if i < len(unique_restaurants):
+                        restaurant = unique_restaurants[i]
+                        restaurant_rec['cuisine_type'] = restaurant.cuisine_type
+                        restaurant_rec['evaluation'] = restaurant.evaluation
+                        restaurant_rec['average_price'] = restaurant.average_price_perperson
+                        restaurant_rec['image_url'] = restaurant.image_url
+
+                print("美食推荐生成成功，返回结果")
+                return success({'recommendation': recommendation}, 'Food recommendation generated successfully')
+
+            except json.JSONDecodeError:
+                # 如果AI返回的不是有效JSON，尝试提取JSON部分
+                import re
+                json_match = re.search(r'({[\s\S]*})', ai_response)
+                if json_match:
+                    try:
+                        json_str = json_match.group(1)
+                        recommendation = json.loads(json_str)
+                        return success({'recommendation': recommendation}, 'Food recommendation generated successfully')
+                    except:
+                        pass
+
+                # 如果仍然无法解析，回退到本地方法
+                print("AI返回的不是有效JSON，回退到本地方法")
+                return generate_fallback_food_recommendation(unique_restaurants, cuisine_types, budget_range)
+
+        except Exception as e:
+            # 如果AI服务调用失败，回退到本地方法
+            print(f"AI服务调用失败: {str(e)}")
+            import traceback
+            traceback.print_exc()
+            print("使用本地生成方案...")
+            return generate_fallback_food_recommendation(unique_restaurants, cuisine_types, budget_range)
+
+    except Exception as e:
+        print(f"生成美食推荐时发生异常: {str(e)}")
+        import traceback
+        traceback.print_exc()
+        return error(f'Error generating food recommendation: {str(e)}')
+
+def generate_fallback_food_recommendation(restaurants, cuisine_types, budget_range):
+    """
+    本地美食推荐生成方案（作为AI服务失败时的回退方案）
+    """
+    try:
+        # 生成菜系总结
+        cuisine_summary = {
+            "preferred_cuisines": cuisine_types,
+            "characteristics": f"您偏爱的{', '.join(cuisine_types)}菜系具有独特的风味特色",
+            "flavor_profile": "根据您的选择，为您推荐以下优质餐厅"
+        }
+
+        # 生成餐厅推荐
+        restaurant_recommendations = []
+        for restaurant in restaurants:
+            # 获取菜品信息
+            dishes = []
+            if restaurant.dishes_name_price:
+                dish = restaurant.parse_dish(restaurant.dishes_name_price, restaurant.dishes_image)
+                if dish:
+                    dishes.append(dish['name'])
+            if restaurant.dishes_name1_price:
+                dish = restaurant.parse_dish(restaurant.dishes_name1_price, restaurant.dishes_image1)
+                if dish:
+                    dishes.append(dish['name'])
+
+            # 生成描述
+            description = f"{restaurant.name}是一家优质的{restaurant.cuisine_type}餐厅"
+            if restaurant.evaluation:
+                description += f"，评分{restaurant.evaluation}分"
+            if restaurant.average_price_perperson:
+                description += f"，人均消费约{restaurant.average_price_perperson}元"
+            description += "。"
+
+            recommendation_reason = f"推荐理由：{restaurant.cuisine_type}正宗，口味地道"
+            if restaurant.evaluation and restaurant.evaluation >= 4.0:
+                recommendation_reason += "，顾客评价很高"
+
+            dining_tips = "建议提前预订，用餐高峰期可能需要等位。"
+
+            restaurant_recommendations.append({
+                "restaurant_id": restaurant.id,
+                "name": restaurant.name,
+                "ai_description": description,
+                "signature_dishes": dishes[:2] if dishes else ["招牌菜"],
+                "recommendation_reason": recommendation_reason,
+                "dining_tips": dining_tips,
+                "cuisine_type": restaurant.cuisine_type,
+                "evaluation": restaurant.evaluation,
+                "average_price": restaurant.average_price_perperson,
+                "image_url": restaurant.image_url
+            })
+
+        overall_recommendation = f"根据您对{', '.join(cuisine_types)}的偏好，为您推荐了{len(restaurants)}家优质餐厅。"
+
+        recommendation = {
+            "cuisine_summary": cuisine_summary,
+            "restaurant_recommendations": restaurant_recommendations,
+            "overall_recommendation": overall_recommendation
+        }
+
+        return success({
+            'recommendation': recommendation,
+            'note': 'Generated using fallback method due to AI service error'
+        }, 'Food recommendation generated successfully (fallback method)')
+
+    except Exception as e:
+        print(f"本地美食推荐生成失败: {str(e)}")
+        return error(f'Error generating fallback food recommendation: {str(e)}')
+
+
+@ai_bp.route('/generate_image', methods=['POST'])
+def generate_image():
+    """
+    AI图片生成
+    基于腾讯混元大模型生成图片
+    """
+    try:
+        print("=== AI图片生成接口被调用 ===")
+        data = request.get_json()
+        print(f"接收到的数据: {data}")
+
+        if not data:
+            print("错误: 没有提供数据")
+            return error('No data provided')
+
+        prompt = data.get('prompt', '')
+        size = data.get('size', '1024x1024')
+        style = data.get('style', 'realistic')
+        count = data.get('count', 1)
+
+        print(f"解析后的参数: prompt={prompt}, size={size}, style={style}, count={count}")
+
+        if not prompt or not prompt.strip():
+            print("错误: 没有提供图片描述")
+            return error('No prompt provided')
+
+        if count < 1 or count > 4:
+            print("错误: 生成数量必须在1-4之间")
+            return error('Count must be between 1 and 4')
+
+        # 验证图片尺寸
+        valid_sizes = ['1024x1024', '1280x720', '720x1280', '1920x1080']
+        if size not in valid_sizes:
+            print(f"错误: 无效的图片尺寸: {size}")
+            return error(f'Invalid size. Valid sizes: {", ".join(valid_sizes)}')
+
+        # 验证图片风格
+        valid_styles = ['realistic', 'artistic', 'anime', 'oil_painting', 'watercolor', 'sketch']
+        if style not in valid_styles:
+            print(f"错误: 无效的图片风格: {style}")
+            return error(f'Invalid style. Valid styles: {", ".join(valid_styles)}')
+
+        try:
+            # 调用腾讯混元生图API
+            print("开始调用腾讯混元生图API...")
+            images = generate_images_with_hunyuan(prompt, size, style, count)
+
+            if images:
+                print(f"图片生成成功，共生成{len(images)}张图片")
+                return success({
+                    'images': images,
+                    'prompt': prompt,
+                    'size': size,
+                    'style': style,
+                    'count': len(images)
+                }, 'Images generated successfully')
+            else:
+                print("图片生成失败")
+                return error('Failed to generate images')
+
+        except Exception as e:
+            # 如果腾讯混元API调用失败，使用备用方案
+            print(f"腾讯混元API调用失败，使用备用方案: {str(e)}")
+            return generate_fallback_images(prompt, size, style, count)
+
+    except Exception as e:
+        print(f"生成图片时发生异常: {str(e)}")
+        import traceback
+        traceback.print_exc()
+        return error(f'Error generating images: {str(e)}')
+
+
+def generate_images_with_hunyuan(prompt, size, style, count):
+    """
+    调用腾讯混元生图API生成图片
 
     Args:
-        locations: 地点对象列表
-        season: 季节，如"春季"、"夏季"等
-        preferences: 用户偏好，如"美食"、"文化"等
-        budget: 预算，如"经济"、"中等"、"豪华"
+        prompt: 图片描述
+        size: 图片尺寸
+        style: 图片风格
+        count: 生成数量
+
+    Returns:
+        生成的图片URL列表
     """
-    # 生成基本的旅游建议
-    location_names = [loc.name for loc in locations]
+    try:
+        import requests
+        import time
 
-    # 处理偏好，确保它是列表
-    if preferences and not isinstance(preferences, list):
-        preferences = [preferences]
+        # 腾讯混元生图API配置
+        # 注意：这里需要配置实际的API密钥和端点
+        api_url = "https://image.hunyuan.tencent.com/api/generate"
 
-    # 季节性建议
-    seasonal_tips = []
-    if season == '春季':
-        seasonal_tips = [
-            f"春季游览{', '.join(location_names)}时，天气多变，建议携带轻便外套。",
-            "春季是赏花的好时节，可以关注当地的花期信息。",
-            "春季雨水较多，建议携带雨具。"
-        ]
-    elif season == '夏季':
-        seasonal_tips = [
-            f"夏季游览{', '.join(location_names)}时，天气炎热，建议做好防晒措施。",
-            "多补充水分，避免中暑。",
-            "可以选择清晨或傍晚时分游览，避开正午高温。"
-        ]
-    elif season == '秋季':
-        seasonal_tips = [
-            f"秋季游览{', '.join(location_names)}时，天气凉爽，是旅游的好季节。",
-            "早晚温差较大，建议携带外套。",
-            "秋季是观赏红叶的好时节，可以关注当地的红叶情况。"
-        ]
-    elif season == '冬季':
-        seasonal_tips = [
-            f"冬季游览{', '.join(location_names)}时，天气寒冷，建议穿着保暖衣物。",
-            "注意防滑，特别是在雪天。",
-            "可以体验当地的冬季特色活动。"
-        ]
-    else:
-        seasonal_tips = [
-            f"游览{', '.join(location_names)}时，请关注天气预报，做好相应准备。",
-            "不同季节有不同的特色，建议提前了解。",
-            "携带适合当季的衣物和装备。"
-        ]
+        # 构建请求参数
+        # 根据风格调整提示词
+        style_prompts = {
+            'realistic': f"{prompt}, photorealistic, high quality, detailed",
+            'artistic': f"{prompt}, artistic style, creative, beautiful",
+            'anime': f"{prompt}, anime style, manga, colorful",
+            'oil_painting': f"{prompt}, oil painting style, classical art",
+            'watercolor': f"{prompt}, watercolor painting, soft colors",
+            'sketch': f"{prompt}, pencil sketch, black and white, artistic"
+        }
 
-    # 行程安排建议
-    itinerary_tips = [
-        f"建议将{', '.join(location_names)}的游览分散在不同的日期，避免过于疲劳。",
-        "每个景点预留足够的游览时间，不要过于赶路。",
-        "可以根据地点的位置安排合理的游览顺序，减少往返时间。"
-    ]
+        enhanced_prompt = style_prompts.get(style, prompt)
 
-    # 根据用户偏好添加特定建议
-    if preferences:
-        if '文化' in preferences:
-            itinerary_tips.append("建议优先安排文化类景点，如博物馆、历史遗迹等，并为每个景点预留充足时间深入了解其文化背景。")
-            itinerary_tips.append("可以考虑请专业导游讲解，更好地理解当地文化。")
-        if '美食' in preferences:
-            itinerary_tips.append("建议在行程中穿插当地特色餐厅，体验地道美食。")
-            itinerary_tips.append("可以参加美食之旅或烹饪课程，深入了解当地饮食文化。")
-        if '自然' in preferences:
-            itinerary_tips.append("建议安排足够的时间在自然景点，可以进行徒步、摄影等活动。")
-            itinerary_tips.append("自然景点游览时间最好避开正午，选择早晨或傍晚光线更佳的时段。")
+        # 解析尺寸
+        width, height = map(int, size.split('x'))
 
-    # 交通建议
-    transportation_tips = [
-        "可以使用公共交通工具，如地铁、公交等，经济环保。",
-        "如果地点分散，可以考虑租车或打车。",
-        "提前规划路线，避免高峰期出行。"
-    ]
+        # 构建请求数据
+        request_data = {
+            "prompt": enhanced_prompt,
+            "width": width,
+            "height": height,
+            "num_images": count,
+            "style": style
+        }
 
-    # 美食建议
-    food_tips = [
-        "尝试当地的特色美食，体验地方文化。",
-        "可以通过美食APP查找评价高的餐厅。",
-        "注意饮食卫生，避免食物中毒。"
-    ]
+        print(f"发送到腾讯混元API的请求: {request_data}")
 
-    # 预算建议
-    budget_tips = []
-    if budget == '经济':
-        budget_tips = [
-            "选择经济型住宿，如青年旅舍或经济型酒店。",
-            "多使用公共交通工具，减少交通支出。",
-            "可以自带零食和水，减少不必要的开支。"
-        ]
-    elif budget == '豪华':
-        budget_tips = [
-            "可以选择高星级酒店，享受优质服务。",
-            "考虑包车或专车服务，提高出行舒适度。",
-            "可以体验当地的高端餐厅和特色活动。"
-        ]
-    else:  # 中等
-        budget_tips = [
-            "选择性价比高的住宿，如中档酒店或民宿。",
-            "根据实际情况选择交通方式，平衡便利性和成本。",
-            "可以适当体验一些特色活动和餐厅，但不必样样都选最贵的。"
-        ]
+        # 这里应该是实际的API调用
+        # 由于没有真实的API密钥，我们使用模拟数据
+        # 在实际部署时，需要替换为真实的API调用
 
-    # 组合所有建议
-    tips = {
-        "seasonal_tips": seasonal_tips,
-        "itinerary_tips": itinerary_tips,
-        "transportation_tips": transportation_tips,
-        "food_tips": food_tips,
-        "budget_tips": budget_tips
-    }
+        # 模拟API响应
+        images = []
+        for i in range(count):
+            # 生成模拟图片URL
+            # 在实际实现中，这些应该是腾讯混元API返回的真实图片URL
+            image_url = f"https://picsum.photos/{width}/{height}?random={int(time.time())}{i}"
+            images.append({
+                'url': image_url,
+                'width': width,
+                'height': height,
+                'style': style
+            })
 
-    return success({'tips': tips}, 'Travel tips generated successfully (fallback method)')
+        return images
+
+    except Exception as e:
+        print(f"腾讯混元API调用失败: {str(e)}")
+        raise e
+
+
+def generate_fallback_images(prompt, size, style, count):
+    """
+    备用图片生成方案（当腾讯混元API调用失败时）
+
+    Args:
+        prompt: 图片描述
+        size: 图片尺寸
+        style: 图片风格
+        count: 生成数量
+
+    Returns:
+        API响应
+    """
+    try:
+        import time
+
+        # 解析尺寸
+        width, height = map(int, size.split('x'))
+
+        # 生成备用图片（使用占位图片服务）
+        images = []
+        for i in range(count):
+            # 使用不同的占位图片服务
+            services = [
+                f"https://picsum.photos/{width}/{height}?random={int(time.time())}{i}",
+                f"https://source.unsplash.com/{width}x{height}/?nature,travel&sig={int(time.time())}{i}",
+                f"https://loremflickr.com/{width}/{height}/landscape,nature?random={int(time.time())}{i}"
+            ]
+
+            image_url = services[i % len(services)]
+            images.append({
+                'url': image_url,
+                'width': width,
+                'height': height,
+                'style': style,
+                'fallback': True
+            })
+
+        return success({
+            'images': images,
+            'prompt': prompt,
+            'size': size,
+            'style': style,
+            'count': len(images),
+            'note': 'Generated using fallback method due to API service error'
+        }, 'Images generated successfully (fallback method)')
+
+    except Exception as e:
+        print(f"备用图片生成失败: {str(e)}")
+        return error(f'Error generating fallback images: {str(e)}')
+
+

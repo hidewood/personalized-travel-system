@@ -87,6 +87,14 @@ const routes = [
     meta: {
       title: '景点详情'
     }
+  },
+  {
+    path: '/ai-generator',
+    name: 'AIGenerator',
+    component: () => import('@/views/AIGenerator.vue'),
+    meta: {
+      title: 'AI智能生成中心'
+    }
   }
 ]
 

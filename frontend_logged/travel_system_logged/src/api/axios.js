@@ -2,8 +2,8 @@ import axios from 'axios';
 
 // 创建axios实例
 const instance = axios.create({
-  baseURL: 'http://localhost:5000/api',
-  timeout: 15000, // 请求超时时间
+  baseURL: 'http://localhost:5000',
+  timeout: 60000, // 增加到60秒，AI生成可能需要更长时间
   headers: {
     'Content-Type': 'application/json'
   }

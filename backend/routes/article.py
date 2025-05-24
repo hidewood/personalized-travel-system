@@ -705,3 +705,39 @@ def get_user_articles(user_id):
         return error(str(e))
 
 # 此功能在前端实现更合适，已移除
+
+@article_bp.route('/fuzzy_search', methods=['GET'])
+def fuzzy_search_articles():
+    """
+    文章模糊查询 - 用于AI生成模块的自动完成
+    """
+    try:
+        query = request.args.get('query', '').strip()
+        limit = int(request.args.get('limit', 10))
+
+        if not query:
+            # 如果没有查询词，返回热门文章
+            articles = Article.query.order_by(Article.popularity.desc()).limit(limit).all()
+        else:
+            # 模糊搜索文章标题和地点
+            articles = Article.query.filter(
+                db.or_(
+                    Article.title.like(f'%{query}%'),
+                    Article.location.like(f'%{query}%')
+                )
+            ).limit(limit).all()
+
+        result = []
+        for article in articles:
+            result.append({
+                'article_id': article.article_id,
+                'title': article.title,
+                'location': article.location,
+                'popularity': article.popularity,
+                'created_at': article.created_at.isoformat() if article.created_at else None
+            })
+
+        return success(result, 'Fuzzy search completed successfully')
+
+    except Exception as e:
+        return error(f'Error in fuzzy search: {str(e)}')

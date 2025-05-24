@@ -130,7 +130,7 @@ import {
   rateLocation,
   getUserRating
 } from '@/api/location';
-import forbiddenCityImg from '@/assets/forbidden_city.jpg';
+
 
 const route = useRoute();
 const router = useRouter();
@@ -153,14 +153,26 @@ const locationTags = computed(() => {
 const locationImage = computed(() => {
   if (!location.value) return '';
 
-  // 构建完整的图片URL
-  if (location.value.image_url && location.value.image_url.startsWith('/uploads')) {
-    return `http://localhost:5000${location.value.image_url}`;
-  } else if (location.value.location_id) {
-    // 尝试使用基于ID的图片路径
-    return `http://localhost:5000/uploads/locations/${location.value.location_id}.jpg`;
+  // 严格按照后端返回的image_url字段构建完整URL
+  console.log(`LocationDetail - 处理景点 ${location.value.name} (ID: ${location.value.location_id}) 的图片URL:`, location.value.image_url);
+
+  if (location.value.image_url) {
+    // 后端已经处理过image_url，直接构建完整URL
+    if (location.value.image_url.startsWith('http')) {
+      // 如果已经是完整URL，直接使用
+      console.log('LocationDetail - 使用完整URL:', location.value.image_url);
+      return location.value.image_url;
+    } else {
+      // 如果是相对路径（后端已经处理为/uploads/locations/xxx.jpg格式），添加服务器地址
+      const fullUrl = `http://localhost:5000${location.value.image_url}`;
+      console.log('LocationDetail - 使用后端处理的相对路径:', fullUrl);
+      return fullUrl;
+    }
   } else {
-    return forbiddenCityImg;
+    // 没有图片URL时使用默认图片
+    const defaultUrl = `http://localhost:5000/uploads/locations/default_location.jpg`;
+    console.log('LocationDetail - 使用默认图片:', defaultUrl);
+    return defaultUrl;
   }
 });
 
@@ -515,7 +527,7 @@ const fetchCurrentUser = async () => {
    // currentUser.value = null;
   }
 };
- 
+
 watch(location, (newLocation) => {
   if (newLocation && currentUser.value) {
     fetchUserRating();

@@ -596,3 +596,75 @@ def get_collaborative_recommendations():
     except Exception as e:
         current_app.logger.error(f"获取协同过滤推荐出错: {str(e)}")
         return error(str(e))
+
+@food_bp.route('/fuzzy_search_cuisine', methods=['GET'])
+def fuzzy_search_cuisine():
+    """
+    菜系模糊查询 - 用于AI生成模块的自动完成
+    """
+    try:
+        query = request.args.get('query', '').strip()
+        limit = int(request.args.get('limit', 10))
+
+        if not query:
+            # 如果没有查询词，返回所有菜系
+            cuisine_types = db.session.query(Restaurant.cuisine_type).distinct().all()
+            result = [{'cuisine_type': cuisine[0]} for cuisine in cuisine_types if cuisine[0]][:limit]
+        else:
+            # 模糊搜索菜系类型
+            cuisine_types = db.session.query(Restaurant.cuisine_type).filter(
+                Restaurant.cuisine_type.like(f'%{query}%')
+            ).distinct().all()
+            result = [{'cuisine_type': cuisine[0]} for cuisine in cuisine_types if cuisine[0]][:limit]
+
+        return success(result, 'Fuzzy search completed successfully')
+
+    except Exception as e:
+        return error(f'Error in fuzzy search: {str(e)}')
+
+@food_bp.route('/fuzzy_search_restaurants', methods=['GET'])
+def fuzzy_search_restaurants():
+    """
+    餐厅模糊查询 - 用于AI生成模块的自动完成
+    """
+    try:
+        query = request.args.get('query', '').strip()
+        cuisine_type = request.args.get('cuisine_type', '').strip()
+        limit = int(request.args.get('limit', 10))
+
+        # 构建查询条件
+        query_conditions = []
+
+        if query:
+            query_conditions.append(
+                db.or_(
+                    Restaurant.name.like(f'%{query}%'),
+                    Restaurant.cuisine_type.like(f'%{query}%')
+                )
+            )
+
+        if cuisine_type:
+            query_conditions.append(Restaurant.cuisine_type == cuisine_type)
+
+        # 执行查询
+        if query_conditions:
+            restaurants = Restaurant.query.filter(db.and_(*query_conditions)).limit(limit).all()
+        else:
+            # 如果没有查询条件，返回热门餐厅
+            restaurants = Restaurant.query.order_by(Restaurant.popularity.desc()).limit(limit).all()
+
+        result = []
+        for restaurant in restaurants:
+            result.append({
+                'restaurant_id': restaurant.id,
+                'name': restaurant.name,
+                'cuisine_type': restaurant.cuisine_type,
+                'evaluation': restaurant.evaluation,
+                'popularity': restaurant.popularity,
+                'image_url': restaurant.image_url
+            })
+
+        return success(result, 'Fuzzy search completed successfully')
+
+    except Exception as e:
+        return error(f'Error in fuzzy search: {str(e)}')

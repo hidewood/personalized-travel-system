@@ -4,10 +4,14 @@
       <router-link to="/">个性化旅游系统</router-link>
     </div>
     <div class="nav-links">
-      <router-link to="/">首页</router-link>
+      <router-link to="/home">首页</router-link>
       <router-link to="/recommend">景点推荐</router-link>
-      <router-link to="/articles">旅游日记</router-link>
-      <router-link to="/planning">路线规划</router-link>
+      <router-link to="/diary">旅游日记</router-link>
+      <router-link to="/route">路线规划</router-link>
+      <router-link to="/ai-generator" class="ai-link">
+        <i class="el-icon-magic-stick"></i>
+        AI生成
+      </router-link>
     </div>
     <div class="auth-links">
       <!-- 根据登录状态显示不同的内容 -->
@@ -86,6 +90,30 @@ export default {
 .nav-links a:hover,
 .nav-links a.router-link-active {
   color: #409EFF;
+}
+
+.ai-link {
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  color: white !important;
+  padding: 8px 15px;
+  border-radius: 20px;
+  font-weight: 600;
+  transition: all 0.3s ease;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.ai-link:hover {
+  background: linear-gradient(135deg, #764ba2 0%, #667eea 100%);
+  transform: translateY(-2px);
+  box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+  color: white !important;
+}
+
+.ai-link.router-link-active {
+  background: linear-gradient(135deg, #764ba2 0%, #667eea 100%);
+  color: white !important;
 }
 
 .auth-links {

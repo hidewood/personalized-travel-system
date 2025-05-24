@@ -50,6 +50,10 @@
             <el-icon><Notebook /></el-icon>
             <span>游记社区</span>
           </el-menu-item>
+          <el-menu-item index="ai-generator" class="menu-item ai-menu-item">
+            <el-icon><MagicStick /></el-icon>
+            <span>AI生成</span>
+          </el-menu-item>
         </el-menu>
 
         <div class="header-right">
@@ -115,7 +119,8 @@ import {
   Position,
   Ticket,
   Notebook,
-  KnifeFork
+  KnifeFork,
+  MagicStick
 } from '@element-plus/icons-vue'
 const backendBaseUrl = 'http://localhost:5000'; // 后端地址
 import defaultAvatar from '@/assets/belog.jpg';
@@ -142,6 +147,8 @@ const updateActiveMenu = () => {
     activeMenu.value = 'food'
   } else if (path.includes('/diary')) {
     activeMenu.value = 'diary'
+  } else if (path.includes('/ai-generator')) {
+    activeMenu.value = 'ai-generator'
   } else if (path === '/home') {
     activeMenu.value = ''
   }
@@ -178,6 +185,9 @@ const handleMenuSelect = (key) => {
       break
     case 'diary':
       router.push('/diary')
+      break
+    case 'ai-generator':
+      router.push('/ai-generator')
       break
   }
 }
@@ -421,20 +431,20 @@ const saveAvatar = async () => {
       // 1. 将Base64转换为Blob/File对象
       const base64Response = await fetch(avatarPreview.value);
       const blob = await base64Response.blob();
-      const file = new File([blob], "avatar.jpg", { type: blob.type }); 
-      let userId = null; 
+      const file = new File([blob], "avatar.jpg", { type: blob.type });
+      let userId = null;
       if (store.getters.isAuthenticated && store.getters.currentUser) {
         userId = store.getters.currentUser.user_id || store.getters.currentUser.id;
-      } 
+      }
       if (!userId) {
         const currentUser = JSON.parse(localStorage.getItem('currentUser') || '{}');
         userId = currentUser.user_id || currentUser.id;
-      } 
+      }
       if (!userId) {
         ElMessage.error('无法获取用户ID，请重新登录');
         return;
       }
- 
+
       const formData = new FormData();
       formData.append('user_id', userId);
       formData.append('avatar', file);
@@ -460,7 +470,7 @@ const saveAvatar = async () => {
           localStorage.setItem('currentUser', JSON.stringify(currentUser));
           console.log('App.vue - 已更新localStorage中的头像');
         }
- 
+
         window.dispatchEvent(new CustomEvent('user-avatar-updated', {
           detail: { avatar: newAvatarPath }
         }));
@@ -755,5 +765,24 @@ const saveAvatar = async () => {
   margin-right: 5px;
   font-size: 1.1rem;
   vertical-align: middle;
+}
+
+/* AI生成菜单项特殊样式 */
+.ai-menu-item {
+  background: linear-gradient(135deg, rgba(102, 126, 234, 0.2) 0%, rgba(118, 75, 162, 0.2) 100%) !important;
+  border-radius: 8px !important;
+  margin: 0 8px !important;
+  font-weight: 600 !important;
+}
+
+.ai-menu-item:hover {
+  background: linear-gradient(135deg, rgba(102, 126, 234, 0.3) 0%, rgba(118, 75, 162, 0.3) 100%) !important;
+  transform: translateY(-2px) !important;
+  box-shadow: 0 5px 15px rgba(102, 126, 234, 0.3) !important;
+}
+
+.ai-menu-item.is-active {
+  background: linear-gradient(135deg, rgba(102, 126, 234, 0.4) 0%, rgba(118, 75, 162, 0.4) 100%) !important;
+  border-bottom: 3px solid #ffd700 !important;
 }
 </style>
