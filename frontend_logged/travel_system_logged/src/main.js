@@ -10,7 +10,7 @@ import './shims/resize-observer'
 import axios from 'axios'
 
 // 导入highlight.js样式
-import 'highlight.js/styles/github-dark.css'
+import 'highlight.js/styles/dark.css'
 
 // 配置Axios
 axios.defaults.withCredentials = true // 允许跨域请求携带凭证

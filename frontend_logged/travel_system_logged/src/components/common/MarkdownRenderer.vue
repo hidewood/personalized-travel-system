@@ -1,12 +1,19 @@
 <template>
   <div class="markdown-renderer" v-html="renderedContent"></div>
 </template>
-
+ 
 <script>
 import { computed } from 'vue'
 import { marked } from 'marked'
 import hljs from 'highlight.js'
-
+hljs.configure({
+  languages: ['javascript', 'json', 'python', 'bash']
+})
+marked.setOptions({
+  highlight: function(code) {
+    return hljs.highlightAuto(code).value
+  }
+})
 export default {
   name: 'MarkdownRenderer',
   props: {

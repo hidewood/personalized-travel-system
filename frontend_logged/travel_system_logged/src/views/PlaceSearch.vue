@@ -119,7 +119,9 @@ import {
   getLocationSuggestions,
   searchSpotsByName
 } from '@/api/path'  // 确保路径正确
- 
+
+import { useRouter } from 'vue-router' 
+const router = useRouter() 
 // 状态管理
 const loading = ref(false)
 const searchMode = ref('name')
@@ -143,6 +145,19 @@ const typeOptions = ref([
   { label: '文化标识及其他', value: 10 },  
   { label: '交通设施', value: 11 }, 
 ])
+
+const showOnMap = (place) => {
+  // 跳转到路由页面，并传递必要的参数
+  router.push({
+    path: '/route',
+    query: {
+      startId: startVertexId.value,
+      startName: startLocation.value,
+      endId: place.vertex_id,
+      endName: place.name
+    }
+  })
+}
 
 const queryLocationSuggestions = async (queryString, cb) => {
   if (!queryString || !queryString.trim()) {
