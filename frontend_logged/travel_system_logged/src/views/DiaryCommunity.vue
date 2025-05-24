@@ -187,6 +187,8 @@
             class="diary-uploader"
             action="#"
             list-type="picture-card"
+            :file-list="uploadFileList"
+            :key="uploadKey"
             :auto-upload="false"
             :on-change="handleImageUpload"
             :on-remove="handleImageRemove"
@@ -279,9 +281,10 @@ import { article as articleApi, location as locationApi } from '@/api/articles'
 import axios from 'axios'
 import DiaryCard from '@/components/DiaryCard.vue'
 import defaultAvatar from '@/assets/belog.jpg'
+ 
 
 const router = useRouter()
-
+const uploadKey = ref(Date.now())
 // 搜索和筛选相关
 const searchQuery = ref('')
 const sortOption = ref('latest') // 默认按最新发布排序
@@ -732,6 +735,7 @@ const tagOptions = [
 
 // 图片上传处理
 const handleImageUpload = (file) => {
+    
   // 检查文件类型
   const isImage = file.raw.type.startsWith('image/')
   if (!isImage) {
@@ -743,48 +747,47 @@ const handleImageUpload = (file) => {
   // eslint-disable-next-line no-unused-vars
   const isLt50M = file.raw.size / 1024 / 1024 < 50
   // 不显示错误提示，直接通过
-
+const previewUrl = URL.createObjectURL(file.raw)
   // 读取文件
-  const reader = new FileReader()
-  reader.onload = (e) => {
-    file.url = e.target.result
-    // 将图片URL添加到newDiary.images数组中
-    if (!newDiary.images.includes(e.target.result)) {
-      newDiary.images.push(e.target.result)
-    }
-  }
-  reader.readAsDataURL(file.raw)
+   uploadFileList.value.push({
+    ...file,
+    url: previewUrl
+  })
+   newDiary.images.push(file.raw)
+  // const reader = new FileReader()
+  // reader.onload = (e) => {
+  //   file.url = e.target.result
+  //   // 将图片URL添加到newDiary.images数组中
+  //   if (!newDiary.images.includes(e.target.result)) {
+  //     newDiary.images.push(e.target.result)
+  //   }
+  // }
+  // reader.readAsDataURL(file.raw)
   return false // 阻止自动上传
 }
-
-// 移除图片
+ 
 const handleImageRemove = (file) => {
-  // 从newDiary.images数组中移除图片
-  const index = newDiary.images.indexOf(file.url)
-  if (index !== -1) {
-    newDiary.images.splice(index, 1)
-  }
+  // 从 uploadFileList 移除
+  uploadFileList.value = uploadFileList.value.filter(f => f.uid !== file.uid)
+  
+  // 从 newDiary.images 移除对应的原始文件
+  newDiary.images = newDiary.images.filter(
+    rawFile => rawFile.uid !== file.uid
+  )
 
-  // 在实际应用中，如果图片已上传到服务器，这里应该调用API删除
-  console.log('移除图片:', file)
+  // 释放内存
+  URL.revokeObjectURL(file.url)
+   uploadKey.value = Date.now()
 }
-
-// 注意：formatDate函数已移至DiaryCard组件中
-
-// 图片预览功能已移至详情页面
-
-// 格式化评分，保留一位小数
+ 
+ 
 const formatRatingScore = (value) => {
   // 确保值是数字
   const numValue = parseFloat(value);
   if (isNaN(numValue)) return '0.0';
-
-  // 使用toFixed(1)保留一位小数，然后再次转换为数字并格式化
-  // 这样可以确保不会出现无限循环小数
+ 
   return parseFloat(numValue.toFixed(1)).toFixed(1);
-};
-
-// 获取完整图片URL
+}; 
 const getFullImageUrl = (url) => {
   if (!url) return require('@/assets/belog.jpg'); // 使用已有的图片作为替代
 
@@ -1013,50 +1016,36 @@ const handlePostSubmit = () => {
 
       // 如果有图片，上传图片（最多6张）
       const imageUrls = []
-      if (newDiary.images.length > 0) {
-        // 获取token
-        const token = localStorage.getItem('token') || localStorage.getItem('authToken')
+if (newDiary.images.length > 0) {
+  const token = localStorage.getItem('token') || localStorage.getItem('authToken')
+  
+  // 直接遍历 File 对象
+  for (const [index, file] of newDiary.images.entries()) {
+    try {
+      // 直接使用 File 对象
+      const formData = new FormData()
+      formData.append('file', file)
+      formData.append('image_index', index + 1)
 
-        // 逐个上传图片
-        for (let i = 0; i < Math.min(newDiary.images.length, 6); i++) {
-          const base64Data = newDiary.images[i]
-          try {
-            // 将base64转换为Blob对象
-            const byteString = atob(base64Data.split(',')[1])
-            const mimeString = base64Data.split(',')[0].split(':')[1].split(';')[0]
-            const ab = new ArrayBuffer(byteString.length)
-            const ia = new Uint8Array(ab)
-            for (let j = 0; j < byteString.length; j++) {
-              ia[j] = byteString.charCodeAt(j)
-            }
-            const blob = new Blob([ab], { type: mimeString })
-            const file = new File([blob], `image_${Date.now()}_${i}.jpg`, { type: mimeString })
+      console.log(`准备上传图片 ${index+1}:`, file.name, file.size, file.type)
 
-            // 上传图片
-            const formData = new FormData()
-            formData.append('file', file)
-            formData.append('image_index', i + 1)
-
-            console.log(`准备上传图片 ${i+1}:`, file.name, file.size, file.type)
-
-            const uploadRes = await axios.post('http://localhost:5000/api/upload/image', formData, {
-              headers: {
-                'Content-Type': 'multipart/form-data',
-                'Authorization': token ? `Bearer ${token}` : undefined
-              }
-            })
-            console.log(`图片 ${i+1} 上传响应:`, uploadRes.data)
-
-            if (uploadRes.data.code === 0) {
-              imageUrls.push(uploadRes.data.data.url)
-              console.log(`图片 ${i+1} 上传成功，URL:`, uploadRes.data.data.url)
-            }
-          } catch (error) {
-            console.error(`图片 ${i+1} 上传失败:`, error)
-            ElMessage.warning(`图片 ${i+1} 上传失败，将只保存其他内容`)
-          }
+      const uploadRes = await axios.post('http://localhost:5000/api/upload/image', formData, {
+        headers: {
+          'Content-Type': 'multipart/form-data',
+          'Authorization': token ? `Bearer ${token}` : undefined
         }
+      })
+
+      if (uploadRes.data.code === 0) {
+        imageUrls.push(uploadRes.data.data.url)
+        console.log(`图片 ${index+1} 上传成功，URL:`, uploadRes.data.data.url)
       }
+    } catch (error) {
+      console.error(`图片 ${index+1} 上传失败:`, error)
+      ElMessage.warning(`图片 ${index+1} 上传失败，将只保存其他内容`)
+    }
+  }
+}
 
       // 如果有视频，上传视频（最多3个）
       const videoUrls = []

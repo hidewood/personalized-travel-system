@@ -86,7 +86,9 @@ def get_comments(article_id):
         result = []
         for comment in comments:
             comment_dict = comment.to_dict()
-            comment_dict['username'] = users[comment.user_id].username if comment.user_id in users else 'Unknown'
+            user = users.get(comment.user_id)
+            comment_dict['username'] = user.username if user else 'Unknown'
+            comment_dict['avatar'] = user.avatar if user and user.avatar else None
             result.append(comment_dict)
 
         return success(result, 'Comments retrieved successfully')

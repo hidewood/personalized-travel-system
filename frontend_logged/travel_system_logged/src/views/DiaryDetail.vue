@@ -328,7 +328,7 @@
             <div class="comments-list" v-if="diary.comments && diary.comments.length > 0">
               <div class="comment-item" v-for="(comment, index) in diary.comments" :key="index">
                 <div class="comment-avatar">
-                  <el-avatar :src="getAvatarUrl(comment.avatar)"></el-avatar>
+                  <el-avatar :src="getAvatarUrl(comment.avatar)||require('../../src/assets/belog.jpg')"></el-avatar>
                 </div>
                 <div class="comment-content">
                   <div class="comment-header">
@@ -387,7 +387,24 @@ import { ArrowLeft, View, ChatDotRound, Collection, StarFilled, PictureFilled, T
 import axios from 'axios';
 import { getCurrentUser } from '@/api/auth';
 import { article as articleApi } from '@/api/articles';
+// 组件挂载时获取数据
+onMounted(() => { 
+  window.scrollTo(0, 0); 
+  fetchDiaryDetail(true);
+  fetchCurrentUser(); 
+  watch(() => route.params.id, (newId, oldId) => {
+    if (newId !== oldId) {
+      window.scrollTo(0, 0);
+      fetchDiaryDetail(true);
+      loadUserRatingFromStorage();
+    }
+  });
+});
 
+// 组件卸载前不增加浏览量
+onBeforeUnmount(() => {
+  console.log('组件卸载，不增加浏览量');
+});
 const route = useRoute();
 const router = useRouter();
 
@@ -407,7 +424,7 @@ const userRating = ref(0);
 // 轮播图状态
 const currentImageIndex = ref(0);
 const currentVideoIndex = ref(0);
-
+ 
 // 日记数据
 const diary = ref({
   article_id: 0,
@@ -579,10 +596,8 @@ const getAvatarUrl = (avatar) => {
   if (!avatar || avatar === '' || avatar === null || avatar === undefined) {
     // 如果没有头像，返回服务器上的默认头像
     return backendBaseUrl + '/uploads/avatars/default_avatar.jpg';
-  }
-
-  if (typeof avatar === 'string') {
-    // 如果是 'default_avatar.jpg'，返回服务器上的默认头像
+  } 
+  if (typeof avatar === 'string') { 
     if (avatar === 'default_avatar.jpg') {
       return backendBaseUrl + '/uploads/avatars/default_avatar.jpg';
     }
@@ -590,25 +605,19 @@ const getAvatarUrl = (avatar) => {
     // 如果是相对路径，添加服务器基础URL
     if (avatar.startsWith('/uploads/')) {
       return backendBaseUrl + avatar;
-    }
-
-    // 如果已经是完整URL，直接返回
+    } 
     if (
       avatar.startsWith('http://') ||
       avatar.startsWith('https://') ||
       avatar.startsWith('data:')
     ) {
       return avatar;
-    }
-
-    // 其他情况，尝试添加基础URL
+    } 
     if (!avatar.startsWith('/')) {
       return backendBaseUrl + '/' + avatar;
     }
     return backendBaseUrl + avatar;
-  }
-
-  // 如果都不匹配，返回默认头像
+  } 
   return backendBaseUrl + '/uploads/avatars/default_avatar.jpg';
 };
 
@@ -727,10 +736,9 @@ const fetchArticleComments = async () => {
     if (response.data && response.data.code === 0) {
       // 处理评论数据
       const comments = response.data.data || [];
-
       // 打印原始评论数据，帮助调试
-      console.log('原始评论数据:', JSON.stringify(comments));
-
+      console.log( response.data.data )
+      console.log('原始评论数据:', JSON.stringify(comments)); 
       // 确保comments是数组
       if (Array.isArray(comments)) {
         diary.value.comments = comments.map(comment => ({
