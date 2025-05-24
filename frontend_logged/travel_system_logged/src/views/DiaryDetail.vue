@@ -61,7 +61,7 @@
           <h1 v-if="!diary.image_url">{{ diary.title }}</h1>
           <div class="diary-meta">
             <div class="author-info">
-              <el-avatar :size="40" :src="getAvatarUrl(diary.avatar)"></el-avatar>
+              <el-avatar :size="40" :src="getAvatarUrl(diary.avatar)||require('../../src/assets/belog.jpg')"></el-avatar>
               <div class="author-details">
                 <span class="author-name">{{ diary.username }}</span>
                 <span class="publish-date">{{ formatDate(diary.created_at) }}</span>
@@ -457,7 +457,7 @@ const formatDate = (timestamp) => {
 
   let date;
 
-  // 处理不同类型的时间输入
+  // 处理不同类型的时间输入 
   if (typeof timestamp === 'string') {
     // 如果是ISO格式的字符串
     if (timestamp.includes('T') || timestamp.includes('Z') || timestamp.includes('+')) {
