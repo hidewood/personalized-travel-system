@@ -48,7 +48,7 @@ def plan_path():
         if dest_id is None and not dest_ids:
             return jsonify({'error': 'Missing destination parameter'}), 400
 
-        # Get strategy (0: shortest distance, 1: shortest time, 2: rideable)
+        # Get strategy (0: shortest distance, 1: shortest time, 2: rideable, 3: smart travel, 4: cycling shortest distance, 5: cycling shortest time)
         strategy = data.get('strategy', 0)
 
         # Get algorithm (auto, held_karp, simulated_annealing, simple)

@@ -131,24 +131,75 @@ class PathPlanningService:
             for edge in self.graph[current_vertex]:
                 neighbor = edge['dest_id']
 
-                # Calculate weight based on strategy
+                # Calculate weight based on strategy (using double precision)
                 if strategy == 0:  # Shortest distance
-                    weight = edge['weight']
+                    weight = float(edge['weight'])
                 elif strategy == 1:  # Shortest time
                     # 确保 crowding 不为 None 且不为 0
                     crowding = edge['crowding'] if edge['crowding'] is not None and edge['crowding'] > 0 else 1.0
-                    weight = int(edge['weight'] / crowding)
+                    # 最短时间策略：时间 = 距离 / (步行速度 * 拥挤度)
+                    # 步行速度 = 4 km/h，拥挤度影响实际速度
+                    weight = edge['weight'] / crowding  # 保持double精度
                 elif strategy == 2:  # Rideable
                     # 确保 crowding 不为 None 且不为 0
                     crowding = edge['crowding'] if edge['crowding'] is not None and edge['crowding'] > 0 else 1.0
                     # 确保 is_rideable 不为 None
                     is_rideable = edge['is_rideable'] if edge['is_rideable'] is not None else False
                     if is_rideable:
-                        weight = int((edge['weight'] / crowding) / 3)
+                        # 可骑行路段：使用骑行时间权重，权重降低以优先选择
+                        actual_speed = 12.0 * crowding  # 骑行速度 12 km/h
+                        time_weight = edge['weight'] / (actual_speed * 1000.0 / 60.0)  # 转换为分钟
+                        weight = time_weight / 3.0  # 可骑行路段权重降低
                     else:
-                        weight = int(edge['weight'] / crowding)
+                        # 不可骑行路段：使用步行时间权重
+                        actual_speed = 4.0 * crowding  # 步行速度 4 km/h
+                        time_weight = edge['weight'] / (actual_speed * 1000.0 / 60.0)  # 转换为分钟
+                        weight = time_weight  # 正常的时间权重
+                elif strategy == 3:  # Smart travel (intelligent combination of cycling and walking)
+                    # 确保 crowding 不为 None 且不为 0
+                    crowding = edge['crowding'] if edge['crowding'] is not None and edge['crowding'] > 0 else 1.0
+                    # 确保 is_rideable 不为 None
+                    is_rideable = edge['is_rideable'] if edge['is_rideable'] is not None else False
+
+                    # 智能出行策略：优先选择可骑行路段，但也考虑时间效率
+                    if is_rideable:
+                        # 可骑行路段：使用骑行时间权重
+                        actual_speed = 12.0 * crowding  # 骑行速度 12 km/h
+                        time_weight = edge['weight'] / (actual_speed * 1000.0 / 60.0)  # 转换为分钟
+                        weight = time_weight / 2.0  # 可骑行路段权重更低（更优先）
+                    else:
+                        # 不可骑行路段：使用步行时间权重
+                        actual_speed = 4.0 * crowding  # 步行速度 4 km/h
+                        time_weight = edge['weight'] / (actual_speed * 1000.0 / 60.0)  # 转换为分钟
+                        weight = time_weight  # 正常的时间权重
+                elif strategy == 4:  # Cycling shortest distance
+                    # 确保 is_rideable 不为 None
+                    is_rideable = edge['is_rideable'] if edge['is_rideable'] is not None else False
+                    if is_rideable:
+                        # 可骑行路段使用距离权重
+                        weight = float(edge['weight'])
+                    else:
+                        # 不可骑行路段权重大幅增加，强烈避免
+                        weight = float(edge['weight']) * 10.0
+                elif strategy == 5:  # Cycling shortest time (considering crowding)
+                    # 确保 crowding 不为 None 且不为 0
+                    crowding = edge['crowding'] if edge['crowding'] is not None and edge['crowding'] > 0 else 1.0
+                    # 确保 is_rideable 不为 None
+                    is_rideable = edge['is_rideable'] if edge['is_rideable'] is not None else False
+
+                    if is_rideable:
+                        # 可骑行路段：考虑拥挤度的骑行时间权重
+                        # 骑行速度受拥挤度影响：速度 = 12 * crowding
+                        actual_speed = 12.0 * crowding  # km/h
+                        ride_time_weight = edge['weight'] / (actual_speed * 1000.0 / 60.0)  # 转换为分钟
+                        weight = ride_time_weight  # 保持double精度
+                    else:
+                        # 不可骑行路段：考虑拥挤度的步行时间权重，并增加惩罚
+                        actual_speed = 4.0 * crowding  # km/h
+                        walk_time_weight = edge['weight'] / (actual_speed * 1000.0 / 60.0)  # 转换为分钟
+                        weight = walk_time_weight * 2.0  # 步行权重加倍作为惩罚
                 else:
-                    weight = edge['weight']
+                    weight = float(edge['weight'])
 
                 # Calculate distance to neighbor through current vertex
                 distance = current_distance + weight
@@ -197,7 +248,8 @@ class PathPlanningService:
         Args:
             start_id: Starting vertex ID
             end_id: Destination vertex ID
-            strategy: 0 for shortest distance, 1 for shortest time, 2 for rideable
+            strategy: 0 for shortest distance, 1 for shortest time, 2 for rideable, 3 for smart travel,
+                     4 for cycling shortest distance, 5 for cycling shortest time
 
         Returns:
             Dictionary with path details
@@ -333,7 +385,8 @@ class PathPlanningService:
         Args:
             start_id: Starting vertex ID
             dest_ids: List of destination vertex IDs
-            strategy: 0 for shortest distance, 1 for shortest time, 2 for rideable
+            strategy: 0 for shortest distance, 1 for shortest time, 2 for rideable, 3 for smart travel,
+                     4 for cycling shortest distance, 5 for cycling shortest time
             algorithm: 'auto', 'held_karp', 'simulated_annealing', or 'simple'
 
         Returns:
