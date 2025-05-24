@@ -92,8 +92,7 @@ def plan_path():
 
     except Exception as e:
         return jsonify({'error': str(e)}), 500
-
-@path_bp.route('/vertices', methods=['GET'])
+ 
 @path_bp.route('/vertexes', methods=['GET'])  # 添加额外的路由以匹配测试用例
 def get_vertices():
     """
@@ -115,6 +114,17 @@ def get_edges():
         return jsonify([edge.to_dict() for edge in edges]), 200
     except Exception as e:
         return jsonify({'error': str(e)}), 500
+
+
+@path_bp.route('/all-types', methods=['GET'])
+def get_all_types():
+    types = Vertex.query.all()
+    result = [
+        {"value": vertex_id, "label": t.label}
+        for t in types
+    ]
+    return jsonify({"types": result})
+
 
 @path_bp.route('/spots', methods=['GET', 'POST'])
 def get_spots():
@@ -442,6 +452,7 @@ def get_spots_by_criteria():
         print(f"多条件查询景点时发生错误: {str(e)}")
         traceback.print_exc()
         return jsonify({'error': str(e)}), 500
+
 
 @path_bp.route('/search-by-name', methods=['GET'])
 def search_spots_by_name():
