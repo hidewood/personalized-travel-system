@@ -121,10 +121,60 @@ SET collation_server = utf8mb4_unicode_ci;
         traceback.print_exc()
         return False, str(e)
 
+def find_sql_file():
+    """
+    自动查找SQL文件路径，支持多种可能的路径配置
+    """
+    # 可能的SQL文件路径列表
+    possible_paths = []
+
+    # 1. 基于当前脚本位置的相对路径（推荐方式）
+    script_dir = os.path.dirname(os.path.abspath(__file__))
+    backend_dir = os.path.dirname(script_dir)
+    relative_path = os.path.join(backend_dir, 'database', 'study_tour_system.sql')
+    possible_paths.append(relative_path)
+
+    # 2. 队友电脑的固定路径
+    teammate_path = r'D:\personalized-travel-system\backend\database\study_tour_system.sql'
+    possible_paths.append(teammate_path)
+
+    # 3. 其他可能的路径
+    # 当前工作目录下的相对路径
+    cwd_path = os.path.join(os.getcwd(), 'backend', 'database', 'study_tour_system.sql')
+    possible_paths.append(cwd_path)
+
+    # 上级目录的相对路径
+    parent_path = os.path.join(os.path.dirname(os.getcwd()), 'backend', 'database', 'study_tour_system.sql')
+    possible_paths.append(parent_path)
+
+    # 4. 常见的项目根目录路径
+    common_roots = [
+        r'C:\4th_semester\data_structure\personalized-travel-system',
+        r'D:\personalized-travel-system',
+        r'C:\personalized-travel-system',
+        r'E:\personalized-travel-system'
+    ]
+
+    for root in common_roots:
+        common_path = os.path.join(root, 'backend', 'database', 'study_tour_system.sql')
+        possible_paths.append(common_path)
+
+    # 查找第一个存在的文件
+    for path in possible_paths:
+        if os.path.exists(path):
+            return path
+
+    # 如果都不存在，返回相对路径作为默认值
+    return relative_path
+
 def main():
     """主函数"""
     parser = argparse.ArgumentParser(description='数据库重建脚本')
-    parser.add_argument('--sql-file', default=r'D:\personalized-travel-system\backend\database\study_tour_system.sql', help='SQL文件路径')
+
+    # 自动查找SQL文件路径
+    default_sql_file = find_sql_file()
+
+    parser.add_argument('--sql-file', default=default_sql_file, help='SQL文件路径')
     parser.add_argument('--user', default='root', help='数据库用户名')
     parser.add_argument('--password', default='', help='数据库密码')
     parser.add_argument('--host', default='localhost', help='数据库主机')
@@ -143,12 +193,54 @@ def main():
     print(colorize("===========================================", "cyan"))
     print(colorize(f"数据库名称: {args.db_name}", "yellow"))
     print(colorize(f"SQL文件路径: {args.sql_file}", "yellow"))
+
+    # 显示路径查找信息
+    if args.sql_file == find_sql_file():
+        print(colorize("✅ 自动找到SQL文件路径", "green"))
+    else:
+        print(colorize("📝 使用手动指定的SQL文件路径", "yellow"))
+
     print(colorize("===========================================", "cyan"))
     print()
 
     # 检查SQL文件是否存在
     if not os.path.exists(args.sql_file):
         print(colorize(f"错误: SQL文件 '{args.sql_file}' 不存在!", "red"))
+        print(colorize("\n尝试查找的路径:", "yellow"))
+
+        # 显示所有尝试的路径
+        possible_paths = []
+        script_dir = os.path.dirname(os.path.abspath(__file__))
+        backend_dir = os.path.dirname(script_dir)
+        relative_path = os.path.join(backend_dir, 'database', 'study_tour_system.sql')
+        possible_paths.append(relative_path)
+
+        teammate_path = r'D:\personalized-travel-system\backend\database\study_tour_system.sql'
+        possible_paths.append(teammate_path)
+
+        cwd_path = os.path.join(os.getcwd(), 'backend', 'database', 'study_tour_system.sql')
+        possible_paths.append(cwd_path)
+
+        parent_path = os.path.join(os.path.dirname(os.getcwd()), 'backend', 'database', 'study_tour_system.sql')
+        possible_paths.append(parent_path)
+
+        common_roots = [
+            r'C:\4th_semester\data_structure\personalized-travel-system',
+            r'D:\personalized-travel-system',
+            r'C:\personalized-travel-system',
+            r'E:\personalized-travel-system'
+        ]
+
+        for root in common_roots:
+            common_path = os.path.join(root, 'backend', 'database', 'study_tour_system.sql')
+            possible_paths.append(common_path)
+
+        for i, path in enumerate(possible_paths, 1):
+            exists = "✅" if os.path.exists(path) else "❌"
+            print(colorize(f"  {i}. {exists} {path}", "yellow"))
+
+        print(colorize(f"\n请使用 --sql-file 参数指定正确的SQL文件路径", "cyan"))
+        print(colorize(f"例如: python {os.path.basename(__file__)} --sql-file /path/to/study_tour_system.sql", "cyan"))
         return 1
 
     # 构建MySQL连接参数
