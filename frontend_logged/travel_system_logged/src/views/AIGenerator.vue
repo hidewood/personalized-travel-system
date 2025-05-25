@@ -2,88 +2,34 @@
   <div class="ai-generator">
     <!-- 页面头部 -->
     <div class="page-header">
-      <div class="header-content">
+      <div class="container">
         <h1 class="page-title">
           <i class="el-icon-magic-stick"></i>
           AI智能生成中心
         </h1>
-        <p class="page-subtitle">
-          利用人工智能技术，为您提供个性化的旅游内容生成服务
-        </p>
+        <p class="page-subtitle">利用人工智能技术，为您提供个性化的旅游内容生成服务</p>
       </div>
     </div>
 
-    <!-- 功能导航卡片 -->
-    <div class="function-cards">
+    <!-- 功能选择器 -->
+    <div class="function-selector">
       <div class="container">
-        <div class="cards-grid">
-          <!-- 旅游计划生成 -->
+        <div class="selector-tabs">
           <div
-            class="function-card"
-            :class="{ active: activeTab === 'travel-plan' }"
-            @click="setActiveTab('travel-plan')"
+            v-for="tab in tabs"
+            :key="tab.key"
+            class="tab-item"
+            :class="{ active: currentTab === tab.key }"
+            @click="switchTab(tab.key)"
           >
-            <div class="card-icon">
-              <i class="el-icon-map-location"></i>
+            <div class="tab-icon">
+              <i :class="tab.icon"></i>
             </div>
-            <h3>智能旅游计划</h3>
-            <p>基于您的偏好和目的地，生成详细的旅游行程安排</p>
-          </div>
-
-          <!-- 文章摘要生成 -->
-          <div
-            class="function-card"
-            :class="{ active: activeTab === 'article-summary' }"
-            @click="setActiveTab('article-summary')"
-          >
-            <div class="card-icon">
-              <i class="el-icon-document"></i>
+            <div class="tab-content">
+              <h3>{{ tab.title }}</h3>
+              <p>{{ tab.description }}</p>
             </div>
-            <h3>文章摘要生成</h3>
-            <p>为旅游文章自动生成简洁准确的摘要</p>
           </div>
-
-          <!-- 地点描述生成 -->
-          <div
-            class="function-card"
-            :class="{ active: activeTab === 'location-description' }"
-            @click="setActiveTab('location-description')"
-          >
-            <div class="card-icon">
-              <i class="el-icon-place"></i>
-            </div>
-            <h3>地点描述生成</h3>
-            <p>为景点生成详细生动的描述文本</p>
-          </div>
-
-
-
-          <!-- 场景描述生成 -->
-          <div
-            class="function-card"
-            :class="{ active: activeTab === 'scene-description' }"
-            @click="setActiveTab('scene-description')"
-          >
-            <div class="card-icon">
-              <i class="el-icon-camera"></i>
-            </div>
-            <h3>场景描述生成</h3>
-            <p>根据提示词或图片生成详细的场景描述</p>
-          </div>
-
-          <!-- AI图片生成 -->
-          <div
-            class="function-card"
-            :class="{ active: activeTab === 'image-generation' }"
-            @click="setActiveTab('image-generation')"
-          >
-            <div class="card-icon">
-              <i class="el-icon-picture"></i>
-            </div>
-            <h3>AI图片生成</h3>
-            <p>基于腾讯混元大模型，根据文字描述生成精美图片</p>
-          </div>
-
         </div>
       </div>
     </div>
@@ -91,53 +37,29 @@
     <!-- 功能内容区域 -->
     <div class="content-area">
       <div class="container">
-        <!-- 旅游计划生成 -->
-        <div v-if="activeTab === 'travel-plan'" class="content-panel">
-          <TravelPlanGenerator @generated="handleGenerated" />
-        </div>
+        <div class="content-panel">
+          <!-- 智能旅游计划生成 -->
+          <div v-show="currentTab === 'travel-plan'">
+            <h2 class="panel-title">🎯 智能旅游计划生成</h2>
+            <SmartTravelPlanGenerator />
+          </div>
 
-        <!-- 文章摘要生成 -->
-        <div v-if="activeTab === 'article-summary'" class="content-panel">
-          <ArticleSummaryGenerator @generated="handleGenerated" />
-        </div>
+          <!-- 文章摘要生成 -->
+          <div v-show="currentTab === 'article-summary'">
+            <h2 class="panel-title">📝 文章摘要生成</h2>
+            <SmartArticleSummaryGenerator />
+          </div>
 
-        <!-- 地点描述生成 -->
-        <div v-if="activeTab === 'location-description'" class="content-panel">
-          <LocationDescriptionGenerator @generated="handleGenerated" />
-        </div>
+          <!-- 地点描述生成 -->
+          <div v-show="currentTab === 'location-description'">
+            <h2 class="panel-title">📍 地点描述生成</h2>
+            <SmartLocationDescriptionGenerator />
+          </div>
 
-
-
-        <!-- 场景描述生成 -->
-        <div v-if="activeTab === 'scene-description'" class="content-panel">
-          <SceneDescriptionGenerator @generated="handleGenerated" />
-        </div>
-
-        <!-- AI图片生成 -->
-        <div v-if="activeTab === 'image-generation'" class="content-panel">
-          <ImageGenerator @generated="handleGenerated" />
-        </div>
-
-      </div>
-    </div>
-
-    <!-- 生成历史 -->
-    <div class="history-section" v-if="generationHistory.length > 0">
-      <div class="container">
-        <h2>生成历史</h2>
-        <div class="history-list">
-          <div
-            v-for="(item, index) in generationHistory"
-            :key="index"
-            class="history-item"
-          >
-            <div class="history-header">
-              <span class="history-type">{{ getHistoryTypeLabel(item.type) }}</span>
-              <span class="history-time">{{ formatTime(item.timestamp) }}</span>
-            </div>
-            <div class="history-content">
-              {{ item.content.substring(0, 200) }}...
-            </div>
+          <!-- AIGC旅游动画生成 -->
+          <div v-show="currentTab === 'travel-animation'">
+            <h2 class="panel-title">🎞️ AIGC旅游动画生成</h2>
+            <SmartTravelAnimationGenerator />
           </div>
         </div>
       </div>
@@ -146,95 +68,59 @@
 </template>
 
 <script>
-import { ref, onMounted } from 'vue'
-import { ElMessage } from 'element-plus'
-import TravelPlanGenerator from '@/components/ai/TravelPlanGenerator.vue'
-import ArticleSummaryGenerator from '@/components/ai/ArticleSummaryGenerator.vue'
-import LocationDescriptionGenerator from '@/components/ai/LocationDescriptionGenerator.vue'
-import SceneDescriptionGenerator from '@/components/ai/SceneDescriptionGenerator.vue'
-import ImageGenerator from '@/components/ai/ImageGenerator.vue'
-
-
+import { ref } from 'vue'
+import SmartTravelPlanGenerator from '@/components/ai/SmartTravelPlanGenerator.vue'
+import SmartArticleSummaryGenerator from '@/components/ai/SmartArticleSummaryGenerator.vue'
+import SmartLocationDescriptionGenerator from '@/components/ai/SmartLocationDescriptionGenerator.vue'
+import SmartTravelAnimationGenerator from '@/components/ai/SmartTravelAnimationGenerator.vue'
 
 export default {
   name: 'AIGenerator',
   components: {
-    TravelPlanGenerator,
-    ArticleSummaryGenerator,
-    LocationDescriptionGenerator,
-    SceneDescriptionGenerator,
-    ImageGenerator
+    SmartTravelPlanGenerator,
+    SmartArticleSummaryGenerator,
+    SmartLocationDescriptionGenerator,
+    SmartTravelAnimationGenerator
   },
   setup() {
-    const activeTab = ref('travel-plan')
-    const generationHistory = ref([])
+    const currentTab = ref('travel-plan')
 
-    // 设置活动标签
-    const setActiveTab = (tab) => {
-      activeTab.value = tab
-    }
-
-    // 处理生成结果
-    const handleGenerated = (result) => {
-      // 添加到历史记录
-      generationHistory.value.unshift({
-        type: activeTab.value,
-        content: typeof result === 'string' ? result : JSON.stringify(result),
-        timestamp: new Date()
-      })
-
-      // 限制历史记录数量
-      if (generationHistory.value.length > 10) {
-        generationHistory.value = generationHistory.value.slice(0, 10)
+    const tabs = ref([
+      {
+        key: 'travel-plan',
+        title: '智能旅游计划',
+        description: '基于您的旅游地点、天数和偏好，智能生成个性化旅游计划',
+        icon: 'el-icon-map-location'
+      },
+      {
+        key: 'article-summary',
+        title: '文章摘要生成',
+        description: '为您已发布的旅游日记生成精炼的摘要内容',
+        icon: 'el-icon-document'
+      },
+      {
+        key: 'location-description',
+        title: '地点描述生成',
+        description: '根据景点信息生成详细的地点描述和游览建议',
+        icon: 'el-icon-location-information'
+      },
+      {
+        key: 'travel-animation',
+        title: 'AIGC旅游动画',
+        description: '基于您的日记内容和媒体文件生成精美的旅游动画',
+        icon: 'el-icon-video-camera'
       }
+    ])
 
-      // 保存到本地存储
-      localStorage.setItem('ai_generation_history', JSON.stringify(generationHistory.value))
-
-      ElMessage.success('内容生成成功！')
+    // 切换标签页
+    const switchTab = (tabKey) => {
+      currentTab.value = tabKey
     }
-
-    // 获取历史类型标签
-    const getHistoryTypeLabel = (type) => {
-      const labels = {
-        'travel-plan': '旅游计划',
-        'article-summary': '文章摘要',
-        'location-description': '地点描述',
-        'scene-description': '场景描述',
-        'image-generation': 'AI图片生成'
-      }
-      return labels[type] || type
-    }
-
-    // 格式化时间
-    const formatTime = (timestamp) => {
-      const date = new Date(timestamp)
-      return date.toLocaleString('zh-CN')
-    }
-
-    // 加载历史记录
-    const loadHistory = () => {
-      try {
-        const saved = localStorage.getItem('ai_generation_history')
-        if (saved) {
-          generationHistory.value = JSON.parse(saved)
-        }
-      } catch (error) {
-        console.error('加载历史记录失败:', error)
-      }
-    }
-
-    onMounted(() => {
-      loadHistory()
-    })
 
     return {
-      activeTab,
-      generationHistory,
-      setActiveTab,
-      handleGenerated,
-      getHistoryTypeLabel,
-      formatTime
+      currentTab,
+      tabs,
+      switchTab
     }
   }
 }
@@ -247,24 +133,19 @@ export default {
 }
 
 .page-header {
-  background: rgba(255, 255, 255, 0.1);
-  backdrop-filter: blur(10px);
-  padding: 60px 0;
+  padding: 80px 0 60px;
   text-align: center;
   color: white;
-}
-
-.header-content {
-  max-width: 800px;
-  margin: 0 auto;
-  padding: 0 20px;
 }
 
 .page-title {
   font-size: 3rem;
   font-weight: 700;
   margin-bottom: 20px;
-  text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.3);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 15px;
 }
 
 .page-title i {
@@ -273,85 +154,96 @@ export default {
 }
 
 .page-subtitle {
-  font-size: 1.2rem;
+  font-size: 1.1rem;
   opacity: 0.9;
   line-height: 1.6;
 }
 
-.function-cards {
-  padding: 80px 0;
+.function-selector {
+  padding: 40px 0;
+  background: rgba(255, 255, 255, 0.05);
 }
 
-.container {
-  max-width: 1200px;
-  margin: 0 auto;
-  padding: 0 20px;
-}
-
-.cards-grid {
+.selector-tabs {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-  gap: 30px;
+  grid-template-columns: repeat(auto-fit, minmax(350px, 1fr));
+  gap: 20px;
 }
 
-.function-card {
-  background: white;
-  border-radius: 20px;
-  padding: 40px 30px;
-  text-align: center;
+.tab-item {
+  background: rgba(255, 255, 255, 0.9);
+  border-radius: 15px;
+  padding: 25px;
   cursor: pointer;
   transition: all 0.3s ease;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
-  border: 3px solid transparent;
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  border: 2px solid transparent;
+  backdrop-filter: blur(10px);
 }
 
-.function-card:hover {
-  transform: translateY(-10px);
-  box-shadow: 0 20px 40px rgba(0, 0, 0, 0.15);
+.tab-item:hover {
+  transform: translateY(-5px);
+  box-shadow: 0 15px 35px rgba(0, 0, 0, 0.1);
+  background: rgba(255, 255, 255, 0.95);
 }
 
-.function-card.active {
-  border-color: #667eea;
+.tab-item.active {
   background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
   color: white;
+  border-color: rgba(255, 255, 255, 0.3);
+  transform: translateY(-5px);
+  box-shadow: 0 15px 35px rgba(102, 126, 234, 0.3);
 }
 
-.card-icon {
-  width: 80px;
-  height: 80px;
-  margin: 0 auto 20px;
+.tab-icon {
+  width: 60px;
+  height: 60px;
   background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-  border-radius: 50%;
+  border-radius: 12px;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 2rem;
+  font-size: 1.5rem;
   color: white;
+  flex-shrink: 0;
 }
 
-.function-card.active .card-icon {
+.tab-item.active .tab-icon {
   background: rgba(255, 255, 255, 0.2);
 }
 
-.function-card h3 {
-  font-size: 1.5rem;
+.tab-content {
+  flex: 1;
+  text-align: left;
+}
+
+.tab-content h3 {
+  font-size: 1.3rem;
   font-weight: 600;
-  margin-bottom: 15px;
+  margin-bottom: 8px;
+  color: #333;
 }
 
-.function-card p {
+.tab-item.active .tab-content h3 {
+  color: white;
+}
+
+.tab-content p {
   color: #666;
-  line-height: 1.6;
+  line-height: 1.5;
+  font-size: 0.95rem;
 }
 
-.function-card.active p {
+.tab-item.active .tab-content p {
   color: rgba(255, 255, 255, 0.9);
 }
 
 .content-area {
   background: white;
   min-height: 600px;
-  padding: 60px 0;
+  padding: 50px 0;
 }
 
 .content-panel {
@@ -361,56 +253,14 @@ export default {
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
 }
 
-.history-section {
-  background: rgba(255, 255, 255, 0.1);
-  backdrop-filter: blur(10px);
-  padding: 60px 0;
-  color: white;
-}
-
-.history-section h2 {
-  text-align: center;
-  margin-bottom: 40px;
-  font-size: 2rem;
+.panel-title {
+  font-size: 1.8rem;
   font-weight: 600;
-}
-
-.history-list {
-  display: grid;
-  gap: 20px;
-}
-
-.history-item {
-  background: rgba(255, 255, 255, 0.1);
-  border-radius: 15px;
-  padding: 25px;
-  backdrop-filter: blur(5px);
-}
-
-.history-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 15px;
-}
-
-.history-type {
-  background: #ffd700;
+  margin-bottom: 30px;
   color: #333;
-  padding: 5px 15px;
-  border-radius: 20px;
-  font-size: 0.9rem;
-  font-weight: 600;
-}
-
-.history-time {
-  opacity: 0.8;
-  font-size: 0.9rem;
-}
-
-.history-content {
-  line-height: 1.6;
-  opacity: 0.9;
+  text-align: center;
+  padding-bottom: 15px;
+  border-bottom: 2px solid #f0f0f0;
 }
 
 @media (max-width: 768px) {
@@ -418,16 +268,35 @@ export default {
     font-size: 2rem;
   }
 
-  .cards-grid {
+  .selector-tabs {
     grid-template-columns: 1fr;
   }
 
-  .function-card {
-    padding: 30px 20px;
+  .tab-item {
+    padding: 20px;
+    gap: 15px;
+  }
+
+  .tab-icon {
+    width: 50px;
+    height: 50px;
+    font-size: 1.3rem;
+  }
+
+  .tab-content h3 {
+    font-size: 1.2rem;
+  }
+
+  .tab-content p {
+    font-size: 0.9rem;
   }
 
   .content-panel {
-    padding: 30px 20px;
+    padding: 25px 20px;
+  }
+
+  .panel-title {
+    font-size: 1.5rem;
   }
 }
 </style>

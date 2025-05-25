@@ -71,11 +71,22 @@
                     <div class="diary-content">
                       <h2 class="diary-title">{{ diary.title }}</h2>
 
-
                       <!-- 标签区域 -->
                       <div class="diary-tags">
+                        <!-- 地点标签 -->
                         <el-tag
-                          v-for="(tag, index) in getDefaultTags(diary.title)"
+                          v-if="diary.location_name"
+                          size="small"
+                          type="warning"
+                          effect="plain"
+                          class="diary-tag location-tag"
+                        >
+                          <el-icon><Location /></el-icon>
+                          {{ diary.location_name }}
+                        </el-tag>
+                        <!-- 数据库标签 -->
+                        <el-tag
+                          v-for="(tag, index) in (diary.tags && diary.tags.length > 0 ? diary.tags : getDefaultTags(diary.title))"
                           :key="index"
                           size="small"
                           type="info"
@@ -86,18 +97,8 @@
                         </el-tag>
                       </div>
 
-                      <p class="diary-excerpt">{{ diary.content.substring(0, 150) }}{{ diary.content.length > 150 ? '...' : '' }}</p>
-
-                      <!-- 评分区域 -->
-                      <div class="diary-rating">
-                        <el-rate
-                          v-model="diary.rating"
-                          disabled
-                          show-score
-                          text-color="#ff9900"
-                          score-template=""
-                        ></el-rate>
-                      </div>
+                      <p class="diary-excerpt" v-if="diary.content">{{ stripHtml(diary.content).substring(0, 150) }}{{ stripHtml(diary.content).length > 150 ? '...' : '' }}</p>
+                      <p class="diary-excerpt" v-else>暂无内容</p>
 
                       <!-- 图片展示区域 -->
                       <div class="diary-media" v-if="diary.images && diary.images.length">
@@ -129,29 +130,35 @@
                         <div class="stats-row">
                           <div class="stat-item">
                             <el-icon class="up-icon"><CaretTop /></el-icon>
-                            <span>{{ diary.likes_count || 0 }}</span>
+                            <span class="stat-count">{{ diary.likes_count || 0 }}</span>
+                            <span class="stat-label">点赞</span>
                           </div>
                           <div class="stat-item">
                             <el-icon><Star /></el-icon>
-                            <span>{{ diary.favorites_count || diary.favorites || 0 }}</span>
+                            <span class="stat-count">{{ diary.favorites_count || diary.favorites || 0 }}</span>
+                            <span class="stat-label">收藏</span>
                           </div>
                           <div class="stat-item">
                             <el-icon><Message /></el-icon>
-                            <span>{{ diary.comments_count || 0 }}</span>
+                            <span class="stat-count">{{ diary.comments_count || 0 }}</span>
+                            <span class="stat-label">评论</span>
                           </div>
                           <div class="stat-item">
                             <el-icon><View /></el-icon>
-                            <span>{{ diary.popularity || 0 }}</span>
+                            <span class="stat-count">{{ diary.popularity || 0 }}</span>
+                            <span class="stat-label">浏览</span>
+                          </div>
+                          <div class="heat-indicator" v-if="diary.heat">
+                            <span>热度</span>
+                            <el-progress class="heat-progress" :percentage="diary.heat" :stroke-width="8" :show-text="false" status="warning"></el-progress>
                           </div>
                         </div>
                       </div>
-                      <div class="rating-stars">
+                      <div class="rating-display">
                         <el-rate
                           :model-value="diary.avgRating || 0"
                           disabled
-                          show-score
                           text-color="#ff9900"
-                          score-template=""
                         ></el-rate>
                         <el-button type="primary" class="read-more-btn" @click="handleViewClick(diary)">
                           阅读全文
@@ -693,11 +700,36 @@ const handleViewClick = (diary) => {
   router.push(`/diary/detail/${diary.id}?from=user-center`)
 }
 
-// 获取地点名称
-const getLocationName = (locationId) => {
-  if (!locationId) return '未知地点'
-  const location = locationOptions.value.find(loc => loc.value === locationId)
-  return location ? location.label : '未知地点'
+// 获取地点名称 (保留以备将来使用)
+// const getLocationName = (locationId) => {
+//   if (!locationId) return '未知地点'
+//   const location = locationOptions.value.find(loc => loc.value === locationId)
+//   return location ? location.label : '未知地点'
+// }
+
+// 去除HTML标签
+const stripHtml = (html) => {
+  if (!html) return '';
+  return html.replace(/<[^>]*>/g, '');
+}
+
+// 处理图片加载错误
+const handleImageError = (e) => {
+  console.error('图片加载失败:', e);
+  e.target.src = defaultAvatar; // 使用默认头像
+}
+
+// 处理视频加载错误
+const handleVideoError = (e) => {
+  console.error('视频加载失败:', e);
+  const videoContainer = e.target.parentNode;
+  if (videoContainer) {
+    const errorMsg = document.createElement('div');
+    errorMsg.className = 'video-error-message';
+    errorMsg.textContent = '视频加载失败';
+    videoContainer.appendChild(errorMsg);
+    e.target.style.display = 'none';
+  }
 }
 
 // 根据标题生成默认标签
@@ -1162,7 +1194,7 @@ async function fetchFavorites() {
           likes: item.likes_count || 0,
           favorites: item.favorites_count || 0,
           views: item.popularity || 0,
-          location: item.location_name || ''
+          location: item.location || item.location_name || '未知地点'
         };
       });
     }
@@ -1338,12 +1370,13 @@ async function fetchDiaries() {
             favorites_count: article.favorites_count || 0,
             popularity: article.popularity || 0,
             location_id: article.location_id || null,
-            location_name: article.location_name || getLocationName(article.location_id),
+            location_name: article.location || article.location_name || '未知地点',
             rating: article.evaluation || 0, // 使用文章评分
             avgRating: article.evaluation || 0, // 平均评分
             ratingCount: 0, // 评分人数
             author_id: article.user_id || userInfo.value.id,
-            author_name: article.username || (article.user_id === userInfo.value.id ? userInfo.value.username : '未知作者')
+            author_name: article.username || (article.user_id === userInfo.value.id ? userInfo.value.username : '未知作者'),
+            tags: article.tags ? (typeof article.tags === 'string' ? article.tags.split(',').map(tag => tag.trim()) : article.tags) : [] // 处理标签字段
           };
 
           // 异步获取最新的收藏计数和评分
@@ -1875,26 +1908,7 @@ const removeTag = (tag) => {
 // }
 
 
-// 处理图片加载错误
-const handleImageError = (e) => {
-  console.error('图片加载失败:', e.target.src)
-  // 可以设置一个默认图片
-  e.target.src = require('@/assets/belog.jpg')
-  // 或者隐藏图片
-  // e.target.style.display = 'none'
-}
 
-// 处理视频加载错误
-const handleVideoError = (e) => {
-  console.error('视频加载失败:', e.target.src)
-  // 隐藏视频元素
-  e.target.style.display = 'none'
-  // 显示错误信息
-  const errorDiv = document.createElement('div')
-  errorDiv.className = 'video-error'
-  errorDiv.textContent = '视频加载失败'
-  e.target.parentNode.appendChild(errorDiv)
-}
 
 // 取消发布
 const cancelPost = () => {
@@ -1964,7 +1978,8 @@ const handlePostSubmit = () => {
         user_id: userId,
         title: newDiary.title,
         content: newDiary.content,
-        location: newDiary.location
+        location: newDiary.location,
+        tags: newDiary.tags  // 添加标签数据
       }
 
       // 如果有图片，先上传图片
@@ -3676,6 +3691,150 @@ const handleLogout = async () => {
   background-color: #f5f7fa;
   padding: 2px 8px;
   border-radius: 12px;
+}
+
+/* 日记卡片样式 - 与DiaryCard组件保持一致 */
+.diary-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 10px 0;
+}
+
+.diary-tag {
+  margin-right: 5px;
+}
+
+.location-tag {
+  background-color: #fdf6ec;
+  border-color: #f5dab1;
+  color: #e6a23c;
+}
+
+.location-tag .el-icon {
+  margin-right: 3px;
+}
+
+.diary-stats {
+  margin-top: 15px;
+}
+
+.stats-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 20px;
+}
+
+.stat-item {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: #666;
+  font-size: 14px;
+}
+
+.stat-count {
+  font-weight: 500;
+  color: #333;
+}
+
+.stat-label {
+  font-size: 12px;
+  color: #999;
+}
+
+.heat-indicator {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: #666;
+}
+
+.heat-progress {
+  width: 60px;
+}
+
+.rating-display {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 10px;
+}
+
+.read-more-btn {
+  font-size: 12px;
+  padding: 5px 15px;
+}
+
+.up-icon {
+  color: #ff6b6b;
+}
+
+/* 视频错误消息样式 */
+.video-error-message {
+  padding: 10px;
+  color: #f56c6c;
+  text-align: center;
+  background-color: #fef0f0;
+  border-radius: 4px;
+  font-size: 12px;
+}
+
+/* 日记媒体样式 - 与DiaryCard组件保持一致 */
+.diary-media {
+  margin: 15px 0;
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.diary-image {
+  width: 120px;
+  height: 120px;
+  object-fit: cover;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: transform 0.3s ease;
+}
+
+.diary-image:hover {
+  transform: scale(1.05);
+}
+
+.more-images {
+  width: 120px;
+  height: 120px;
+  background-color: rgba(0, 0, 0, 0.6);
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: white;
+  font-size: 18px;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+.video-container {
+  width: 100%;
+  max-width: 400px;
+}
+
+.diary-video {
+  width: 100%;
+  max-height: 300px;
+  border-radius: 8px;
+  background-color: #000;
+}
+
+/* 日记内容样式 */
+.diary-excerpt {
+  color: #666;
+  line-height: 1.6;
+  margin: 10px 0;
+  font-size: 14px;
 }
 
 </style>

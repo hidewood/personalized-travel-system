@@ -1,11 +1,11 @@
 <template>
-  <div class="markdown-renderer" v-html="renderedContent"></div>
+  <div class="markdown-renderer">
+    <div v-html="renderedContent"></div>
+  </div>
 </template>
 
 <script>
 import { computed } from 'vue'
-import { marked } from 'marked'
-import hljs from 'highlight.js'
 
 export default {
   name: 'MarkdownRenderer',
@@ -20,42 +20,39 @@ export default {
     }
   },
   setup(props) {
-    // 配置marked选项
-    const defaultOptions = {
-      breaks: true,
-      gfm: true,
-      highlight: function(code, lang) {
-        if (lang && hljs.getLanguage(lang)) {
-          try {
-            return hljs.highlight(code, { language: lang }).value
-          } catch (err) {
-            console.warn('Highlight.js error:', err)
-          }
-        }
-        return hljs.highlightAuto(code).value
-      }
-    }
-
-    // 合并选项
-    const markedOptions = computed(() => ({
-      ...defaultOptions,
-      ...props.options
-    }))
-
-    // 渲染Markdown内容
+    // 简化的Markdown渲染器，不依赖外部库
     const renderedContent = computed(() => {
       if (!props.content) return ''
-      
+
       try {
-        // 设置marked选项
-        marked.setOptions(markedOptions.value)
-        
-        // 渲染Markdown
-        return marked(props.content)
+        let html = props.content
+
+        // 基本的Markdown转换
+        // 标题
+        html = html.replace(/^### (.*$)/gim, '<h3>$1</h3>')
+        html = html.replace(/^## (.*$)/gim, '<h2>$1</h2>')
+        html = html.replace(/^# (.*$)/gim, '<h1>$1</h1>')
+
+        // 粗体
+        html = html.replace(/\*\*(.*)\*\*/gim, '<strong>$1</strong>')
+        html = html.replace(/__(.*?)__/gim, '<strong>$1</strong>')
+
+        // 斜体
+        html = html.replace(/\*(.*)\*/gim, '<em>$1</em>')
+        html = html.replace(/_(.*?)_/gim, '<em>$1</em>')
+
+        // 换行
+        html = html.replace(/\n/gim, '<br>')
+
+        // 段落
+        html = html.replace(/(<br>\s*){2,}/gim, '</p><p>')
+        html = '<p>' + html + '</p>'
+
+        return html
       } catch (error) {
         console.error('Markdown rendering error:', error)
         // 如果渲染失败，返回原始内容
-        return `<pre>${props.content}</pre>`
+        return `<div style="white-space: pre-wrap;">${props.content}</div>`
       }
     })
 
@@ -263,24 +260,24 @@ export default {
   .markdown-renderer :deep(h1) {
     font-size: 1.6rem;
   }
-  
+
   .markdown-renderer :deep(h2) {
     font-size: 1.4rem;
   }
-  
+
   .markdown-renderer :deep(h3) {
     font-size: 1.2rem;
   }
-  
+
   .markdown-renderer :deep(pre) {
     font-size: 0.8rem;
     padding: 0.8rem;
   }
-  
+
   .markdown-renderer :deep(table) {
     font-size: 0.9rem;
   }
-  
+
   .markdown-renderer :deep(th),
   .markdown-renderer :deep(td) {
     padding: 0.6rem 0.8rem;

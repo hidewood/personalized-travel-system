@@ -15,14 +15,14 @@
       <div class="search-box">
         <el-autocomplete
           v-model="searchQuery"
-          :fetch-suggestions="fetchSearchSuggestions"
+          :fetch-suggestions="querySearchAsync"
           placeholder="搜索游记标题或内容..."
           clearable
           @input="handleSearchInput"
-          @select="handleSuggestionSelect"
+          @select="handleSelect"
           :trigger-on-focus="false"
           :debounce="300"
-          value-key="title"
+          value-key="value"
           popper-class="search-suggestions-popper"
         >
           <template #prefix>
@@ -31,18 +31,29 @@
           <template #default="{ item }">
             <div class="suggestion-item">
               <div class="suggestion-title">{{ item.title }}</div>
+              <div class="suggestion-content" v-if="item.highlighted_sentence" v-html="item.highlighted_sentence"></div>
               <div class="suggestion-meta">
-                <span class="suggestion-author">{{ item.author.username }}</span>
-                <span class="suggestion-date">{{ formatSuggestionDate(item.createTime) }}</span>
+                <span class="suggestion-author">{{ item.username || item.author?.username || '未知作者' }}</span>
+                <span class="suggestion-date">{{ formatSuggestionDate(item.created_at || item.createTime) }}</span>
               </div>
             </div>
           </template>
         </el-autocomplete>
       </div>
 
+      <!-- 搜索模式切换 -->
+      <div class="search-mode-toggle">
+        <span class="filter-label">搜索模式：</span>
+        <el-radio-group v-model="searchMode" size="small">
+          <el-radio-button label="title">标题搜索</el-radio-button>
+          <el-radio-button label="fulltext">全文检索</el-radio-button>
+        </el-radio-group>
+      </div>
+
       <div class="filter-options">
         <span class="filter-label">排序方式：</span>
         <el-radio-group v-model="sortOption" @change="handleSort">
+          <el-radio-button label="for-you">为您推荐</el-radio-button>
           <el-radio-button label="latest">最新发布</el-radio-button>
           <el-radio-button label="heat">热度最高</el-radio-button>
           <el-radio-button label="rating">评分最高</el-radio-button>
@@ -287,6 +298,7 @@ const router = useRouter()
 const uploadKey = ref(Date.now())
 // 搜索和筛选相关
 const searchQuery = ref('')
+const searchMode = ref('title') // 搜索模式：title(标题搜索) 或 fulltext(全文检索)
 const sortOption = ref('latest') // 默认按最新发布排序
 
 // 文章列表数据
@@ -300,6 +312,12 @@ const total = ref(0)
 const fetchArticles = async () => {
   loading.value = true;
   try {
+    // 检查是否是"为您推荐"模式
+    if (sortOption.value === 'for-you') {
+      await fetchForYouRecommendations();
+      return;
+    }
+
     const params = {
       page: currentPage.value,
       size: pageSize.value,
@@ -323,13 +341,20 @@ const fetchArticles = async () => {
     }
 
     if (searchQuery.value) {
-      // 如果有搜索关键词，使用搜索API
-      console.log('使用搜索API，关键词:', searchQuery.value);
+      // 如果有搜索关键词，根据搜索模式选择API
+      console.log('使用搜索API，关键词:', searchQuery.value, '搜索模式:', searchMode.value);
 
       try {
-        // 尝试使用API函数
-        const res = await articleApi.searchArticlesByTitle(searchQuery.value);
-        console.log('搜索结果:', res);
+        let res;
+        if (searchMode.value === 'fulltext') {
+          // 使用全文检索
+          res = await articleApi.fullTextSearch(searchQuery.value, pageSize.value);
+          console.log('全文检索结果:', res);
+        } else {
+          // 使用标题搜索
+          res = await articleApi.searchArticlesByTitle(searchQuery.value);
+          console.log('标题搜索结果:', res);
+        }
 
         if (res.data && res.data.code === 0) {
           processArticles(res.data.data);
@@ -553,7 +578,7 @@ const processArticles = (data) => {
         views: article.popularity || 0,
         popularity: article.popularity || 0,
         location_id: article.location_id || null,
-        location: article.location_name || getLocationName(article.location_id),
+        location: article.location || article.location_name || '未知地点',
         avgRating: article.evaluation || 0, // 平均评分
         ratingCount: article.rating_count || 0, // 评分人数
         author: {
@@ -562,7 +587,7 @@ const processArticles = (data) => {
         },
         isLiked: article.is_liked || false,
         isFavorited: article.is_favorited || false,
-        tags: getDefaultTags(article.title),
+        tags: article.tags || getDefaultTags(article.title),
         heat: 0 // 初始化热度为0
       };
 
@@ -833,12 +858,12 @@ const getFullVideoUrl = (url) => {
   return `http://localhost:5000${url}`;
 }
 
-// 获取地点名称
-const getLocationName = (locationId) => {
-  if (!locationId) return '未知地点'
-  const location = locationOptions.value.find(loc => loc.value === locationId)
-  return location ? location.label : '未知地点'
-}
+// 获取地点名称 (保留以备将来使用)
+// const getLocationName = (locationId) => {
+//   if (!locationId) return '未知地点'
+//   const location = locationOptions.value.find(loc => loc.value === locationId)
+//   return location ? location.label : '未知地点'
+// }
 
 // 注意：stripHtml、handleImageError和handleVideoError函数已移至DiaryCard组件中
 
@@ -1011,7 +1036,8 @@ const handlePostSubmit = () => {
         user_id: userId,
         title: newDiary.title,
         content: newDiary.content,
-        location: newDiary.location
+        location: newDiary.location,
+        tags: newDiary.tags  // 添加标签数据
       }
 
       // 如果有图片，上传图片（最多6张）
@@ -1671,55 +1697,56 @@ const handleLocationSelect = (item) => {
   newDiary.location = item.name;
 };
 
-// 搜索建议相关函数
-const fetchSearchSuggestions = async (queryString, callback) => {
-  if (!queryString || queryString.trim().length < 2) {
+// 搜索建议相关函数（使用新的全文检索功能）
+const querySearchAsync = async (queryString, callback) => {
+  if (!queryString || queryString.trim().length < 1) {
     callback([]);
     return;
   }
 
   try {
-    // 从当前已加载的文章中筛选建议
-    const suggestions = diaryList.value
-      .filter(diary =>
-        diary.title.toLowerCase().includes(queryString.toLowerCase()) ||
-        diary.content.toLowerCase().includes(queryString.toLowerCase()) ||
-        diary.author.username.toLowerCase().includes(queryString.toLowerCase())
-      )
-      .slice(0, 8) // 最多显示8个建议
-      .map(diary => ({
-        ...diary,
-        value: diary.title // el-autocomplete需要的value字段
-      }));
+    if (searchMode.value === 'fulltext') {
+      // 全文检索模式：获取包含关键词的句子
+      const response = await articleApi.getSearchSuggestions(queryString, 5);
 
-    // 如果本地建议不足，尝试从服务器获取更多建议
-    if (suggestions.length < 5) {
+      if (response.data && response.data.code === 0) {
+        const suggestions = response.data.data.suggestions || [];
+        // 转换为autocomplete需要的格式
+        const formattedSuggestions = suggestions.map(item => ({
+          title: item.title,
+          highlighted_sentence: item.highlighted_sentence,
+          username: item.username || '未知作者',
+          created_at: item.created_at,
+          article_id: item.article_id,
+          value: item.sentence // autocomplete需要的value字段
+        }));
+        callback(formattedSuggestions);
+      } else {
+        callback([]);
+      }
+    } else {
+      // 标题搜索模式：使用现有的模糊搜索
       try {
-        const response = await axios.get(`http://localhost:5000/api/articles/search?title=${encodeURIComponent(queryString)}`);
-        if (response.data && response.data.code === 0) {
-          const serverSuggestions = (response.data.data || [])
-            .filter(article => !suggestions.some(s => s.id === article.article_id))
-            .slice(0, 8 - suggestions.length)
-            .map(article => ({
-              id: article.article_id,
-              title: article.title || '无标题',
-              content: article.content || '',
-              createTime: article.created_at ? new Date(article.created_at).getTime() : Date.now(),
-              author: {
-                username: article.username || '未知用户',
-                avatar: getFullAvatarUrl(article.avatar)
-              },
-              value: article.title || '无标题'
-            }));
+        const response = await articleApi.fuzzySearchArticles(queryString, 5);
 
-          suggestions.push(...serverSuggestions);
+        if (response.data && response.data.code === 0) {
+          const articles = response.data.data || [];
+          const suggestions = articles.map(article => ({
+            title: article.title,
+            username: article.username || '未知作者',
+            created_at: article.created_at,
+            article_id: article.article_id,
+            value: article.title
+          }));
+          callback(suggestions);
+        } else {
+          callback([]);
         }
       } catch (error) {
-        console.error('获取服务器搜索建议失败:', error);
+        console.warn('模糊搜索失败，使用空建议:', error);
+        callback([]);
       }
     }
-
-    callback(suggestions);
   } catch (error) {
     console.error('获取搜索建议失败:', error);
     callback([]);
@@ -1745,11 +1772,16 @@ const handleSearchInput = (value) => {
 let searchInputTimer = null;
 
 // 处理建议选择
-const handleSuggestionSelect = (item) => {
+const handleSelect = (item) => {
   console.log('选择了搜索建议:', item);
-  searchQuery.value = item.title;
-  // 执行搜索
-  handleSearch();
+  if (item.article_id) {
+    // 如果选择的是具体的文章建议，直接跳转到文章详情
+    router.push(`/diary/detail/${item.article_id}?highlight=${encodeURIComponent(searchQuery.value)}`);
+  } else {
+    // 否则执行搜索
+    searchQuery.value = item.value || item.title;
+    handleSearch();
+  }
 };
 
 // 格式化建议日期
@@ -1791,6 +1823,79 @@ const clearSearch = async () => {
     ElMessage.error('获取文章列表失败，请稍后重试');
   }
 }
+
+
+
+// 获取"为您推荐"的文章
+const fetchForYouRecommendations = async () => {
+  try {
+    console.log('获取为您推荐的文章');
+
+    // 检查用户是否登录
+    const token = localStorage.getItem('token') || localStorage.getItem('authToken');
+    const userInfo = JSON.parse(localStorage.getItem('userInfo') || '{}');
+    const userId = userInfo.user_id;
+
+    let response;
+
+    if (!token || !userId) {
+      // 游客模式：获取热门文章
+      console.log('游客模式，获取热门文章');
+      response = await articleApi.getForYouRecommendations(null, true, pageSize.value);
+    } else {
+      // 登录模式：使用协同过滤推荐
+      console.log('登录模式，使用协同过滤推荐，用户ID:', userId);
+      response = await articleApi.getForYouRecommendations(userId, false, pageSize.value);
+    }
+
+    console.log('为您推荐响应:', response);
+
+    if (response.data && response.data.code === 0) {
+      const articles = response.data.data.articles || [];
+      console.log('推荐文章数量:', articles.length);
+
+      if (articles.length === 0) {
+        ElMessage.info('暂无推荐内容，为您展示热门文章');
+        // 如果没有推荐结果，切换到热门排序
+        sortOption.value = 'heat';
+        await fetchArticles();
+        return;
+      }
+
+      // 处理推荐文章数据
+      processArticles({ articles });
+
+      // 显示推荐信息
+      const recommendationType = response.data.data.articles[0]?.recommendation_type || 'unknown';
+      const elapsedTime = response.data.data.elapsed_time || '0.00 秒';
+
+      if (recommendationType === 'collaborative') {
+        ElMessage.success(`为您推荐 ${articles.length} 篇文章（协同过滤算法，耗时 ${elapsedTime}）`);
+      } else {
+        ElMessage.success(`为您推荐 ${articles.length} 篇热门文章（耗时 ${elapsedTime}）`);
+      }
+
+      // 获取文章统计数据
+      fetchArticleStats();
+    } else {
+      console.error('获取推荐失败:', response.data?.message);
+      ElMessage.error(response.data?.message || '获取推荐失败');
+
+      // 失败时切换到热门排序
+      sortOption.value = 'heat';
+      await fetchArticles();
+    }
+  } catch (error) {
+    console.error('获取为您推荐失败:', error);
+    ElMessage.error('获取推荐失败，为您展示热门文章');
+
+    // 出错时切换到热门排序
+    sortOption.value = 'heat';
+    await fetchArticles();
+  } finally {
+    loading.value = false;
+  }
+};
 
 // 排序处理
 const handleSort = async () => {
@@ -1839,7 +1944,12 @@ const displayedDiaryList = computed(() => {
     )
   }
 
-  // 2. 再根据排序条件排序
+  // 2. 如果是"为您推荐"模式，直接返回结果，不进行额外排序
+  if (sortOption.value === 'for-you') {
+    return result;
+  }
+
+  // 3. 其他模式根据排序条件排序
   return result.slice().sort((a, b) => {
     if (sortOption.value === 'latest') {
       // 按发布时间排序（最新的在前面）
@@ -1860,15 +1970,8 @@ const handleViewClick = async (diary) => {
   try {
     console.log('点击阅读全文，日记ID:', diary.id);
 
-    // 只在前端更新显示的浏览量，不调用API
-    // 阅读量的增加将在详情页面进行，避免重复增加
-    diary.views += 1;
-    if (diary.popularity !== undefined) {
-      diary.popularity += 1;
-    }
-
-    // 更新热度
-    updateHeat(diary);
+    // 不在前端预先增加浏览量，让后端统一处理
+    // 这样避免了重复计算和显示不一致的问题
 
     // 跳转到详情页，添加来源参数，告诉详情页这是从社区页面跳转的
     const detailPath = `/diary/detail/${diary.id}?from=diary-community&increment_popularity=true`;
@@ -2041,6 +2144,30 @@ const handleViewClick = async (diary) => {
 
 .suggestion-date {
   color: #c0c4cc;
+}
+
+.suggestion-content {
+  font-size: 12px;
+  color: #909399;
+  line-height: 1.4;
+  margin: 2px 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.suggestion-content :deep(mark) {
+  background-color: #fff2cc;
+  color: #e6a23c;
+  padding: 1px 2px;
+  border-radius: 2px;
+  font-weight: 500;
+}
+
+.search-mode-toggle {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
 }
 
 .filter-options {

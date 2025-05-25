@@ -165,6 +165,14 @@
           <span class="label">生成时间：</span>
           <span class="value">{{ generationTime }}秒</span>
         </div>
+        <div v-if="lastProvider" class="info-item">
+          <span class="label">AI服务：</span>
+          <span class="value">
+            <el-tag :type="getProviderTagType(lastProvider)" size="small">
+              {{ getProviderName(lastProvider) }}
+            </el-tag>
+          </span>
+        </div>
       </div>
 
       <!-- 图片网格 -->
@@ -246,6 +254,7 @@ export default {
     const generationTime = ref(0)
     const previewVisible = ref(false)
     const previewImageUrl = ref('')
+    const lastProvider = ref('')
 
     // 表单数据
     const form = reactive({
@@ -289,6 +298,28 @@ export default {
         sketch: '素描风格'
       }
       return styleMap[style] || style
+    }
+
+    // 获取提供商名称
+    const getProviderName = (provider) => {
+      const providerMap = {
+        doubao: '火山方舟豆包',
+        hunyuan: '腾讯混元',
+        openai: 'OpenAI',
+        wenxin: '百度文心一格'
+      }
+      return providerMap[provider] || '备用服务'
+    }
+
+    // 获取提供商标签类型
+    const getProviderTagType = (provider) => {
+      const typeMap = {
+        doubao: 'success',
+        hunyuan: 'primary',
+        openai: 'warning',
+        wenxin: 'info'
+      }
+      return typeMap[provider] || 'default'
     }
 
     // 获取加载文本
@@ -340,8 +371,12 @@ export default {
           generatedImages.value = response.data.images || []
           generationTime.value = ((Date.now() - startTime) / 1000).toFixed(1)
 
+          // 保存使用的AI服务提供商
+          lastProvider.value = response.data.provider || 'unknown'
+          const providerName = getProviderName(lastProvider.value)
+
           emit('generated', generatedImages.value)
-          ElMessage.success(`成功生成${generatedImages.value.length}张图片！`)
+          ElMessage.success(`成功使用${providerName}生成${generatedImages.value.length}张图片！`)
         } else {
           error.value = response.message || '生成失败'
           ElMessage.error(`生成失败: ${error.value}`)
@@ -426,9 +461,12 @@ export default {
       generationTime,
       previewVisible,
       previewImageUrl,
+      lastProvider,
       examplePrompts,
       useExample,
       getStyleLabel,
+      getProviderName,
+      getProviderTagType,
       getLoadingText,
       generateImages,
       regenerateImages,
@@ -594,8 +632,8 @@ export default {
 
 .images-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-  gap: 20px;
+  grid-template-columns: repeat(auto-fit, minmax(350px, 1fr));
+  gap: 25px;
   padding: 30px;
 }
 
@@ -618,9 +656,12 @@ export default {
 
 .image-container img {
   width: 100%;
-  height: 250px;
-  object-fit: cover;
+  height: auto;
+  min-height: 200px;
+  max-height: 400px;
+  object-fit: contain;
   transition: transform 0.2s ease;
+  background-color: #f5f5f5;
 }
 
 .image-container:hover img {

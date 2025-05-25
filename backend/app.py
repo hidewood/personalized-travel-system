@@ -3,7 +3,12 @@ import logging
 from logging.handlers import RotatingFileHandler
 from flask import Flask, jsonify, send_from_directory, request
 from flask_cors import CORS
-from config import Config  # 使用相对导入
+try:
+    # 尝试从原始config.py导入
+    from config import Config
+except ImportError:
+    # 如果失败，从config包导入
+    from config import Config
 from utils.database import db
 from routes.auth import auth_bp
 from routes.user import user_bp

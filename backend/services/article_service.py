@@ -149,7 +149,7 @@ class ArticleService:
 
         return result
 
-    def add_article(self, user_id: int, title: str, content: str, location: str) -> int:
+    def add_article(self, user_id: int, title: str, content: str, location: str, tags: list = None) -> int:
         """
         Add a new article
 
@@ -175,6 +175,9 @@ class ArticleService:
             # Convert Huffman codes to JSON string
             huffman_codes_json = json.dumps(huffman_codes)
 
+            # Convert tags to JSON string
+            tags_json = json.dumps(tags) if tags else json.dumps([])
+
             # Create new article
             article = Article(
                 user_id=user_id,
@@ -182,7 +185,8 @@ class ArticleService:
                 content=compressed_content,
                 huffman_codes=huffman_codes_json,
                 location=location,
-                popularity=0,
+                tags=tags_json,
+                popularity=0,  # 初始浏览量为0
                 evaluation=0
             )
 
@@ -195,7 +199,7 @@ class ArticleService:
             print(f"Error adding article: {e}")
             return None
 
-    def get_article(self, article_id: int, increment_popularity: bool = True) -> Dict[str, Any]:
+    def get_article(self, article_id: int, increment_popularity: bool = False) -> Dict[str, Any]:
         """
         Get article by ID
 
@@ -222,6 +226,12 @@ class ArticleService:
             # Decompress content
             huffman_codes = json.loads(article.huffman_codes)
             content = self.decompress_text(article.content, huffman_codes)
+
+            # 解析标签
+            try:
+                tags = json.loads(article.tags) if article.tags else []
+            except:
+                tags = []
 
             # 获取点赞、收藏和评论数量
             likes_count = ArticleLike.query.filter_by(article_id=article_id).count()
@@ -252,6 +262,7 @@ class ArticleService:
                 'title': article.title,
                 'content': content,
                 'location': article.location,
+                'tags': tags,  # 添加标签信息
                 'popularity': article.popularity,
                 'evaluation': article.evaluation,
                 **image_urls,

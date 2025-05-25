@@ -37,15 +37,19 @@
 
 **功能**: 文章发布、查看、编辑、删除、搜索，支持Huffman压缩
 
-| 功能         | HTTP方法 | API路径                      | 描述                         |
-| ------------ | -------- | ---------------------------- | ---------------------------- |
-| 发布文章     | POST     | `/api/articles`              | 发布新文章（支持JSON和表单） |
-| 获取文章详情 | GET      | `/api/articles/{article_id}` | 获取指定文章详情             |
-| 获取文章列表 | GET      | `/api/articles`              | 获取文章列表（支持分页排序） |
-| 更新文章     | PUT      | `/api/articles/{article_id}` | 更新文章内容                 |
-| 删除文章     | DELETE   | `/api/articles/{article_id}` | 删除文章                     |
-| 搜索文章     | GET      | `/api/articles/search`       | 按标题或地点搜索文章         |
-| 模糊搜索     | GET      | `/api/articles/fuzzy_search` | 模糊搜索文章（AI模块用）     |
+| 功能         | HTTP方法 | API路径                                       | 描述                                           |
+| ------------ | -------- | --------------------------------------------- | ---------------------------------------------- |
+| 发布文章     | POST     | `/api/articles`                               | 发布新文章（支持JSON和表单）                   |
+| 获取文章详情 | GET      | `/api/articles/{article_id}`                  | 获取指定文章详情                               |
+| 获取文章列表 | GET      | `/api/articles`                               | 获取文章列表（支持分页排序）                   |
+| 更新文章     | PUT      | `/api/articles/{article_id}`                  | 更新文章内容                                   |
+| 删除文章     | DELETE   | `/api/articles/{article_id}`                  | 删除文章                                       |
+| 搜索文章     | GET      | `/api/articles/search`                        | 按标题或地点搜索文章                           |
+| 模糊搜索     | GET      | `/api/articles/fuzzy_search`                  | 模糊搜索文章（AI模块用）                       |
+| 协同过滤推荐 | POST     | `/api/articles/collaborative-recommendations` | 基于协同过滤的文章推荐                         |
+| 为您推荐     | POST     | `/api/articles/for-you`                       | 智能推荐文章（登录用户用协同过滤，游客用热门） |
+| 全文检索     | POST     | `/api/articles/full-text-search`              | 使用BM25算法进行全文检索                       |
+| 搜索建议     | POST     | `/api/articles/search-suggestions`            | 获取包含关键词的句子建议                       |
 
 ### 4. 文章评分模块 (`/api/article_score`)
 

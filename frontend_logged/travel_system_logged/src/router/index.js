@@ -95,6 +95,22 @@ const routes = [
     meta: {
       title: 'AI智能生成中心'
     }
+  },
+  {
+    path: '/test-ai',
+    name: 'TestAI',
+    component: () => import('@/views/TestAI.vue'),
+    meta: {
+      title: 'AI功能测试'
+    }
+  },
+  {
+    path: '/user-debug',
+    name: 'UserDebug',
+    component: () => import('@/views/UserDebug.vue'),
+    meta: {
+      title: '用户信息调试'
+    }
   }
 ]
 
