@@ -127,17 +127,125 @@
     <!-- 生成结果 -->
     <div v-if="generatedAnimation" class="result-section">
       <div class="result-header">
-        <h3>🎞️ 生成的旅游动画</h3>
-        <el-button @click="copyToClipboard" type="text">
-          <i class="el-icon-document-copy"></i>
-          复制脚本
-        </el-button>
+        <h3>🎞️ 生成的旅游动画视频</h3>
+        <div class="header-actions">
+          <el-button @click="downloadVideo" type="primary" v-if="generatedAnimation.animation?.main_video?.url">
+            <i class="el-icon-download"></i>
+            下载视频
+          </el-button>
+          <el-button @click="shareAnimation" type="success">
+            <i class="el-icon-share"></i>
+            分享动画
+          </el-button>
+        </div>
       </div>
 
       <div class="animation-content">
         <div class="animation-title">
-          <h2>{{ selectedArticle?.title }} - 动画脚本</h2>
-          <p class="animation-meta">风格: {{ form.animationStyle }} · 时长: {{ form.duration }}</p>
+          <h2>{{ selectedArticle?.title }} - AI生成动画</h2>
+          <p class="animation-meta">风格: {{ form.animationStyle }} · 时长: {{ form.duration }} · 类型: 单视频动画</p>
+        </div>
+
+        <!-- 主要视频展示 -->
+        <div v-if="generatedAnimation.animation?.main_video" class="main-video-section">
+          <h4>🎬 AI生成的旅游视频</h4>
+          <div class="main-video-container">
+            <div v-if="generatedAnimation.animation.main_video.status === 'completed'" class="video-player-wrapper">
+              <video
+                :src="generatedAnimation.animation.main_video.url"
+                controls
+                preload="metadata"
+                class="main-travel-video"
+                poster="/images/video-poster.jpg"
+              >
+                您的浏览器不支持视频播放
+              </video>
+              <div class="video-info-overlay">
+                <div class="video-stats">
+                  <span><i class="el-icon-time"></i> {{ generatedAnimation.animation.main_video.duration }}秒</span>
+                  <span><i class="el-icon-cpu"></i> {{ generatedAnimation.animation.main_video.platform }}</span>
+                  <span><i class="el-icon-check"></i> {{ generatedAnimation.animation.main_video.type }}</span>
+                </div>
+              </div>
+            </div>
+            <div v-else-if="generatedAnimation.animation.main_video.status === 'processing'" class="video-processing-state">
+              <div class="processing-animation">
+                <i class="el-icon-loading"></i>
+              </div>
+              <h5>AI正在生成您的专属旅游视频...</h5>
+              <p>这可能需要2-5分钟，请耐心等待</p>
+              <div class="progress-info">
+                <p>任务ID: {{ generatedAnimation.animation.main_video.task_id }}</p>
+                <div class="progress-bar" v-if="generatedAnimation.animation.main_video.progress">
+                  <el-progress :percentage="generatedAnimation.animation.main_video.progress" :show-text="true"></el-progress>
+                </div>
+                <div class="status-actions">
+                  <el-button @click="checkVideoStatus" type="primary" size="small">
+                    <i class="el-icon-refresh"></i>
+                    检查状态
+                  </el-button>
+                  <el-button @click="startAutoCheck" type="success" size="small" v-if="!autoCheckTimer">
+                    <i class="el-icon-time"></i>
+                    自动检查
+                  </el-button>
+                  <el-button @click="stopAutoCheck" type="warning" size="small" v-else>
+                    <i class="el-icon-close"></i>
+                    停止检查
+                  </el-button>
+                </div>
+              </div>
+            </div>
+            <div v-else class="video-error-state">
+              <i class="el-icon-warning"></i>
+              <h5>视频生成遇到问题</h5>
+              <p>{{ generatedAnimation.animation.main_video.error || '未知错误' }}</p>
+              <el-button @click="retryVideoGeneration" type="primary">
+                <i class="el-icon-refresh"></i>
+                重新生成
+              </el-button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 内容分析结果 -->
+        <div v-if="generatedAnimation.content_analysis" class="content-analysis-section">
+          <h4>📊 内容分析结果</h4>
+          <div class="analysis-grid">
+            <div class="analysis-item">
+              <div class="analysis-label">原始图片</div>
+              <div class="analysis-value">{{ generatedAnimation.content_analysis.images?.length || 0 }}张</div>
+            </div>
+            <div class="analysis-item">
+              <div class="analysis-label">原始视频</div>
+              <div class="analysis-value">{{ generatedAnimation.content_analysis.videos?.length || 0 }}个</div>
+            </div>
+            <div class="analysis-item">
+              <div class="analysis-label">关键词</div>
+              <div class="analysis-value">{{ generatedAnimation.content_analysis.keywords?.length || 0 }}个</div>
+            </div>
+            <div class="analysis-item">
+              <div class="analysis-label">情感倾向</div>
+              <div class="analysis-value sentiment" :class="generatedAnimation.content_analysis.sentiment">
+                {{ getSentimentText(generatedAnimation.content_analysis.sentiment) }}
+              </div>
+            </div>
+          </div>
+
+          <!-- 关键词展示 -->
+          <div v-if="generatedAnimation.content_analysis.keywords?.length > 0" class="keywords-section">
+            <h5>提取的关键词</h5>
+            <div class="keywords-list">
+              <el-tag
+                v-for="keyword in generatedAnimation.content_analysis.keywords"
+                :key="keyword"
+                type="info"
+                effect="plain"
+                class="keyword-tag"
+              >
+                {{ keyword }}
+              </el-tag>
+            </div>
+          </div>
         </div>
 
         <!-- 动画脚本 -->
@@ -333,7 +441,7 @@
 </template>
 
 <script>
-import { ref, reactive, onMounted } from 'vue'
+import { ref, reactive, onMounted, onUnmounted } from 'vue'
 import { ElMessage } from 'element-plus'
 import axios from 'axios'
 import { getCurrentUserId } from '@/utils/userUtils'
@@ -348,6 +456,7 @@ export default {
     const generatedAnimation = ref(null)
     const articleOptions = ref([])
     const selectedArticle = ref(null)
+    const autoCheckTimer = ref(null)
 
     const form = reactive({
       articleId: null,
@@ -477,7 +586,14 @@ export default {
 
         if (response.data.code === 0) {
           generatedAnimation.value = response.data.data
-          ElMessage.success('旅游动画脚本生成成功！')
+
+          // 检查视频状态，如果是处理中则启动自动检查
+          if (generatedAnimation.value?.animation?.main_video?.status === 'processing') {
+            ElMessage.info('视频生成任务已创建，开始自动检查状态...')
+            startAutoCheck()
+          } else {
+            ElMessage.success('旅游动画脚本生成成功！')
+          }
         } else {
           error.value = response.data.message || '生成失败'
           ElMessage.error(error.value)
@@ -566,6 +682,129 @@ export default {
       }
     }
 
+    // 获取情感倾向文本
+    const getSentimentText = (sentiment) => {
+      const sentimentMap = {
+        'positive': '积极',
+        'negative': '消极',
+        'neutral': '中性'
+      }
+      return sentimentMap[sentiment] || '未知'
+    }
+
+    // 下载视频
+    const downloadVideo = () => {
+      if (generatedAnimation.value?.animation?.main_video?.url) {
+        const link = document.createElement('a')
+        link.href = generatedAnimation.value.animation.main_video.url
+        link.download = `${selectedArticle.value?.title || '旅游动画'}.mp4`
+        document.body.appendChild(link)
+        link.click()
+        document.body.removeChild(link)
+        ElMessage.success('开始下载视频')
+      } else {
+        ElMessage.error('视频URL不可用')
+      }
+    }
+
+    // 分享动画
+    const shareAnimation = () => {
+      if (navigator.share && generatedAnimation.value?.animation?.main_video?.url) {
+        navigator.share({
+          title: `${selectedArticle.value?.title} - AI生成旅游动画`,
+          text: `查看我用AI生成的旅游动画：${selectedArticle.value?.title}`,
+          url: generatedAnimation.value.animation.main_video.url
+        }).then(() => {
+          ElMessage.success('分享成功')
+        }).catch(() => {
+          copyShareLink()
+        })
+      } else {
+        copyShareLink()
+      }
+    }
+
+    // 复制分享链接
+    const copyShareLink = async () => {
+      try {
+        const shareText = `查看我用AI生成的旅游动画：${selectedArticle.value?.title}\n${generatedAnimation.value?.animation?.main_video?.url || window.location.href}`
+        await navigator.clipboard.writeText(shareText)
+        ElMessage.success('分享链接已复制到剪贴板')
+      } catch (error) {
+        ElMessage.error('复制失败，请手动复制')
+      }
+    }
+
+    // 检查视频状态
+    const checkVideoStatus = async () => {
+      if (!generatedAnimation.value?.animation?.main_video?.task_id) {
+        ElMessage.error('无效的任务ID')
+        return
+      }
+
+      try {
+        const response = await axios.get(`http://localhost:5000/api/ai/query_aigc_video_status/${generatedAnimation.value.animation.main_video.task_id}`)
+
+        if (response.data.code === 0) {
+          const status = response.data.data
+          generatedAnimation.value.animation.main_video.status = status.status
+
+          if (status.video_url) {
+            generatedAnimation.value.animation.main_video.url = status.video_url
+          }
+
+          if (status.progress) {
+            generatedAnimation.value.animation.main_video.progress = status.progress
+          }
+
+          // 如果视频完成或失败，停止自动检查
+          if (status.status === 'completed') {
+            stopAutoCheck()
+            ElMessage.success('🎉 视频生成完成！可以播放了')
+          } else if (status.status === 'failed') {
+            stopAutoCheck()
+            ElMessage.error('❌ 视频生成失败')
+          } else {
+            ElMessage.info(`📹 视频状态: ${getVideoStatusText(status.status)}`)
+          }
+        } else {
+          ElMessage.error('查询状态失败')
+        }
+      } catch (error) {
+        console.error('查询视频状态失败:', error)
+        ElMessage.error('查询状态失败，请稍后重试')
+      }
+    }
+
+    // 重新生成视频
+    const retryVideoGeneration = async () => {
+      ElMessage.info('重新生成功能开发中...')
+    }
+
+    // 开始自动检查
+    const startAutoCheck = () => {
+      if (autoCheckTimer.value) return
+
+      ElMessage.info('开始自动检查视频状态，每30秒检查一次')
+      autoCheckTimer.value = setInterval(() => {
+        checkVideoStatus()
+      }, 30000) // 每30秒检查一次
+    }
+
+    // 停止自动检查
+    const stopAutoCheck = () => {
+      if (autoCheckTimer.value) {
+        clearInterval(autoCheckTimer.value)
+        autoCheckTimer.value = null
+        ElMessage.info('已停止自动检查')
+      }
+    }
+
+    // 组件卸载时清理定时器
+    onUnmounted(() => {
+      stopAutoCheck()
+    })
+
     // 初始化时加载用户文章
     onMounted(() => {
       searchArticles('')
@@ -590,7 +829,15 @@ export default {
       handleImageError,
       getVideoStatusText,
       formatCreationTime,
-      copyToClipboard
+      copyToClipboard,
+      getSentimentText,
+      downloadVideo,
+      shareAnimation,
+      checkVideoStatus,
+      retryVideoGeneration,
+      autoCheckTimer,
+      startAutoCheck,
+      stopAutoCheck
     }
   }
 }
@@ -709,6 +956,21 @@ export default {
 .result-header h3 {
   margin: 0;
   font-size: 1.4rem;
+}
+
+.header-actions {
+  display: flex;
+  gap: 10px;
+}
+
+.header-actions .el-button {
+  color: white;
+  border-color: rgba(255, 255, 255, 0.3);
+}
+
+.header-actions .el-button:hover {
+  background-color: rgba(255, 255, 255, 0.1);
+  border-color: rgba(255, 255, 255, 0.5);
 }
 
 .animation-content {
@@ -962,6 +1224,196 @@ export default {
 .image-type.fallback {
   background: #fff3e0;
   color: #f57c00;
+}
+
+/* 主要视频样式 */
+.main-video-section {
+  margin-bottom: 30px;
+}
+
+.main-video-section h4 {
+  color: #333;
+  margin-bottom: 20px;
+  font-size: 1.3rem;
+  border-bottom: 2px solid #f0f0f0;
+  padding-bottom: 10px;
+}
+
+.main-video-container {
+  background: #f8f9fa;
+  border-radius: 15px;
+  padding: 20px;
+  position: relative;
+}
+
+.video-player-wrapper {
+  position: relative;
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15);
+}
+
+.main-travel-video {
+  width: 100%;
+  height: auto;
+  min-height: 300px;
+  background: #000;
+  border-radius: 12px;
+}
+
+.video-info-overlay {
+  position: absolute;
+  bottom: 10px;
+  left: 10px;
+  right: 10px;
+  background: rgba(0, 0, 0, 0.7);
+  color: white;
+  padding: 10px 15px;
+  border-radius: 8px;
+  backdrop-filter: blur(10px);
+}
+
+.video-stats {
+  display: flex;
+  gap: 20px;
+  font-size: 0.9rem;
+}
+
+.video-stats span {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.video-processing-state,
+.video-error-state {
+  text-align: center;
+  padding: 40px 20px;
+  background: white;
+  border-radius: 12px;
+  border: 2px dashed #e0e0e0;
+}
+
+.processing-animation {
+  font-size: 3rem;
+  color: #667eea;
+  margin-bottom: 20px;
+  animation: spin 2s linear infinite;
+}
+
+@keyframes spin {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+
+.video-processing-state h5,
+.video-error-state h5 {
+  color: #333;
+  margin-bottom: 10px;
+  font-size: 1.2rem;
+}
+
+.video-processing-state p,
+.video-error-state p {
+  color: #666;
+  margin-bottom: 20px;
+}
+
+.progress-info {
+  background: #f8f9fa;
+  padding: 15px;
+  border-radius: 8px;
+  margin-top: 15px;
+}
+
+.progress-info p {
+  font-family: monospace;
+  font-size: 0.9rem;
+  color: #666;
+  margin-bottom: 10px;
+}
+
+/* 内容分析样式 */
+.content-analysis-section {
+  margin-bottom: 30px;
+}
+
+.content-analysis-section h4 {
+  color: #333;
+  margin-bottom: 20px;
+  font-size: 1.3rem;
+  border-bottom: 2px solid #f0f0f0;
+  padding-bottom: 10px;
+}
+
+.analysis-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 20px;
+  margin-bottom: 25px;
+}
+
+.analysis-item {
+  background: white;
+  padding: 20px;
+  border-radius: 12px;
+  text-align: center;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+  border: 1px solid #f0f0f0;
+}
+
+.analysis-label {
+  font-size: 0.9rem;
+  color: #666;
+  margin-bottom: 8px;
+}
+
+.analysis-value {
+  font-size: 1.5rem;
+  font-weight: 600;
+  color: #333;
+}
+
+.analysis-value.sentiment {
+  font-size: 1.2rem;
+}
+
+.analysis-value.sentiment.positive {
+  color: #4caf50;
+}
+
+.analysis-value.sentiment.negative {
+  color: #f44336;
+}
+
+.analysis-value.sentiment.neutral {
+  color: #ff9800;
+}
+
+.keywords-section {
+  margin-top: 20px;
+}
+
+.keywords-section h5 {
+  color: #333;
+  margin-bottom: 15px;
+  font-size: 1.1rem;
+}
+
+.keywords-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.keyword-tag {
+  margin: 0;
+  font-size: 0.9rem;
+  padding: 6px 12px;
+  border-radius: 20px;
+  background: #e3f2fd;
+  color: #1976d2;
+  border: 1px solid #bbdefb;
 }
 
 /* AI生成视频样式 */

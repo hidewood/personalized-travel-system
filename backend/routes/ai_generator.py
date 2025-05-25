@@ -585,6 +585,96 @@ def generate_location_description():
 
 
 @ai_bp.route('/generate_travel_animation', methods=['POST'])
+def generate_travel_animation_aigc():
+    """
+    生成AIGC旅游动画 - 调用真正的豆包API
+    """
+    try:
+        print("收到请求: POST /api/ai/generate_travel_animation")
+        print(f"查询参数: {dict(request.args)}")
+
+        data = request.get_json()
+        print(f"JSON数据: {data}")
+
+        if not data:
+            return error('No data provided')
+
+        article_id = data.get('article_id')
+        animation_style = data.get('animation_style', '温馨')
+        duration = data.get('duration', '短片')
+        focus_elements = data.get('focus_elements', '')
+
+        if not article_id:
+            return error('No article_id provided')
+
+        # 验证文章是否存在
+        article = Article.query.get(article_id)
+        if not article:
+            return error('Article not found')
+
+        # 准备文章数据
+        article_data = {
+            'id': article.article_id,
+            'title': article.title,
+            'content': article.content,
+            'location': article.location,
+            'images': [],
+            'videos': []
+        }
+
+        # 收集文章的图片和视频 - 修复数据格式
+        for i in range(1, 7):  # 最多6张图片
+            if i == 1:
+                url = article.image_url
+            else:
+                url = getattr(article, f'image_url_{i}', None)
+            if url and url.strip():
+                # 如果是相对路径，转换为完整URL
+                if url.startswith('/uploads/'):
+                    url = f"http://localhost:5000{url}"
+
+                article_data['images'].append({
+                    'url': url,
+                    'index': i,
+                    'type': 'original'
+                })
+                print(f"📸 发现图片 {i}: {url}")
+
+        for i in range(1, 4):  # 最多3个视频
+            if i == 1:
+                url = article.video_url
+            else:
+                url = getattr(article, f'video_url_{i}', None)
+            if url and url.strip():
+                article_data['videos'].append({
+                    'url': url,
+                    'index': i,
+                    'type': 'original'
+                })
+                print(f"🎥 发现视频 {i}: {url}")
+
+        # 调用真正的AIGC服务
+        from services.aigc_animation_service import AIGCAnimationService
+        aigc_service = AIGCAnimationService()
+        animation_result = aigc_service.generate_travel_animation(
+            article_data=article_data,
+            style=animation_style,
+            duration=duration,
+            focus_elements=focus_elements
+        )
+
+        if animation_result.get('success'):
+            return success(animation_result, 'AIGC travel animation generated successfully')
+        else:
+            return error(animation_result.get('error', 'Failed to generate AIGC animation'))
+
+    except Exception as e:
+        print(f"生成AIGC旅游动画时发生异常: {str(e)}")
+        import traceback
+        traceback.print_exc()
+        return error(f'Error generating AIGC travel animation: {str(e)}')
+
+
 @ai_bp.route('/generate_diary_animation', methods=['POST'])
 def generate_diary_animation():
     """
@@ -644,28 +734,43 @@ def generate_diary_animation():
             if isinstance(article_data['content'], bytes):
                 article_data['content'] = article_data['content'].decode('utf-8')
 
-            # 收集文章的图片和视频
+            # 收集文章的图片和视频 - 修复数据格式
             for i in range(1, 7):  # 最多6张图片
                 if i == 1:
                     url = article.image_url
                 else:
                     url = getattr(article, f'image_url_{i}', None)
-                if url:
-                    article_data['images'].append(url)
+                if url and url.strip():
+                    # 如果是相对路径，转换为完整URL
+                    if url.startswith('/uploads/'):
+                        url = f"http://localhost:5000{url}"
+
+                    article_data['images'].append({
+                        'url': url,
+                        'index': i,
+                        'type': 'original'
+                    })
+                    print(f"📸 发现图片 {i}: {url}")
 
             for i in range(1, 4):  # 最多3个视频
                 if i == 1:
                     url = article.video_url
                 else:
                     url = getattr(article, f'video_url_{i}', None)
-                if url:
-                    article_data['videos'].append(url)
+                if url and url.strip():
+                    article_data['videos'].append({
+                        'url': url,
+                        'index': i,
+                        'type': 'original'
+                    })
+                    print(f"🎥 发现视频 {i}: {url}")
 
             aigc_service = AIGCAnimationService()
             animation_result = aigc_service.generate_travel_animation(
                 article_data=article_data,
                 style=animation_style,
-                duration=duration
+                duration=duration,
+                focus_elements=focus_elements
             )
 
             if animation_result.get('success', True):  # 如果没有success字段，默认为成功

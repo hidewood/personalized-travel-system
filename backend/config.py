@@ -5,8 +5,15 @@
 import os
 from dotenv import load_dotenv
 
-# 从.env加载环境变量
-load_dotenv()
+# 从.env加载环境变量 - 指定.env文件路径
+import os
+current_dir = os.path.dirname(os.path.abspath(__file__))
+env_path = os.path.join(current_dir, '.env')
+load_dotenv(env_path)
+
+print(f"🔧 加载.env文件: {env_path}")
+print(f"🔧 .env文件存在: {os.path.exists(env_path)}")
+print(f"🔧 DOUBAO_ACCESS_KEY_ID: {os.getenv('DOUBAO_ACCESS_KEY_ID', 'NOT_FOUND')[:10] if os.getenv('DOUBAO_ACCESS_KEY_ID') else 'NOT_FOUND'}...")
 
 class Config:
     # Flask应用配置
@@ -41,6 +48,15 @@ class Config:
     DEFAULT_PROVIDER = os.getenv('DEFAULT_PROVIDER') or 'deepseek'
     ENABLE_CACHE = os.getenv('ENABLE_AI_CACHE', 'True').lower() == 'true'
     CACHE_EXPIRATION = int(os.getenv('AI_CACHE_EXPIRATION', '3600'))
+
+    # 豆包AIGC配置
+    DOUBAO_API_KEY = os.getenv('DOUBAO_API_KEY') or '4e139657-8476-44d5-aacb-e2b21b6c1761'
+    DOUBAO_ACCESS_KEY_ID = os.getenv('DOUBAO_ACCESS_KEY_ID') or 'AKLTMmE2ZTg3NjljNDNkNDQ2MTlkYWVhZWQ1YzZiNTQyMDg'
+    DOUBAO_SECRET_ACCESS_KEY = os.getenv('DOUBAO_SECRET_ACCESS_KEY') or 'TURNd1pUWTFNV1EyWlRObE5EQm1ObUkyTVdWbE9EZ3lPR0ZrT1dFeU16Zw=='
+    DOUBAO_BASE_URL = os.getenv('DOUBAO_BASE_URL') or 'https://ark.cn-beijing.volces.com'
+    DOUBAO_IMAGE_MODEL = os.getenv('DOUBAO_IMAGE_MODEL') or 'doubao-seedream-3-0-t2i-250415'
+    DOUBAO_VIDEO_MODEL = os.getenv('DOUBAO_VIDEO_MODEL') or 'doubao-seedance-1-0-lite-t2v-250428'
+    DOUBAO_DEMO_MODE = os.getenv('DOUBAO_DEMO_MODE', 'False').lower() == 'true'
 
     # AI功能特定配置
     SUMMARY_MAX_LENGTH = int(os.getenv('SUMMARY_MAX_LENGTH', '200'))

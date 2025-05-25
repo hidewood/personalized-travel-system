@@ -152,7 +152,7 @@
         <!-- 动画播放器展示 -->
         <div v-if="generatedAnimation && generatedAnimation.animation" class="animation-player-section">
           <div class="animation-title">
-            <h3>{{ generatedAnimation.animation.config?.title || selectedArticle?.title }}</h3>
+            <h3>{{ generatedAnimation.animation.title || selectedArticle?.title }}</h3>
             <p class="animation-meta">
               风格: {{ form.animationStyle }} ·
               时长: {{ generatedAnimation.animation.config?.total_duration || form.duration }}秒 ·
@@ -160,22 +160,53 @@
             </p>
           </div>
 
-          <!-- 动画预览图 -->
-          <div v-if="generatedAnimation.animation.preview_image" class="animation-preview">
-            <img
-              :src="generatedAnimation.animation.preview_image"
-              alt="动画预览"
-              class="preview-image"
-              @click="openAnimationPlayer"
-            />
-            <div class="preview-overlay">
+          <!-- MP4视频播放器 -->
+          <div v-if="generatedAnimation.animation.video_url && generatedAnimation.animation.video_url.endsWith('.mp4')" class="video-player-section">
+            <div class="video-container">
+              <video
+                :src="`http://localhost:5000${generatedAnimation.animation.video_url}`"
+                controls
+                preload="metadata"
+                class="main-video"
+                @error="handleVideoError"
+              >
+                您的浏览器不支持视频播放
+              </video>
+            </div>
+            <div class="video-controls">
               <el-button
                 type="primary"
-                size="large"
-                @click="openAnimationPlayer"
-                icon="el-icon-video-play"
-                circle
-              />
+                @click="downloadVideo"
+                icon="el-icon-download"
+              >
+                下载视频
+              </el-button>
+              <el-button
+                type="success"
+                @click="shareVideo"
+                icon="el-icon-share"
+              >
+                分享视频
+              </el-button>
+            </div>
+          </div>
+
+          <!-- HTML5播放器（备用） -->
+          <div v-else-if="generatedAnimation.animation.video_url" class="html-player-section">
+            <div class="animation-preview">
+              <div class="preview-placeholder">
+                <i class="el-icon-video-play" style="font-size: 4rem; color: #409eff;"></i>
+                <p>点击播放动画</p>
+              </div>
+              <div class="preview-overlay">
+                <el-button
+                  type="primary"
+                  size="large"
+                  @click="openAnimationPlayer"
+                  icon="el-icon-video-play"
+                  circle
+                />
+              </div>
             </div>
           </div>
 
@@ -186,8 +217,8 @@
               <span class="value">{{ generatedAnimation.animation.id }}</span>
             </div>
             <div class="info-item">
-              <span class="label">场景数量:</span>
-              <span class="value">{{ generatedAnimation.animation.config?.scenes?.length || 0 }}个</span>
+              <span class="label">视频类型:</span>
+              <span class="value">{{ getVideoType() }}</span>
             </div>
             <div class="info-item">
               <span class="label">生成状态:</span>
@@ -264,17 +295,73 @@
               class="image-item"
             >
               <div class="image-container">
-                <img :src="image.url" :alt="image.description" @error="handleImageError" />
+                <img :src="image.url" :alt="image.prompt || `AI图片${index + 1}`" @error="handleImageError" />
                 <div class="image-overlay">
                   <div class="image-info">
-                    <div class="scene-tag">场景 {{ image.scene_number }}</div>
+                    <div class="scene-tag">{{ image.scene_type || `图片${index + 1}` }}</div>
                     <div class="platform-tag">{{ image.platform || 'AI' }}</div>
                   </div>
                 </div>
               </div>
               <div class="image-details">
-                <p class="image-description">{{ image.description }}</p>
+                <p class="image-description">{{ image.id || `AI配图${index + 1}` }}</p>
                 <p class="image-prompt" v-if="image.prompt">提示词: {{ image.prompt }}</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 用户媒体展示 -->
+        <div v-if="generatedAnimation.user_media && (generatedAnimation.user_media.images?.length > 0 || generatedAnimation.user_media.videos?.length > 0)" class="user-media-section">
+          <h4>📸 用户媒体</h4>
+
+          <!-- 用户图片 -->
+          <div v-if="generatedAnimation.user_media.images?.length > 0" class="user-images">
+            <h5>用户图片 ({{ generatedAnimation.user_media.images.length }}张)</h5>
+            <div class="images-grid">
+              <div
+                v-for="(image, index) in generatedAnimation.user_media.images"
+                :key="`user-img-${index}`"
+                class="image-item"
+              >
+                <div class="image-container">
+                  <img :src="image.url" :alt="`用户图片${index + 1}`" @error="handleImageError" />
+                  <div class="image-overlay">
+                    <div class="image-info">
+                      <div class="scene-tag">用户图片 {{ index + 1 }}</div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 用户视频 -->
+          <div v-if="generatedAnimation.user_media.videos?.length > 0" class="user-videos">
+            <h5>用户视频 ({{ generatedAnimation.user_media.videos.length }}个)</h5>
+            <div class="videos-grid">
+              <div
+                v-for="(video, index) in generatedAnimation.user_media.videos"
+                :key="`user-video-${index}`"
+                class="video-item"
+              >
+                <div class="video-container">
+                  <div class="video-player">
+                    <video
+                      :src="video.url"
+                      controls
+                      preload="metadata"
+                      @error="handleVideoError"
+                    >
+                      您的浏览器不支持视频播放
+                    </video>
+                  </div>
+                </div>
+                <div class="video-details">
+                  <div class="video-header">
+                    <span class="scene-tag">用户视频 {{ index + 1 }}</span>
+                  </div>
+                </div>
               </div>
             </div>
           </div>
@@ -652,9 +739,40 @@ export default {
 
             console.log('收到的动画数据:', animationData)
 
-            // 检查是否是真正的AIGC动画结果
-            if (animationData?.animation || animationData?.generated_media) {
-              // 这是新的AIGC动画格式
+            // 检查是否是新的文生图+本地合成格式
+            if (animationData?.video_url && animationData?.ai_images) {
+              // 这是新的文生图+本地合成格式
+              generatedAnimation.value = {
+                animation: {
+                  id: animationData.id,
+                  title: animationData.title,
+                  status: animationData.status,
+                  video_url: animationData.video_url,
+                  player_url: animationData.video_url, // HTML播放器URL
+                  config: {
+                    total_duration: animationData.metadata?.total_duration || 30,
+                    composition_type: animationData.metadata?.composition_type
+                  }
+                },
+                generated_media: {
+                  images: animationData.ai_images || [],
+                  videos: []
+                },
+                user_media: animationData.user_media || { images: [], videos: [] },
+                metadata: animationData.metadata || {}
+              }
+
+              emit('generated', generatedAnimation.value)
+
+              const imageCount = animationData.ai_images?.length || 0
+              const userImageCount = animationData.user_media?.images?.length || 0
+              const userVideoCount = animationData.user_media?.videos?.length || 0
+
+              ElMessage.success(`🎬 AIGC旅游动画生成成功！包含${imageCount}张AI配图、${userImageCount}张用户图片、${userVideoCount}个用户视频`)
+            }
+            // 检查是否是真正的AIGC动画结果（旧格式兼容）
+            else if (animationData?.animation || animationData?.generated_media) {
+              // 这是旧的AIGC动画格式
               generatedAnimation.value = animationData
               emit('generated', generatedAnimation.value)
 
@@ -903,9 +1021,18 @@ export default {
         return
       }
 
-      // 在新窗口中打开动画播放器
-      const playerUrl = `http://localhost:5000${generatedAnimation.value.animation.player_url}`
-      window.open(playerUrl, '_blank', 'width=900,height=700,scrollbars=yes,resizable=yes')
+      // 检查是否是HTML文件
+      const playerUrl = generatedAnimation.value.animation.player_url
+
+      if (playerUrl.endsWith('.html')) {
+        // HTML幻灯片播放器
+        const fullUrl = `http://localhost:5000${playerUrl}`
+        window.open(fullUrl, '_blank', 'width=1200,height=800,scrollbars=yes,resizable=yes')
+      } else {
+        // 其他类型的播放器
+        const fullUrl = `http://localhost:5000${playerUrl}`
+        window.open(fullUrl, '_blank', 'width=900,height=700,scrollbars=yes,resizable=yes')
+      }
     }
 
     // 预览动画
@@ -918,6 +1045,75 @@ export default {
       // 显示预览图片的大图
       const previewUrl = generatedAnimation.value.animation.preview_image
       window.open(previewUrl, '_blank')
+    }
+
+    // 获取视频类型
+    const getVideoType = () => {
+      if (!generatedAnimation.value?.animation?.video_url) return '未知'
+
+      const videoUrl = generatedAnimation.value.animation.video_url
+      if (videoUrl.endsWith('.mp4')) {
+        return 'MP4视频'
+      } else if (videoUrl.endsWith('.html')) {
+        return 'HTML5播放器'
+      } else {
+        return '其他格式'
+      }
+    }
+
+    // 下载视频
+    const downloadVideo = () => {
+      if (!generatedAnimation.value?.animation?.video_url) {
+        ElMessage.warning('视频不可用')
+        return
+      }
+
+      const videoUrl = `http://localhost:5000${generatedAnimation.value.animation.video_url}`
+      const link = document.createElement('a')
+      link.href = videoUrl
+      link.download = `${selectedArticle.value?.title || '旅游动画'}.mp4`
+      document.body.appendChild(link)
+      link.click()
+      document.body.removeChild(link)
+
+      ElMessage.success('开始下载视频')
+    }
+
+    // 分享视频
+    const shareVideo = () => {
+      if (!generatedAnimation.value?.animation?.video_url) {
+        ElMessage.warning('视频不可用')
+        return
+      }
+
+      const videoUrl = `http://localhost:5000${generatedAnimation.value.animation.video_url}`
+
+      if (navigator.share) {
+        navigator.share({
+          title: `${selectedArticle.value?.title || '旅游动画'} - AIGC生成`,
+          text: `查看我用AI生成的旅游动画：${selectedArticle.value?.title}`,
+          url: videoUrl
+        }).then(() => {
+          ElMessage.success('分享成功')
+        }).catch((error) => {
+          console.error('分享失败:', error)
+          copyVideoLink()
+        })
+      } else {
+        copyVideoLink()
+      }
+    }
+
+    // 复制视频链接
+    const copyVideoLink = async () => {
+      try {
+        const videoUrl = `http://localhost:5000${generatedAnimation.value.animation.video_url}`
+        await navigator.clipboard.writeText(videoUrl)
+        ElMessage.success('视频链接已复制到剪贴板')
+      } catch (error) {
+        console.error('复制失败:', error)
+        ElMessage.error('复制失败')
+      }
     }
 
     // 复制到剪贴板
@@ -1008,6 +1204,10 @@ export default {
       getAnimationStatusText,
       openAnimationPlayer,
       previewAnimation,
+      getVideoType,
+      downloadVideo,
+      shareVideo,
+      copyVideoLink,
       copyToClipboard
     }
   }
@@ -1327,8 +1527,21 @@ export default {
 
 /* AIGC媒体展示样式 */
 .aigc-images-section,
-.aigc-videos-section {
+.aigc-videos-section,
+.user-media-section {
   margin-bottom: 30px;
+}
+
+.user-media-section h5 {
+  color: #333;
+  margin: 20px 0 15px 0;
+  font-size: 1.1rem;
+  font-weight: 600;
+}
+
+.user-images,
+.user-videos {
+  margin-bottom: 25px;
 }
 
 .images-grid {
@@ -1586,6 +1799,68 @@ export default {
 /* 动画播放器样式 */
 .animation-player-section {
   margin-bottom: 30px;
+}
+
+/* MP4视频播放器样式 */
+.video-player-section {
+  margin: 20px 0;
+}
+
+.video-container {
+  position: relative;
+  width: 100%;
+  max-width: 800px;
+  margin: 0 auto;
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.1);
+  background: #000;
+}
+
+.main-video {
+  width: 100%;
+  height: auto;
+  display: block;
+  max-height: 450px;
+}
+
+.video-controls {
+  display: flex;
+  justify-content: center;
+  gap: 15px;
+  margin-top: 15px;
+  padding: 15px;
+  background: #f8f9fa;
+  border-radius: 10px;
+}
+
+/* HTML5播放器样式 */
+.html-player-section {
+  margin: 20px 0;
+}
+
+.preview-placeholder {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 300px;
+  background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+  border-radius: 12px;
+  color: #666;
+  cursor: pointer;
+  transition: all 0.3s ease;
+}
+
+.preview-placeholder:hover {
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  color: white;
+}
+
+.preview-placeholder p {
+  margin-top: 10px;
+  font-size: 1.1rem;
+  font-weight: 500;
 }
 
 .animation-preview {
