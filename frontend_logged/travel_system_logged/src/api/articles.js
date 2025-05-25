@@ -64,6 +64,54 @@ export const article = {
     return axios.post('/api/article_score/get_user_score', { user_id: userId, article_id: articleId });
   },
 
+  // 获取协同过滤推荐文章
+  getCollaborativeRecommendations(userId, limit = 10) {
+    return axios.post('/api/articles/collaborative-recommendations', {
+      user_id: userId,
+      limit: limit
+    });
+  },
+
+  // 获取"为您推荐"的文章
+  getForYouRecommendations(userId = null, isGuest = false, limit = 20) {
+    const data = {
+      limit: limit,
+      is_guest: isGuest
+    };
+
+    if (!isGuest && userId) {
+      data.user_id = userId;
+    }
+
+    return axios.post('/api/articles/for-you', data);
+  },
+
+  // 全文检索
+  fullTextSearch(query, limit = 10) {
+    return axios.post('/api/articles/full-text-search', {
+      query: query,
+      limit: limit
+    });
+  },
+
+  // 获取搜索建议
+  getSearchSuggestions(query, limit = 5) {
+    return axios.post('/api/articles/search-suggestions', {
+      query: query,
+      limit: limit
+    });
+  },
+
+  // 模糊搜索文章（用于搜索建议）
+  fuzzySearchArticles(query, limit = 10) {
+    return axios.get('/api/articles/fuzzy_search', {
+      params: {
+        query: query,
+        limit: limit
+      }
+    });
+  },
+
   // 添加文章评论
   addArticleComment(userId, articleId, content) {
     return axios.post('/api/article_comment', {

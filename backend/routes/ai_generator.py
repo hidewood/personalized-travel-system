@@ -5,11 +5,24 @@ from flask import Blueprint, request, jsonify, current_app
 import os
 from utils.response import success, error
 from utils.database import db
+from sqlalchemy import or_
 from models.location import Location
 from models.article import Article
+from services.ai_service import AIService
 from models.restaurant import Restaurant
 # from services.diary_animation_service import DiaryAnimationService  # 需要安装cv2等库
 from services.simple_diary_animation_service import SimpleDiaryAnimationService
+
+# 导入AI配置和服务
+try:
+    from config.ai_config import AIConfig
+    from services.doubao_service import create_doubao_service
+    AI_SERVICES_AVAILABLE = True
+except ImportError as e:
+    print(f"AI服务导入失败: {e}")
+    AI_SERVICES_AVAILABLE = False
+    AIConfig = None
+    create_doubao_service = None
 
 ai_bp = Blueprint('ai', __name__)
 
@@ -360,7 +373,7 @@ def generate_fallback_plan(location_objects, days, preferences=None):
     return success({'plan': plan}, 'Travel plan generated successfully (fallback method)')
 
 @ai_bp.route('/generate_summary', methods=['POST'])
-def generate_article_summary():
+def generate_article_summary_old():
     """
     生成文章摘要
     根据文章ID生成摘要
@@ -571,6 +584,97 @@ def generate_location_description():
 
 
 
+@ai_bp.route('/generate_travel_animation', methods=['POST'])
+def generate_travel_animation_aigc():
+    """
+    生成AIGC旅游动画 - 调用真正的豆包API
+    """
+    try:
+        print("收到请求: POST /api/ai/generate_travel_animation")
+        print(f"查询参数: {dict(request.args)}")
+
+        data = request.get_json()
+        print(f"JSON数据: {data}")
+
+        if not data:
+            return error('No data provided')
+
+        article_id = data.get('article_id')
+        animation_style = data.get('animation_style', '温馨')
+        duration = data.get('duration', '短片')
+        focus_elements = data.get('focus_elements', '')
+
+        if not article_id:
+            return error('No article_id provided')
+
+        # 验证文章是否存在
+        article = Article.query.get(article_id)
+        if not article:
+            return error('Article not found')
+
+        # 准备文章数据
+        article_data = {
+            'id': article.article_id,
+            'title': article.title,
+            'content': article.content,
+            'location': article.location,
+            'images': [],
+            'videos': []
+        }
+
+        # 收集文章的图片和视频 - 修复数据格式
+        for i in range(1, 7):  # 最多6张图片
+            if i == 1:
+                url = article.image_url
+            else:
+                url = getattr(article, f'image_url_{i}', None)
+            if url and url.strip():
+                # 如果是相对路径，转换为完整URL
+                if url.startswith('/uploads/'):
+                    url = f"http://localhost:5000{url}"
+
+                article_data['images'].append({
+                    'url': url,
+                    'index': i,
+                    'type': 'original'
+                })
+                print(f"📸 发现图片 {i}: {url}")
+
+        for i in range(1, 4):  # 最多3个视频
+            if i == 1:
+                url = article.video_url
+            else:
+                url = getattr(article, f'video_url_{i}', None)
+            if url and url.strip():
+                article_data['videos'].append({
+                    'url': url,
+                    'index': i,
+                    'type': 'original'
+                })
+                print(f"🎥 发现视频 {i}: {url}")
+
+        # 调用真正的AIGC服务
+        from services.aigc_animation_service import AIGCAnimationService
+        aigc_service = AIGCAnimationService()
+        animation_result = aigc_service.generate_travel_animation(
+            article_data=article_data,
+            style=animation_style,
+            duration=duration,
+            focus_elements=focus_elements
+        )
+
+        if animation_result.get('success'):
+            return success(animation_result, 'AIGC travel animation generated successfully')
+        else:
+            return error(animation_result.get('error', 'Failed to generate AIGC animation'))
+
+    except Exception as e:
+        print(f"生成AIGC旅游动画时发生异常: {str(e)}")
+        import traceback
+        traceback.print_exc()
+        return error(f'Error generating AIGC travel animation: {str(e)}')
+
+
 @ai_bp.route('/generate_diary_animation', methods=['POST'])
 def generate_diary_animation():
     """
@@ -584,7 +688,9 @@ def generate_diary_animation():
             return error('No data provided')
 
         article_id = data.get('article_id')
-        style = data.get('style', 'cinematic')  # cinematic, slideshow, storytelling
+        animation_style = data.get('animation_style', 'cinematic')  # 前端发送的是animation_style
+        duration = data.get('duration', '中等')  # 前端发送的duration
+        focus_elements = data.get('focus_elements', '')  # 前端发送的focus_elements
 
         if not article_id:
             return error('No article_id provided')
@@ -594,27 +700,99 @@ def generate_diary_animation():
         if not article:
             return error('Article not found')
 
-        # 验证动画风格
-        valid_styles = ['cinematic', 'slideshow', 'storytelling']
-        if style not in valid_styles:
-            return error(f'Invalid style. Valid styles: {", ".join(valid_styles)}')
+        # 映射前端的动画风格到后端的style
+        style_mapping = {
+            '温馨': 'cinematic',
+            '活泼': 'slideshow',
+            '文艺': 'storytelling',
+            '大气': 'cinematic'
+        }
+        style = style_mapping.get(animation_style, 'cinematic')
 
         try:
-            # 使用简化版动画生成服务（完整版需要安装cv2等库）
-            simple_service = SimpleDiaryAnimationService()
-            animation_config = simple_service.generate_diary_animation_config(article_id, style)
+            # 使用真正的AIGC动画生成服务
+            from services.aigc_animation_service import AIGCAnimationService
 
-            if animation_config:
+            # 准备文章数据
+            article_data = {
+                'title': article.title,
+                'content': article.content,
+                'location': article.location,
+                'created_at': article.created_at,
+                'images': [],
+                'videos': []
+            }
+
+            # 解压文章内容（如果需要）
+            if article.huffman_codes:
+                from services.article_service import ArticleService
+                service = ArticleService()
+                huffman_codes = json.loads(article.huffman_codes)
+                article_data['content'] = service.decompress_text(article.content, huffman_codes)
+
+            # 确保content是字符串
+            if isinstance(article_data['content'], bytes):
+                article_data['content'] = article_data['content'].decode('utf-8')
+
+            # 收集文章的图片和视频 - 修复数据格式
+            for i in range(1, 7):  # 最多6张图片
+                if i == 1:
+                    url = article.image_url
+                else:
+                    url = getattr(article, f'image_url_{i}', None)
+                if url and url.strip():
+                    # 如果是相对路径，转换为完整URL
+                    if url.startswith('/uploads/'):
+                        url = f"http://localhost:5000{url}"
+
+                    article_data['images'].append({
+                        'url': url,
+                        'index': i,
+                        'type': 'original'
+                    })
+                    print(f"📸 发现图片 {i}: {url}")
+
+            for i in range(1, 4):  # 最多3个视频
+                if i == 1:
+                    url = article.video_url
+                else:
+                    url = getattr(article, f'video_url_{i}', None)
+                if url and url.strip():
+                    article_data['videos'].append({
+                        'url': url,
+                        'index': i,
+                        'type': 'original'
+                    })
+                    print(f"🎥 发现视频 {i}: {url}")
+
+            aigc_service = AIGCAnimationService()
+            animation_result = aigc_service.generate_travel_animation(
+                article_data=article_data,
+                style=animation_style,
+                duration=duration,
+                focus_elements=focus_elements
+            )
+
+            if animation_result.get('success', True):  # 如果没有success字段，默认为成功
                 return success({
-                    'animation_config': animation_config,
-                    'preview_url': animation_config.get('preview_url'),
-                    'article_id': article_id,
-                    'style': style,
-                    'message': 'Diary animation config generated successfully',
-                    'note': 'This generates animation configuration. For actual video file, install video processing libraries.'
-                }, 'Diary animation config generated successfully')
+                    'animation': animation_result,
+                    'article_info': {
+                        'id': article.article_id,
+                        'title': article.title,
+                        'location': article.location,
+                        'created_at': article.created_at.isoformat() if article.created_at else None
+                    },
+                    'generation_type': 'enhanced_aigc',
+                    'features': [
+                        'AI生成图片',
+                        'AI生成视频',
+                        '智能动画脚本',
+                        '多媒体整合'
+                    ]
+                }, 'Enhanced AIGC animation generated successfully')
             else:
-                return error('Failed to generate diary animation config')
+                error_msg = animation_result.get('error', 'Unknown error')
+                return error(f'Enhanced animation generation failed: {error_msg}')
 
         except Exception as e:
             print(f"Diary animation generation failed: {str(e)}")
@@ -625,6 +803,66 @@ def generate_diary_animation():
         import traceback
         traceback.print_exc()
         return error(f'Error generating diary animation: {str(e)}')
+
+@ai_bp.route('/query_aigc_video_status/<task_id>', methods=['GET'])
+def query_aigc_video_status(task_id):
+    """查询AIGC视频生成状态"""
+    try:
+        print(f"查询AIGC视频状态: {task_id}")
+
+        # 使用真正的AIGC服务查询状态
+        from services.real_aigc_service import RealAIGCService
+        aigc_service = RealAIGCService()
+
+        result = aigc_service.query_video_status(task_id)
+
+        if result.get('success', True):
+            return success({
+                'task_id': task_id,
+                'status': result.get('status', 'unknown'),
+                'video_url': result.get('video_url'),
+                'progress': result.get('progress', 0),
+                'platform': result.get('platform', 'unknown'),
+                'error': result.get('error')
+            }, 'AIGC video status retrieved successfully')
+        else:
+            return error(result.get('error', '查询失败'), 500)
+
+    except Exception as e:
+        print(f"AIGC video status query failed: {e}")
+        return error(f'查询AIGC视频状态失败: {str(e)}', 500)
+
+@ai_bp.route('/query_video_status', methods=['POST'])
+def query_video_generation_status():
+    """
+    查询AI视频生成状态
+    """
+    try:
+        data = request.get_json()
+
+        if not data:
+            return error('No data provided')
+
+        task_ids = data.get('task_ids', [])
+
+        if not task_ids:
+            return error('No task_ids provided')
+
+        # 使用增强版服务查询状态
+        from services.enhanced_travel_animation_service import EnhancedTravelAnimationService
+
+        enhanced_service = EnhancedTravelAnimationService()
+        result = enhanced_service.query_video_generation_status(task_ids)
+
+        if result['success']:
+            return success(result['results'], 'Video status queried successfully')
+        else:
+            return error(result['error'])
+
+    except Exception as e:
+        import traceback
+        traceback.print_exc()
+        return error(f'Error querying video status: {str(e)}')
 
 @ai_bp.route('/generate_diary_storyboard', methods=['POST'])
 def generate_diary_storyboard():
@@ -1112,7 +1350,7 @@ def generate_travel_plan_by_name():
             print(f"查询地点名称: {location_name}")
             # 模糊查询地点
             locations = Location.query.filter(
-                db.or_(
+                or_(
                     Location.name.like(f'%{location_name}%'),
                     Location.keyword.like(f'%{location_name}%')
                 )
@@ -1487,6 +1725,216 @@ def generate_fallback_food_recommendation(restaurants, cuisine_types, budget_ran
         return error(f'Error generating fallback food recommendation: {str(e)}')
 
 
+@ai_bp.route('/generate_article_summary', methods=['POST'])
+def generate_article_summary():
+    """
+    生成文章摘要
+    根据用户已发布的日记生成摘要
+    """
+    try:
+        print("=== AI文章摘要生成接口被调用 ===")
+        data = request.get_json()
+        print(f"接收到的数据: {data}")
+
+        if not data:
+            print("错误: 没有提供数据")
+            return error('No data provided')
+
+        article_id = data.get('article_id')
+        max_length = data.get('max_length', 200)
+        style = data.get('style', '简洁')
+
+        print(f"解析后的参数: article_id={article_id}, max_length={max_length}, style={style}")
+
+        if not article_id:
+            print("错误: 没有提供文章ID")
+            return error('No article_id provided')
+
+        # 验证文章是否存在
+        article = Article.query.get(article_id)
+        if not article:
+            print(f"错误: 文章不存在，ID: {article_id}")
+            return error('Article not found')
+
+        print(f"找到文章: {article.title}")
+
+        # 构建提示词
+        style_prompts = {
+            '简洁': '请用简洁明了的语言',
+            '详细': '请用详细丰富的描述',
+            '情感': '请用情感丰富的语言',
+            '客观': '请用客观中性的语言'
+        }
+
+        style_prompt = style_prompts.get(style, '请用简洁明了的语言')
+
+        prompt = f"""
+        {style_prompt}为以下旅游日记生成一个{max_length}字以内的摘要：
+
+        标题：{article.title}
+        地点：{article.location or article.location_name or '未知地点'}
+        内容：{article.content}
+
+        要求：
+        1. 摘要长度控制在{max_length}字以内
+        2. 突出旅游的亮点和感受
+        3. 保持{style}的风格
+        4. 只返回摘要内容，不要其他说明
+
+        摘要：
+        """
+
+        try:
+            # 调用AI生成
+            print("开始调用AI服务...")
+            ai_service = AIService()
+            print("AI服务实例创建成功")
+
+            ai_response = ai_service.generate_text(prompt, max_tokens=max_length + 50)
+            print(f"AI服务响应: {ai_response[:100]}...")
+
+            # 清理响应内容
+            summary = ai_response.strip()
+
+            # 如果摘要超过指定长度，进行截断
+            if len(summary) > max_length:
+                summary = summary[:max_length-3] + '...'
+
+            print("AI生成成功，返回结果")
+            return success({
+                'summary': summary,
+                'original_length': len(article.content) if article.content else 0,
+                'summary_length': len(summary),
+                'style': style,
+                'article_title': article.title
+            }, 'Article summary generated successfully')
+
+        except Exception as ai_error:
+            print(f"AI生成失败，使用备用方案: {str(ai_error)}")
+            # 备用方案：简单截取文章开头
+            content = article.content or ''
+            if len(content) > max_length:
+                summary = content[:max_length-3] + '...'
+            else:
+                summary = content
+
+            return success({
+                'summary': summary,
+                'original_length': len(content),
+                'summary_length': len(summary),
+                'style': style,
+                'article_title': article.title,
+                'note': '使用备用摘要方案'
+            }, 'Article summary generated with fallback method')
+
+    except Exception as e:
+        print(f"生成文章摘要时发生异常: {str(e)}")
+        import traceback
+        traceback.print_exc()
+        return error(f'Error generating article summary: {str(e)}')
+
+
+@ai_bp.route('/generate_location_description_by_name', methods=['POST'])
+def generate_location_description_by_name():
+    """
+    根据地点名称生成地点描述
+    支持手动输入地点名称
+    """
+    try:
+        print("=== AI根据地点名称生成描述接口被调用 ===")
+        data = request.get_json()
+        print(f"接收到的数据: {data}")
+
+        if not data:
+            print("错误: 没有提供数据")
+            return error('No data provided')
+
+        location_name = data.get('location_name', '')
+        style = data.get('style', '详细')
+        focus = data.get('focus', '')
+        length = data.get('length', 500)
+
+        print(f"解析后的参数: location_name={location_name}, style={style}, focus={focus}, length={length}")
+
+        if not location_name or not location_name.strip():
+            print("错误: 没有提供地点名称")
+            return error('No location name provided')
+
+        location_name = location_name.strip()
+
+        # 构建提示词
+        style_prompts = {
+            '详细': '请提供详细全面的介绍',
+            '简洁': '请提供简洁明了的概述',
+            '文艺': '请用文艺优美的语言描述',
+            '实用': '请提供实用的游览指南'
+        }
+
+        style_prompt = style_prompts.get(style, '请提供详细全面的介绍')
+        focus_text = f"，重点关注{focus}" if focus else ""
+
+        prompt = f"""
+        {style_prompt}"{location_name}"这个地点{focus_text}。
+
+        请生成一个约{length}字的地点描述，包含以下方面（如果适用）：
+        1. 地点的基本信息和特色
+        2. 历史背景和文化意义
+        3. 主要景点和看点
+        4. 游览建议和最佳时间
+        5. 交通和门票信息
+        6. 当地特色和美食
+
+        要求：
+        1. 描述长度约{length}字
+        2. 语言风格：{style}
+        3. 内容准确、有用
+        4. 只返回描述内容，不要其他说明
+
+        描述：
+        """
+
+        try:
+            # 调用AI生成
+            print("开始调用AI服务...")
+            ai_service = AIService()
+            print("AI服务实例创建成功")
+
+            ai_response = ai_service.generate_text(prompt, max_tokens=length + 100)
+            print(f"AI服务响应: {ai_response[:100]}...")
+
+            # 清理响应内容
+            description = ai_response.strip()
+
+            print("AI生成成功，返回结果")
+            return success({
+                'description': description,
+                'location_name': location_name,
+                'style': style,
+                'focus': focus,
+                'length': len(description)
+            }, 'Location description generated successfully')
+
+        except Exception as ai_error:
+            print(f"AI生成失败，使用备用方案: {str(ai_error)}")
+            # 备用方案：生成基础描述
+            description = f"{location_name}是一个值得游览的地点。这里有着独特的风景和文化特色，为游客提供了丰富的旅游体验。建议游客提前了解相关信息，合理安排行程，以获得最佳的游览效果。"
+
+            return success({
+                'description': description,
+                'location_name': location_name,
+                'style': style,
+                'focus': focus,
+                'length': len(description),
+                'note': '使用备用描述方案'
+            }, 'Location description generated with fallback method')
+
+    except Exception as e:
+        print(f"生成地点描述时发生异常: {str(e)}")
+        import traceback
+        traceback.print_exc()
+        return error(f'Error generating location description: {str(e)}')
+
+
 @ai_bp.route('/generate_image', methods=['POST'])
 def generate_image():
     """
@@ -1530,7 +1978,24 @@ def generate_image():
             return error(f'Invalid style. Valid styles: {", ".join(valid_styles)}')
 
         try:
-            # 调用腾讯混元生图API
+            # 优先尝试火山方舟API
+            if AI_SERVICES_AVAILABLE and AIConfig and AIConfig.is_doubao_configured():
+                print("开始调用火山方舟豆包API...")
+                doubao_service = create_doubao_service()
+                images = doubao_service.generate_image(prompt, size, style, count)
+
+                if images:
+                    print(f"火山方舟API图片生成成功，共生成{len(images)}张图片")
+                    return success({
+                        'images': images,
+                        'prompt': prompt,
+                        'size': size,
+                        'style': style,
+                        'count': len(images),
+                        'provider': 'doubao'
+                    }, 'Images generated successfully with Doubao API')
+
+            # 如果火山方舟不可用，尝试腾讯混元API
             print("开始调用腾讯混元生图API...")
             images = generate_images_with_hunyuan(prompt, size, style, count)
 
@@ -1541,15 +2006,16 @@ def generate_image():
                     'prompt': prompt,
                     'size': size,
                     'style': style,
-                    'count': len(images)
+                    'count': len(images),
+                    'provider': 'hunyuan'
                 }, 'Images generated successfully')
             else:
                 print("图片生成失败")
                 return error('Failed to generate images')
 
         except Exception as e:
-            # 如果腾讯混元API调用失败，使用备用方案
-            print(f"腾讯混元API调用失败，使用备用方案: {str(e)}")
+            # 如果所有API调用失败，使用备用方案
+            print(f"AI图片生成API调用失败，使用备用方案: {str(e)}")
             return generate_fallback_images(prompt, size, style, count)
 
     except Exception as e:

@@ -15,6 +15,18 @@
 
       <!-- 标签区域 -->
       <div class="diary-tags">
+        <!-- 地点标签 -->
+        <el-tag
+          v-if="diary.location"
+          size="small"
+          type="warning"
+          effect="plain"
+          class="diary-tag location-tag"
+        >
+          <el-icon><Location /></el-icon>
+          {{ diary.location }}
+        </el-tag>
+        <!-- 其他标签 -->
         <el-tag
           v-for="(tag, index) in diary.tags"
           :key="index"
@@ -100,7 +112,7 @@
 
 <script setup>
 import { computed } from 'vue';
-import { Message, Star, View, CaretTop } from '@element-plus/icons-vue';
+import { Message, Star, View, CaretTop, Location } from '@element-plus/icons-vue';
 import defaultAvatar from '@/assets/belog.jpg';
 
 const props = defineProps({
@@ -309,6 +321,16 @@ const handleVideoError = (e) => {
 
 .diary-tag {
   margin-right: 5px;
+}
+
+.location-tag {
+  background-color: #fdf6ec;
+  border-color: #f5dab1;
+  color: #e6a23c;
+}
+
+.location-tag .el-icon {
+  margin-right: 3px;
 }
 
 .diary-excerpt {

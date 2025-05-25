@@ -399,6 +399,30 @@ def main():
     else:
         print(colorize("评分和收藏表创建成功!", "green"))
 
+    # 添加示例文章数据（包含标签）
+    print(colorize("正在添加示例文章数据...", "yellow"))
+    sample_articles_sql = """
+    -- 添加示例文章数据（包含标签）
+    INSERT INTO articles (title, location, content, tags, popularity, evaluation, user_id, created_at) VALUES
+    ('北京大学校园游记', '北京大学', 0x48656C6C6F, '["大学", "校园", "文化古迹"]', 15, 4.5, 1, NOW()),
+    ('清华园的春天', '清华大学', 0x48656C6C6F, '["大学", "自然景观", "春天"]', 23, 4.2, 1, NOW()),
+    ('颐和园赏荷记', '颐和园', 0x48656C6C6F, '["公园", "自然景观", "荷花"]', 45, 4.8, 1, NOW()),
+    ('故宫博物院深度游', '故宫博物院', 0x48656C6C6F, '["博物馆", "文化古迹", "历史"]', 67, 4.9, 1, NOW()),
+    ('香山红叶节游记', '香山公园', 0x48656C6C6F, '["公园", "自然景观", "红叶"]', 34, 4.3, 1, NOW()),
+    ('八达岭长城攀登记', '八达岭长城', 0x48656C6C6F, '["古建筑", "长城", "历史"]', 89, 4.7, 1, NOW()),
+    ('雍和宫祈福之旅', '雍和宫', 0x48656C6C6F, '["寺庙", "祈福", "文化"]', 28, 4.1, 1, NOW()),
+    ('北京动物园熊猫馆', '北京动物园', 0x48656C6C6F, '["动物园", "熊猫", "亲子"]', 52, 4.4, 1, NOW()),
+    ('凤凰岭徒步探险', '凤凰岭', 0x48656C6C6F, '["游山", "徒步", "自然"]', 41, 4.6, 1, NOW()),
+    ('昆明湖泛舟记', '昆明湖', 0x48656C6C6F, '["玩水", "泛舟", "休闲"]', 36, 4.0, 1, NOW());
+    """
+
+    success, output = run_mysql_command(sample_articles_sql, mysql_params, args.db_name)
+    if not success:
+        print(colorize(f"警告: 添加示例文章数据时出错: {output}", "yellow"))
+        print(colorize("继续执行...", "yellow"))
+    else:
+        print(colorize("示例文章数据添加成功!", "green"))
+
     # 询问是否优化AUTO_INCREMENT值
     optimize_auto_increment = input(colorize("是否优化表的AUTO_INCREMENT值？(y/n): ", "yellow")).strip().lower()
     if optimize_auto_increment == 'y':

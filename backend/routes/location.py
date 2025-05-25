@@ -286,24 +286,38 @@ def fuzzy_search_locations():
         query = request.args.get('query', '').strip()
         limit = int(request.args.get('limit', 10))
 
+        print(f"模糊搜索API被调用: query='{query}', limit={limit}")
+
         if not query:
             # 如果没有查询词，返回热门地点
             locations = Location.query.order_by(Location.popularity.desc()).limit(limit).all()
+            print(f"返回热门地点: {len(locations)} 个")
         else:
             # 模糊搜索地点名称和关键词
+            # 使用ilike进行不区分大小写的搜索
             locations = Location.query.filter(
                 db.or_(
-                    Location.name.like(f'%{query}%'),
-                    Location.keyword.like(f'%{query}%')
+                    Location.name.ilike(f'%{query}%'),
+                    Location.keyword.ilike(f'%{query}%'),
+                    Location.address.ilike(f'%{query}%') if hasattr(Location, 'address') else False
                 )
             ).limit(limit).all()
+            print(f"模糊搜索 '{query}' 返回: {len(locations)} 个地点")
 
         result = []
         for location in locations:
             # 使用Location模型的to_dict方法，确保图片URL正确处理
-            result.append(location.to_dict())
+            location_dict = location.to_dict()
+            result.append(location_dict)
+
+        print(f"最终返回结果: {len(result)} 个地点")
+        if result:
+            print(f"第一个结果示例: {result[0].get('name', 'N/A')}")
 
         return success(result, 'Fuzzy search completed successfully')
 
     except Exception as e:
+        print(f"模糊搜索出错: {str(e)}")
+        import traceback
+        traceback.print_exc()
         return error(f'Error in fuzzy search: {str(e)}')

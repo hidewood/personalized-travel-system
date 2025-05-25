@@ -20,6 +20,7 @@ class Article(db.Model):
     content = db.Column(db.LargeBinary, nullable=False)  # Compressed content
     huffman_codes = db.Column(db.Text, nullable=True)  # Huffman codes for decompression
     location = db.Column(db.String(255), nullable=True)
+    tags = db.Column(db.Text, nullable=True)  # 存储JSON格式的标签数组
     popularity = db.Column(db.Integer, default=0, nullable=True)
     evaluation = db.Column(db.Float, default=0, nullable=True)
 

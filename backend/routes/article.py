@@ -7,9 +7,12 @@ from models.article_comment import ArticleComment
 from services.article_service import ArticleService
 from utils.database import db
 from utils.response import success, error
+from utils.recommendation_factory import RecommendationFactory
+from utils.text_search import TextSearchEngine
 import json
 import os
 import uuid
+import time
 
 article_bp = Blueprint('article', __name__)
 
@@ -86,6 +89,12 @@ def get_articles():
                 'video_url_3': article.video_url_3
             }
 
+            # 解析标签
+            try:
+                tags = json.loads(article.tags) if article.tags else []
+            except:
+                tags = []
+
             result.append({
                 'article_id': article.article_id,
                 'user_id': article.user_id,
@@ -94,6 +103,7 @@ def get_articles():
                 'title': article.title,
                 'content': content,  # 添加解压后的内容
                 'location': article.location,
+                'tags': tags,  # 添加标签信息
                 'popularity': article.popularity,
                 'evaluation': article.evaluation,
                 **image_urls,
@@ -130,6 +140,15 @@ def add_article():
             title = request.form.get('title')
             content = request.form.get('content')
             location = request.form.get('location')
+            tags = request.form.get('tags')  # 获取标签字符串
+
+            # 解析标签
+            tags_list = []
+            if tags:
+                try:
+                    tags_list = json.loads(tags) if isinstance(tags, str) else tags
+                except:
+                    tags_list = []
 
             # 检查必填字段
             if not user_id or not title or not content or not location:
@@ -139,7 +158,7 @@ def add_article():
             service = ArticleService()
 
             # 添加文章
-            article_id = service.add_article(int(user_id), title, content, location)
+            article_id = service.add_article(int(user_id), title, content, location, tags_list)
 
             if not article_id:
                 return error('Failed to add article')
@@ -241,6 +260,7 @@ def add_article():
             title = data.get('title')
             content = data.get('content')
             location = data.get('location')
+            tags = data.get('tags', [])  # 获取标签数组
 
             # 获取所有图片URL
             image_url = data.get('image_url')
@@ -262,7 +282,7 @@ def add_article():
             service = ArticleService()
 
             # 添加文章
-            article_id = service.add_article(user_id, title, content, location)
+            article_id = service.add_article(user_id, title, content, location, tags)
 
             if not article_id:
                 return error('Failed to add article')
@@ -334,7 +354,7 @@ def get_article(article_id):
         # Check if only content is requested
         content_only = request.args.get('content_only', 'false').lower() == 'true'
 
-        # Check if popularity should be incremented
+        # Check if popularity should be incremented (默认为true，因为这是查看文章详情)
         increment_popularity = request.args.get('increment_popularity', 'true').lower() == 'true'
 
         # Initialize service
@@ -567,6 +587,12 @@ def search_articles():
                 'video_url_3': article.video_url_3
             }
 
+            # 解析标签
+            try:
+                tags = json.loads(article.tags) if article.tags else []
+            except:
+                tags = []
+
             result.append({
                 'article_id': article.article_id,
                 'user_id': article.user_id,
@@ -575,6 +601,7 @@ def search_articles():
                 'title': article.title,
                 'content': content,  # 添加解压后的内容
                 'location': article.location,
+                'tags': tags,
                 'popularity': article.popularity,
                 'evaluation': article.evaluation,
                 **image_urls,
@@ -677,6 +704,12 @@ def get_user_articles(user_id):
                 'video_url_3': article.video_url_3
             }
 
+            # 解析标签
+            try:
+                tags = json.loads(article.tags) if article.tags else []
+            except:
+                tags = []
+
             result.append({
                 'article_id': article.article_id,
                 'user_id': article.user_id,
@@ -685,6 +718,7 @@ def get_user_articles(user_id):
                 'title': article.title,
                 'content': content,  # 使用解压后的内容
                 'location': article.location,
+                'tags': tags,  # 添加标签信息
                 'popularity': article.popularity,
                 'evaluation': article.evaluation,
                 **image_urls,
@@ -727,13 +761,22 @@ def fuzzy_search_articles():
                 )
             ).limit(limit).all()
 
+        # 获取用户信息
+        user_ids = [article.user_id for article in articles]
+        users = {user.user_id: user for user in User.query.filter(User.user_id.in_(user_ids)).all()}
+
         result = []
         for article in articles:
+            # 获取用户信息
+            user = users.get(article.user_id)
+            username = user.username if user else '未知用户'
+
             result.append({
                 'article_id': article.article_id,
                 'title': article.title,
                 'location': article.location,
                 'popularity': article.popularity,
+                'username': username,
                 'created_at': article.created_at.isoformat() if article.created_at else None
             })
 
@@ -741,3 +784,422 @@ def fuzzy_search_articles():
 
     except Exception as e:
         return error(f'Error in fuzzy search: {str(e)}')
+
+@article_bp.route('/collaborative-recommendations', methods=['POST'])
+def get_collaborative_article_recommendations():
+    """
+    获取基于协同过滤的文章推荐
+    """
+    try:
+        data = request.get_json()
+
+        if not data or 'user_id' not in data:
+            return error('缺少user_id参数')
+
+        user_id = data['user_id']
+        limit = data.get('limit', 10)
+
+        # 获取推荐系统
+        recommendation_system = RecommendationFactory.get_algorithm_recommendation_system()
+
+        # 刷新数据
+        recommendation_system.refresh_all_data()
+
+        # 使用协同过滤算法获取文章推荐
+        start_time = time.time()
+        article_recommendations = recommendation_system.get_collaborative_article_recommendations(user_id, limit)
+        elapsed_time = time.time() - start_time
+
+        if not article_recommendations:
+            return success({
+                'articles': [],
+                'elapsed_time': f'{elapsed_time:.2f} 秒',
+                'message': '暂无个性化推荐，建议查看热门文章'
+            }, '协同过滤推荐获取成功')
+
+        # 获取推荐的文章详情
+        article_ids = [article_id for article_id, _ in article_recommendations]
+        articles = Article.query.filter(Article.article_id.in_(article_ids)).all()
+
+        # 创建ID到得分的映射
+        score_map = {article_id: score for article_id, score in article_recommendations}
+
+        # 获取用户信息
+        user_ids = [article.user_id for article in articles]
+        users = {user.user_id: user for user in User.query.filter(User.user_id.in_(user_ids)).all()}
+
+        # 创建文章服务实例
+        article_service = ArticleService()
+
+        # 转换为字典列表，并保持原始排序
+        result = []
+        for article_id, _ in article_recommendations:
+            article = next((a for a in articles if a.article_id == article_id), None)
+            if article:
+                # 解压文章内容
+                try:
+                    huffman_codes = json.loads(article.huffman_codes) if article.huffman_codes else {}
+                    content = article_service.decompress_text(article.content, huffman_codes) if article.content else ""
+                except Exception as e:
+                    print(f"Error decompressing article {article.article_id}: {e}")
+                    content = "内容解压失败"
+
+                # 获取点赞、收藏和评论数量
+                likes_count = ArticleLike.query.filter_by(article_id=article.article_id).count()
+                favorites_count = ArticleFavorite.query.filter_by(article_id=article.article_id).count()
+                comments_count = ArticleComment.query.filter_by(article_id=article.article_id).count()
+
+                # 收集所有图片和视频URL
+                image_urls = {
+                    'image_url': article.image_url,
+                    'image_url_2': article.image_url_2,
+                    'image_url_3': article.image_url_3,
+                    'image_url_4': article.image_url_4,
+                    'image_url_5': article.image_url_5,
+                    'image_url_6': article.image_url_6
+                }
+
+                video_urls = {
+                    'video_url': article.video_url,
+                    'video_url_2': article.video_url_2,
+                    'video_url_3': article.video_url_3
+                }
+
+                # 解析标签
+                try:
+                    tags = json.loads(article.tags) if article.tags else []
+                except:
+                    tags = []
+
+                article_dict = {
+                    'article_id': article.article_id,
+                    'user_id': article.user_id,
+                    'username': users[article.user_id].username if article.user_id in users else None,
+                    'avatar': users[article.user_id].avatar if article.user_id in users else None,
+                    'title': article.title,
+                    'content': content,
+                    'location': article.location,
+                    'tags': tags,  # 添加标签信息
+                    'popularity': article.popularity,
+                    'evaluation': article.evaluation,
+                    **image_urls,
+                    **video_urls,
+                    'created_at': article.created_at.isoformat() if article.created_at else None,
+                    'updated_at': article.updated_at.isoformat() if article.updated_at else None,
+                    'likes_count': likes_count,
+                    'favorites_count': favorites_count,
+                    'comments_count': comments_count,
+                    'collaborative_score': score_map[article_id],
+                    'recommendation_type': 'collaborative'
+                }
+                result.append(article_dict)
+
+        return success({
+            'articles': result,
+            'elapsed_time': f'{elapsed_time:.2f} 秒'
+        }, '协同过滤推荐获取成功')
+
+    except Exception as e:
+        current_app.logger.error(f"获取文章协同过滤推荐出错: {str(e)}")
+        import traceback
+        traceback.print_exc()
+        return error(f'获取协同过滤推荐时出错: {str(e)}')
+
+@article_bp.route('/for-you', methods=['POST'])
+def get_for_you_article_recommendations():
+    """
+    获取"为您推荐"的文章
+
+    如果是游客访问模式，则按照热度返回前20篇文章
+    如果已经登录，则使用协同过滤推荐
+    """
+    try:
+        data = request.get_json()
+
+        if not data:
+            return error('缺少请求数据')
+
+        # 检查是否是游客模式
+        is_guest = data.get('is_guest', False)
+        limit = data.get('limit', 20)
+
+        if is_guest:
+            # 游客模式：按照热度返回前20篇文章
+            start_time = time.time()
+            articles = Article.query.order_by(Article.popularity.desc()).limit(limit).all()
+            elapsed_time = time.time() - start_time
+
+            # 获取用户信息
+            user_ids = [article.user_id for article in articles]
+            users = {user.user_id: user for user in User.query.filter(User.user_id.in_(user_ids)).all()}
+
+            # 创建文章服务实例
+            article_service = ArticleService()
+
+            # 构建响应
+            result = []
+            for article in articles:
+                # 解压文章内容
+                try:
+                    huffman_codes = json.loads(article.huffman_codes) if article.huffman_codes else {}
+                    content = article_service.decompress_text(article.content, huffman_codes) if article.content else ""
+                except Exception as e:
+                    print(f"Error decompressing article {article.article_id}: {e}")
+                    content = "内容解压失败"
+
+                # 获取点赞、收藏和评论数量
+                likes_count = ArticleLike.query.filter_by(article_id=article.article_id).count()
+                favorites_count = ArticleFavorite.query.filter_by(article_id=article.article_id).count()
+                comments_count = ArticleComment.query.filter_by(article_id=article.article_id).count()
+
+                # 收集所有图片和视频URL
+                image_urls = {
+                    'image_url': article.image_url,
+                    'image_url_2': article.image_url_2,
+                    'image_url_3': article.image_url_3,
+                    'image_url_4': article.image_url_4,
+                    'image_url_5': article.image_url_5,
+                    'image_url_6': article.image_url_6
+                }
+
+                video_urls = {
+                    'video_url': article.video_url,
+                    'video_url_2': article.video_url_2,
+                    'video_url_3': article.video_url_3
+                }
+
+                # 解析标签
+                try:
+                    tags = json.loads(article.tags) if article.tags else []
+                except:
+                    tags = []
+
+                result.append({
+                    'article_id': article.article_id,
+                    'user_id': article.user_id,
+                    'username': users[article.user_id].username if article.user_id in users else None,
+                    'avatar': users[article.user_id].avatar if article.user_id in users else None,
+                    'title': article.title,
+                    'content': content,
+                    'location': article.location,
+                    'tags': tags,  # 添加标签信息
+                    'popularity': article.popularity,
+                    'evaluation': article.evaluation,
+                    **image_urls,
+                    **video_urls,
+                    'created_at': article.created_at.isoformat() if article.created_at else None,
+                    'updated_at': article.updated_at.isoformat() if article.updated_at else None,
+                    'likes_count': likes_count,
+                    'favorites_count': favorites_count,
+                    'comments_count': comments_count,
+                    'recommendation_type': 'popular'
+                })
+
+            return success({
+                'articles': result,
+                'elapsed_time': f'{elapsed_time:.2f} 秒'
+            }, '为游客推荐的文章获取成功')
+        else:
+            # 登录模式：使用协同过滤推荐
+            user_id = data.get('user_id')
+            if not user_id:
+                return error('缺少user_id参数')
+
+            # 直接调用协同过滤推荐
+            return get_collaborative_article_recommendations()
+
+    except Exception as e:
+        current_app.logger.error(f"获取为您推荐文章出错: {str(e)}")
+        import traceback
+        traceback.print_exc()
+        return error(f'获取为您推荐文章时出错: {str(e)}')
+
+@article_bp.route('/full-text-search', methods=['POST'])
+def full_text_search():
+    """
+    全文检索API
+    使用BM25算法进行文档相关性搜索
+    """
+    try:
+        data = request.get_json()
+
+        if not data or 'query' not in data:
+            return error('缺少查询参数')
+
+        query = data['query'].strip()
+        limit = data.get('limit', 10)
+
+        if not query:
+            return error('查询关键词不能为空')
+
+        # 获取所有文章用于搜索
+        articles = Article.query.all()
+
+        if not articles:
+            return success({
+                'articles': [],
+                'total': 0,
+                'query': query
+            }, '没有找到文章')
+
+        # 创建文章服务实例用于解压内容
+        article_service = ArticleService()
+
+        # 准备文章数据
+        article_data = []
+        for article in articles:
+            try:
+                # 解压文章内容
+                huffman_codes = json.loads(article.huffman_codes) if article.huffman_codes else {}
+                content = article_service.decompress_text(article.content, huffman_codes) if article.content else ""
+
+                article_data.append({
+                    'article_id': article.article_id,
+                    'title': article.title,
+                    'content': content,
+                    'location': article.location,
+                    'popularity': article.popularity,
+                    'evaluation': article.evaluation,
+                    'created_at': article.created_at.isoformat() if article.created_at else None
+                })
+            except Exception as e:
+                print(f"解压文章 {article.article_id} 内容失败: {e}")
+                continue
+
+        # 创建搜索引擎并建立索引
+        search_engine = TextSearchEngine()
+        search_engine.index_articles(article_data)
+
+        # 执行搜索
+        start_time = time.time()
+        search_results = search_engine.search(query, limit)
+        elapsed_time = time.time() - start_time
+
+        # 获取用户信息
+        if search_results:
+            article_ids = [result['article_id'] for result in search_results]
+            articles_with_users = Article.query.filter(Article.article_id.in_(article_ids)).all()
+            user_ids = [article.user_id for article in articles_with_users]
+            users = {user.user_id: user for user in User.query.filter(User.user_id.in_(user_ids)).all()}
+
+            # 补充用户信息和其他统计数据
+            for result in search_results:
+                article_id = result['article_id']
+                article_obj = next((a for a in articles_with_users if a.article_id == article_id), None)
+
+                if article_obj:
+                    # 获取点赞、收藏和评论数量
+                    likes_count = ArticleLike.query.filter_by(article_id=article_id).count()
+                    favorites_count = ArticleFavorite.query.filter_by(article_id=article_id).count()
+                    comments_count = ArticleComment.query.filter_by(article_id=article_id).count()
+
+                    # 解析标签
+                    try:
+                        tags = json.loads(article_obj.tags) if article_obj.tags else []
+                    except:
+                        tags = []
+
+                    # 添加用户信息
+                    user = users.get(article_obj.user_id)
+                    result['user_id'] = article_obj.user_id
+                    result['username'] = user.username if user else None
+                    result['avatar'] = user.avatar if user else None
+                    result['tags'] = tags  # 添加标签信息
+                    result['likes_count'] = likes_count
+                    result['favorites_count'] = favorites_count
+                    result['comments_count'] = comments_count
+
+                    # 收集图片和视频URL
+                    result.update({
+                        'image_url': article_obj.image_url,
+                        'image_url_2': article_obj.image_url_2,
+                        'image_url_3': article_obj.image_url_3,
+                        'image_url_4': article_obj.image_url_4,
+                        'image_url_5': article_obj.image_url_5,
+                        'image_url_6': article_obj.image_url_6,
+                        'video_url': article_obj.video_url,
+                        'video_url_2': article_obj.video_url_2,
+                        'video_url_3': article_obj.video_url_3,
+                        'updated_at': article_obj.updated_at.isoformat() if article_obj.updated_at else None
+                    })
+
+        return success({
+            'articles': search_results,
+            'total': len(search_results),
+            'query': query,
+            'elapsed_time': f'{elapsed_time:.3f} 秒'
+        }, f'找到 {len(search_results)} 篇相关文章')
+
+    except Exception as e:
+        current_app.logger.error(f"全文检索出错: {str(e)}")
+        import traceback
+        traceback.print_exc()
+        return error(f'全文检索时出错: {str(e)}')
+
+@article_bp.route('/search-suggestions', methods=['POST'])
+def get_search_suggestions():
+    """
+    获取搜索建议
+    返回包含关键词的句子片段
+    """
+    try:
+        data = request.get_json()
+
+        if not data or 'query' not in data:
+            return error('缺少查询参数')
+
+        query = data['query'].strip()
+        limit = data.get('limit', 5)
+
+        if not query or len(query) < 2:
+            return success({
+                'suggestions': [],
+                'query': query
+            }, '查询关键词太短')
+
+        # 获取所有文章用于搜索
+        articles = Article.query.all()
+
+        if not articles:
+            return success({
+                'suggestions': [],
+                'query': query
+            }, '没有找到文章')
+
+        # 创建文章服务实例用于解压内容
+        article_service = ArticleService()
+
+        # 准备文章数据
+        article_data = []
+        for article in articles:
+            try:
+                # 解压文章内容
+                huffman_codes = json.loads(article.huffman_codes) if article.huffman_codes else {}
+                content = article_service.decompress_text(article.content, huffman_codes) if article.content else ""
+
+                article_data.append({
+                    'article_id': article.article_id,
+                    'title': article.title,
+                    'content': content
+                })
+            except Exception as e:
+                print(f"解压文章 {article.article_id} 内容失败: {e}")
+                continue
+
+        # 创建搜索引擎并建立索引
+        search_engine = TextSearchEngine()
+        search_engine.index_articles(article_data)
+
+        # 查找包含关键词的句子
+        suggestions = search_engine.find_sentences_with_keywords(query, limit)
+
+        return success({
+            'suggestions': suggestions,
+            'query': query
+        }, f'找到 {len(suggestions)} 个建议')
+
+    except Exception as e:
+        current_app.logger.error(f"获取搜索建议出错: {str(e)}")
+        import traceback
+        traceback.print_exc()
+        return error(f'获取搜索建议时出错: {str(e)}')
