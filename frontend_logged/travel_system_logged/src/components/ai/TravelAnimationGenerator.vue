@@ -6,51 +6,143 @@
     </div>
 
     <div class="form-section">
-      <el-form ref="formRef" :model="form" :rules="rules" label-width="120px">
-        <!-- 文章选择 -->
-        <el-form-item label="选择日记" prop="article" required>
-          <el-select
-            v-model="form.article"
-            filterable
-            remote
-            reserve-keyword
-            placeholder="请输入文章标题或地点名称进行搜索"
-            :remote-method="searchArticles"
-            :loading="searchLoading"
-            style="width: 100%"
-            @change="handleArticleChange"
-          >
-            <el-option
-              v-for="article in articleOptions"
-              :key="article.article_id"
-              :label="`${article.title} - ${article.location}`"
-              :value="article.article_id"
-            >
-              <div style="display: flex; justify-content: space-between; align-items: center;">
-                <div style="flex: 1;">
-                  <div style="font-weight: 500; color: #333;">{{ article.title }}</div>
-                  <div style="color: #8492a6; font-size: 12px; margin-top: 2px;">
-                    <i class="el-icon-location"></i> {{ article.location }}
-                    <span style="margin-left: 10px;">
-                      <i class="el-icon-time"></i> {{ formatDate(article.created_at) }}
-                    </span>
+      <el-tabs v-model="activeTab" type="border-card">
+        <!-- 选择已有日记 -->
+        <el-tab-pane label="选择已有日记" name="existing">
+          <el-form ref="formRef" :model="form" :rules="rules" label-width="120px">
+            <!-- 文章选择 -->
+            <el-form-item label="选择日记" prop="article" required>
+              <el-select
+                v-model="form.article"
+                filterable
+                remote
+                reserve-keyword
+                placeholder="请输入文章标题或地点名称进行搜索"
+                :remote-method="searchArticles"
+                :loading="searchLoading"
+                style="width: 100%"
+                @change="handleArticleChange"
+              >
+                <el-option
+                  v-for="article in articleOptions"
+                  :key="article.article_id"
+                  :label="`${article.title} - ${article.location}`"
+                  :value="article.article_id"
+                >
+                  <div style="display: flex; justify-content: space-between; align-items: center;">
+                    <div style="flex: 1;">
+                      <div style="font-weight: 500; color: #333;">{{ article.title }}</div>
+                      <div style="color: #8492a6; font-size: 12px; margin-top: 2px;">
+                        <i class="el-icon-location"></i> {{ article.location }}
+                        <span style="margin-left: 10px;">
+                          <i class="el-icon-time"></i> {{ formatDate(article.created_at) }}
+                        </span>
+                      </div>
+                    </div>
                   </div>
+                </el-option>
+              </el-select>
+              <div class="form-tip">
+                <div v-if="searchLoading" style="color: #409eff;">
+                  <i class="el-icon-loading"></i> 正在搜索您的日记...
+                </div>
+                <div v-else-if="articleOptions.length === 0" style="color: #f56c6c;">
+                  <i class="el-icon-warning"></i> 暂无日记数据，请先发布一些旅游日记
+                </div>
+                <div v-else style="color: #67c23a;">
+                  找到 {{ articleOptions.length }} 篇日记，支持输入标题或地点进行搜索
                 </div>
               </div>
-            </el-option>
-          </el-select>
-          <div class="form-tip">
-            <div v-if="searchLoading" style="color: #409eff;">
-              <i class="el-icon-loading"></i> 正在搜索您的日记...
-            </div>
-            <div v-else-if="articleOptions.length === 0" style="color: #f56c6c;">
-              <i class="el-icon-warning"></i> 暂无日记数据，请先发布一些旅游日记
-            </div>
-            <div v-else style="color: #67c23a;">
-              找到 {{ articleOptions.length }} 篇日记，支持输入标题或地点进行搜索
-            </div>
-          </div>
-        </el-form-item>
+            </el-form-item>
+          </el-form>
+        </el-tab-pane>
+
+        <!-- 上传新内容 -->
+        <el-tab-pane label="上传新内容" name="upload">
+          <el-form ref="uploadFormRef" :model="uploadForm" :rules="uploadRules" label-width="120px">
+            <!-- 日记标题 -->
+            <el-form-item label="日记标题" prop="title">
+              <el-input
+                v-model="uploadForm.title"
+                placeholder="请输入您的旅游日记标题"
+                maxlength="100"
+                show-word-limit
+              />
+            </el-form-item>
+
+            <!-- 日记内容 -->
+            <el-form-item label="日记内容" prop="content">
+              <el-input
+                v-model="uploadForm.content"
+                type="textarea"
+                :rows="6"
+                placeholder="请详细描述您的旅游经历、感受和见闻..."
+                maxlength="2000"
+                show-word-limit
+              />
+            </el-form-item>
+
+            <!-- 旅游地点 -->
+            <el-form-item label="旅游地点" prop="location">
+              <el-input
+                v-model="uploadForm.location"
+                placeholder="请输入旅游地点"
+                maxlength="50"
+              />
+            </el-form-item>
+
+            <!-- 图片上传 -->
+            <el-form-item label="日记图片">
+              <el-upload
+                v-model:file-list="imageFileList"
+                :action="uploadImageUrl"
+                list-type="picture-card"
+                :on-preview="handleImagePreview"
+                :on-remove="handleImageRemove"
+                :before-upload="beforeImageUpload"
+                :on-success="handleImageSuccess"
+                :limit="6"
+                accept="image/*"
+                multiple
+              >
+                <el-icon><Plus /></el-icon>
+                <template #tip>
+                  <div class="el-upload__tip">
+                    支持 jpg/png/gif 格式，单个文件不超过 10MB，最多上传 6 张图片
+                  </div>
+                </template>
+              </el-upload>
+            </el-form-item>
+
+            <!-- 视频上传 -->
+            <el-form-item label="日记视频">
+              <el-upload
+                v-model:file-list="videoFileList"
+                :action="uploadVideoUrl"
+                :on-preview="handleVideoPreview"
+                :on-remove="handleVideoRemove"
+                :before-upload="beforeVideoUpload"
+                :on-success="handleVideoSuccess"
+                :limit="3"
+                accept="video/*"
+                multiple
+              >
+                <el-button type="primary">
+                  <el-icon><VideoCamera /></el-icon>
+                  上传视频
+                </el-button>
+                <template #tip>
+                  <div class="el-upload__tip">
+                    支持 mp4/avi/mov 格式，单个文件不超过 100MB，最多上传 3 个视频
+                  </div>
+                </template>
+              </el-upload>
+            </el-form-item>
+          </el-form>
+        </el-tab-pane>
+      </el-tabs>
+
+      <el-form :model="form" label-width="120px" style="margin-top: 20px;">
 
         <!-- 动画风格 -->
         <el-form-item label="动画风格" prop="animationStyle">
@@ -471,6 +563,7 @@
 <script>
 import { ref, reactive, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
+import { Plus, VideoCamera, VideoPlay, Download, Share, Picture, Magic, Timer } from '@element-plus/icons-vue'
 import aiApi from '@/api/ai'
 import axios from 'axios'
 
@@ -479,12 +572,20 @@ export default {
   emits: ['generated'],
   setup(props, { emit }) {
     const formRef = ref(null)
+    const uploadFormRef = ref(null)
     const loading = ref(false)
     const searchLoading = ref(false)
     const error = ref('')
     const generatedAnimation = ref(null)
     const articleOptions = ref([])
     const selectedArticle = ref(null)
+    const activeTab = ref('existing')
+
+    // 文件上传相关
+    const imageFileList = ref([])
+    const videoFileList = ref([])
+    const uploadImageUrl = 'http://localhost:5000/api/upload/images'
+    const uploadVideoUrl = 'http://localhost:5000/api/upload/videos'
 
     const form = reactive({
       article: null,
@@ -493,9 +594,31 @@ export default {
       focusElements: ['风景', '情感']
     })
 
+    const uploadForm = reactive({
+      title: '',
+      content: '',
+      location: '',
+      images: [],
+      videos: []
+    })
+
     const rules = {
       article: [
         { required: true, message: '请选择一篇旅游日记', trigger: 'change' }
+      ]
+    }
+
+    const uploadRules = {
+      title: [
+        { required: true, message: '请输入日记标题', trigger: 'blur' },
+        { min: 2, max: 100, message: '标题长度在 2 到 100 个字符', trigger: 'blur' }
+      ],
+      content: [
+        { required: true, message: '请输入日记内容', trigger: 'blur' },
+        { min: 10, max: 2000, message: '内容长度在 10 到 2000 个字符', trigger: 'blur' }
+      ],
+      location: [
+        { required: true, message: '请输入旅游地点', trigger: 'blur' }
       ]
     }
 
@@ -714,18 +837,36 @@ export default {
     // 生成动画脚本
     const generateAnimation = async () => {
       try {
-        await formRef.value.validate()
+        let requestData = {}
+
+        if (activeTab.value === 'existing') {
+          // 使用已有日记
+          await formRef.value.validate()
+          requestData = {
+            article_id: form.article,
+            animation_style: form.animationStyle,
+            duration: form.duration,
+            focus_elements: form.focusElements.join(', ')
+          }
+        } else {
+          // 使用上传的新内容
+          await uploadFormRef.value.validate()
+          requestData = {
+            title: uploadForm.title,
+            content: uploadForm.content,
+            location: uploadForm.location,
+            images: imageFileList.value.map(file => file.response?.data?.url || file.url).filter(Boolean),
+            videos: videoFileList.value.map(file => file.response?.data?.url || file.url).filter(Boolean),
+            animation_style: form.animationStyle,
+            duration: form.duration,
+            focus_elements: form.focusElements.join(', '),
+            use_doubao: true // 使用豆包大模型
+          }
+        }
 
         loading.value = true
         error.value = ''
         generatedAnimation.value = null
-
-        const requestData = {
-          article_id: form.article,
-          animation_style: form.animationStyle,
-          duration: form.duration,
-          focus_elements: form.focusElements.join(', ')
-        }
 
         console.log('发送AI动画生成请求:', requestData)
 
@@ -1161,6 +1302,81 @@ export default {
       return text
     }
 
+    // 文件上传处理函数
+    const beforeImageUpload = (file) => {
+      const isImage = file.type.startsWith('image/')
+      const isLt10M = file.size / 1024 / 1024 < 10
+
+      if (!isImage) {
+        ElMessage.error('只能上传图片文件!')
+        return false
+      }
+      if (!isLt10M) {
+        ElMessage.error('图片大小不能超过 10MB!')
+        return false
+      }
+      return true
+    }
+
+    const beforeVideoUpload = (file) => {
+      const isVideo = file.type.startsWith('video/')
+      const isLt100M = file.size / 1024 / 1024 < 100
+
+      if (!isVideo) {
+        ElMessage.error('只能上传视频文件!')
+        return false
+      }
+      if (!isLt100M) {
+        ElMessage.error('视频大小不能超过 100MB!')
+        return false
+      }
+      return true
+    }
+
+    const handleImageSuccess = (response, file) => {
+      if (response.code === 0) {
+        ElMessage.success('图片上传成功')
+        uploadForm.images.push(response.data.url)
+      } else {
+        ElMessage.error('图片上传失败')
+      }
+    }
+
+    const handleVideoSuccess = (response, file) => {
+      if (response.code === 0) {
+        ElMessage.success('视频上传成功')
+        uploadForm.videos.push(response.data.url)
+      } else {
+        ElMessage.error('视频上传失败')
+      }
+    }
+
+    const handleImagePreview = (file) => {
+      window.open(file.url, '_blank')
+    }
+
+    const handleVideoPreview = (file) => {
+      window.open(file.url, '_blank')
+    }
+
+    const handleImageRemove = (file) => {
+      const url = file.response?.data?.url || file.url
+      const index = uploadForm.images.indexOf(url)
+      if (index > -1) {
+        uploadForm.images.splice(index, 1)
+      }
+      ElMessage.info('图片已移除')
+    }
+
+    const handleVideoRemove = (file) => {
+      const url = file.response?.data?.url || file.url
+      const index = uploadForm.videos.indexOf(url)
+      if (index > -1) {
+        uploadForm.videos.splice(index, 1)
+      }
+      ElMessage.info('视频已移除')
+    }
+
     // 初始化时加载用户文章
     onMounted(async () => {
       console.log('TravelAnimationGenerator 组件挂载，开始加载用户文章')
@@ -1178,16 +1394,39 @@ export default {
       console.log('加载完成，文章数量:', articleOptions.value.length)
     })
 
+    // 播放动画
+    const playAnimation = () => {
+      ElMessage.info('🎬 动画播放功能演示')
+    }
+
+    // 下载动画
+    const downloadAnimation = () => {
+      ElMessage.success('📥 动画下载功能演示')
+    }
+
+    // 分享动画
+    const shareAnimation = () => {
+      ElMessage.success('📤 动画分享功能演示')
+    }
+
     return {
       formRef,
+      uploadFormRef,
       form,
+      uploadForm,
       rules,
+      uploadRules,
       loading,
       searchLoading,
       error,
       generatedAnimation,
       articleOptions,
       selectedArticle,
+      activeTab,
+      imageFileList,
+      videoFileList,
+      uploadImageUrl,
+      uploadVideoUrl,
       searchArticles,
       loadUserArticles,
       handleArticleChange,
@@ -1208,7 +1447,26 @@ export default {
       downloadVideo,
       shareVideo,
       copyVideoLink,
-      copyToClipboard
+      copyToClipboard,
+      beforeImageUpload,
+      beforeVideoUpload,
+      handleImageSuccess,
+      handleVideoSuccess,
+      handleImagePreview,
+      handleVideoPreview,
+      handleImageRemove,
+      handleVideoRemove,
+      playAnimation,
+      downloadAnimation,
+      shareAnimation,
+      Plus,
+      VideoCamera,
+      VideoPlay,
+      Download,
+      Share,
+      Picture,
+      Magic,
+      Timer
     }
   }
 }
@@ -1955,6 +2213,162 @@ export default {
   color: #dc2626;
 }
 
+/* 新增的动画预览样式 */
+.animation-preview-card {
+  background: white;
+  border-radius: 15px;
+  padding: 25px;
+  margin-bottom: 30px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.1);
+}
+
+.preview-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 20px;
+}
+
+.preview-header h4 {
+  color: #333;
+  margin: 0;
+  font-size: 1.3rem;
+}
+
+.mock-video-player {
+  background: #f8f9fa;
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.video-placeholder {
+  height: 300px;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  color: white;
+  text-align: center;
+}
+
+.play-icon {
+  margin-bottom: 15px;
+  opacity: 0.9;
+}
+
+.video-placeholder p {
+  margin: 5px 0;
+  font-size: 1.1rem;
+  font-weight: 600;
+}
+
+.video-specs {
+  font-size: 0.9rem !important;
+  opacity: 0.8;
+  font-weight: normal !important;
+}
+
+.video-controls {
+  padding: 20px;
+  display: flex;
+  gap: 15px;
+  justify-content: center;
+  background: white;
+}
+
+.enhanced-description {
+  background: white;
+  border-radius: 12px;
+  padding: 25px;
+  margin-bottom: 30px;
+  border-left: 4px solid #67c23a;
+}
+
+.enhanced-description h4 {
+  color: #333;
+  margin-bottom: 15px;
+  font-size: 1.2rem;
+}
+
+.description-content {
+  background: #f8f9fa;
+  padding: 20px;
+  border-radius: 8px;
+}
+
+.description-content p {
+  margin: 0;
+  line-height: 1.8;
+  color: #333;
+  font-size: 1rem;
+}
+
+.animation-features {
+  background: white;
+  border-radius: 12px;
+  padding: 25px;
+  margin-bottom: 30px;
+}
+
+.animation-features h4 {
+  color: #333;
+  margin-bottom: 20px;
+  font-size: 1.2rem;
+}
+
+.features-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 20px;
+}
+
+.feature-card {
+  text-align: center;
+  padding: 20px;
+  background: #f8f9fa;
+  border-radius: 10px;
+  transition: transform 0.3s ease;
+}
+
+.feature-card:hover {
+  transform: translateY(-3px);
+}
+
+.feature-icon {
+  font-size: 2rem;
+  color: #409eff;
+  margin-bottom: 10px;
+}
+
+.feature-card h5 {
+  color: #333;
+  margin-bottom: 8px;
+  font-size: 1rem;
+}
+
+.feature-card p {
+  color: #666;
+  font-size: 0.9rem;
+  margin: 0;
+}
+
+.video-placeholder-small {
+  height: 120px;
+  background: #f0f0f0;
+  border-radius: 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  color: #666;
+}
+
+.video-placeholder-small p {
+  margin: 5px 0 0 0;
+  font-size: 0.9rem;
+}
+
 @media (max-width: 768px) {
   .header-actions {
     flex-direction: column;
@@ -1962,6 +2376,15 @@ export default {
   }
 
   .animation-info {
+    grid-template-columns: 1fr;
+  }
+
+  .video-controls {
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .features-grid {
     grid-template-columns: 1fr;
   }
 }

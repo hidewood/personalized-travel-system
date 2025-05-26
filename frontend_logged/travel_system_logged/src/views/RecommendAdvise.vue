@@ -33,17 +33,27 @@
     <div v-if="searchPanelVisible" class="search-filter-panel">
       <div class="search-box">
         <h4>景点搜索</h4>
-        <el-input
+        <el-autocomplete
           v-model="searchKeyword"
+          :fetch-suggestions="fetchSearchSuggestions"
           placeholder="输入景点名称或关键词搜索"
           prefix-icon="Search"
           clearable
           @keyup.enter="handleSearch"
+          @select="handleSuggestionSelect"
+          :trigger-on-focus="false"
+          :debounce="300"
         >
           <template #append>
             <el-button @click="handleSearch">搜索</el-button>
           </template>
-        </el-input>
+          <template #default="{ item }">
+            <div class="suggestion-item">
+              <span class="suggestion-name">{{ item.name }}</span>
+              <span class="suggestion-type">{{ item.type }}</span>
+            </div>
+          </template>
+        </el-autocomplete>
       </div>
 
       <div class="filter-section">
@@ -140,7 +150,7 @@ import { ref, onMounted, reactive, computed, onActivated } from 'vue';
 import { useRouter } from 'vue-router';
 import {
   ElButton, ElCheckTag, ElEmpty, ElMessage, vLoading,
-  ElSlider, ElInput, ElTabs, ElTabPane
+  ElSlider, ElTabs, ElTabPane, ElAutocomplete
 } from 'element-plus';
 import {
   getPopularRecommendations, getTopRatedRecommendations,
@@ -150,6 +160,7 @@ import {
   refreshRecommendationCache
 } from '@/api/recommend';
 import { updateLocationBrowseCount } from '@/api/location';
+import axios from 'axios';
 import { useStore } from 'vuex';
 
 import forbiddenCityImg from '@/assets/forbidden_city.jpg';
@@ -508,6 +519,46 @@ const applyFrontendFilter = (dataToFilter) => {
 
     return true;
   });
+};
+
+// 获取搜索建议
+const fetchSearchSuggestions = async (queryString, callback) => {
+  if (!queryString || queryString.trim().length < 1) {
+    callback([]);
+    return;
+  }
+
+  try {
+    const response = await axios.get('http://localhost:5000/api/locations/fuzzy_search', {
+      params: {
+        query: queryString.trim(),
+        limit: 10
+      }
+    });
+
+    if (response.data && response.data.code === 0 && response.data.data) {
+      const suggestions = response.data.data.map(location => ({
+        value: location.name,
+        name: location.name,
+        type: location.type === 0 ? '学校' : '景点',
+        location_id: location.location_id,
+        address: location.address,
+        keyword: location.keyword
+      }));
+      callback(suggestions);
+    } else {
+      callback([]);
+    }
+  } catch (error) {
+    console.error('获取搜索建议失败:', error);
+    callback([]);
+  }
+};
+
+// 处理建议选择
+const handleSuggestionSelect = (item) => {
+  searchKeyword.value = item.value;
+  handleSearch();
 };
 
 // 处理搜索
@@ -1181,6 +1232,27 @@ onActivated(() => {
 :deep(.el-tabs--card > .el-tabs__header .el-tabs__item) {
   border-radius: 4px 4px 0 0;
   margin-right: 4px;
+}
+
+/* 搜索建议样式 */
+.suggestion-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 8px 0;
+}
+
+.suggestion-name {
+  font-weight: 500;
+  color: #303133;
+}
+
+.suggestion-type {
+  font-size: 12px;
+  color: #909399;
+  background-color: #f0f2f5;
+  padding: 2px 6px;
+  border-radius: 4px;
 }
 
 /* 响应式调整 */
