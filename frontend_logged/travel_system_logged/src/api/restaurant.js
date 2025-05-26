@@ -14,7 +14,7 @@ import request from './axios';
  */
 export function rateRestaurant(data) {
   return request({
-    url: '/restaurant/rating',
+    url: '/api/restaurant/rating',
     method: 'post',
     data
   });
@@ -28,7 +28,7 @@ export function rateRestaurant(data) {
  */
 export function getRestaurantRating(restaurantId, userId) {
   return request({
-    url: `/restaurant/rating/${restaurantId}`,
+    url: `/api/restaurant/rating/${restaurantId}`,
     method: 'get',
     params: userId ? { user_id: userId } : {}
   });
@@ -43,7 +43,7 @@ export function getRestaurantRating(restaurantId, userId) {
  */
 export function favoriteRestaurant(data) {
   return request({
-    url: '/restaurant/favorite',
+    url: '/api/restaurant/favorite',
     method: 'post',
     data
   });
@@ -58,7 +58,7 @@ export function favoriteRestaurant(data) {
  */
 export function unfavoriteRestaurant(data) {
   return request({
-    url: '/restaurant/unfavorite',
+    url: '/api/restaurant/unfavorite',
     method: 'post',
     data
   });
@@ -72,7 +72,7 @@ export function unfavoriteRestaurant(data) {
  */
 export function checkRestaurantFavorite(userId, restaurantId) {
   return request({
-    url: '/restaurant/favorite/check',
+    url: '/api/restaurant/favorite/check',
     method: 'get',
     params: {
       user_id: userId,
@@ -88,7 +88,7 @@ export function checkRestaurantFavorite(userId, restaurantId) {
  */
 export function getUserFavoriteRestaurants(userId) {
   return request({
-    url: `/restaurant/favorite/user/${userId}`,
+    url: `/api/restaurant/favorite/user/${userId}`,
     method: 'get'
   });
 }
@@ -104,7 +104,7 @@ export function getUserFavoriteRestaurants(userId) {
  */
 export function commentRestaurant(data) {
   return request({
-    url: '/restaurant/comment',
+    url: '/api/restaurant/comment',
     method: 'post',
     data
   });
@@ -118,7 +118,7 @@ export function commentRestaurant(data) {
  */
 export function getRestaurantComments(restaurantId, limit = 10) {
   return request({
-    url: `/restaurant/comment/${restaurantId}`,
+    url: `/api/restaurant/comment/${restaurantId}`,
     method: 'get',
     params: { limit }
   });

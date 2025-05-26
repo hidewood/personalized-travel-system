@@ -130,6 +130,7 @@ import {
   rateLocation,
   getUserRating
 } from '@/api/location';
+import { getCurrentUserId } from '@/utils/userUtils';
 
 
 const route = useRoute();
@@ -278,10 +279,13 @@ const fetchUserRating = async () => {
       return;
     }
 
-    // 直接使用硬编码的用户ID进行测试
-    // 这是一个临时解决方案，用于测试评分功能
-    let userId = 1; // 假设用户ID为1
-    console.log('获取用户评分 - 使用硬编码的用户ID:', userId);
+    // 获取当前登录用户ID
+    let userId = getCurrentUserId();
+    if (!userId) {
+      console.warn('用户未登录，无法获取评分');
+      return;
+    }
+    console.log('获取用户评分 - 用户ID:', userId);
 
     console.log('正在获取用户评分:', {
       user_id: userId,
@@ -315,10 +319,13 @@ const checkFavoriteStatus = async () => {
       return;
     }
 
-    // 直接使用硬编码的用户ID进行测试
-    // 这是一个临时解决方案，用于测试收藏功能
-    let userId = 1; // 假设用户ID为1
-    console.log('检查收藏状态 - 使用硬编码的用户ID:', userId);
+    // 获取当前登录用户ID
+    let userId = getCurrentUserId();
+    if (!userId) {
+      console.warn('用户未登录，无法检查收藏状态');
+      return;
+    }
+    console.log('检查收藏状态 - 用户ID:', userId);
 
     // 确保用户ID和地点ID都是数字类型
     const data = {
@@ -371,17 +378,14 @@ const checkFavoriteStatus = async () => {
 // 切换收藏状态
 const toggleFavorite = async () => {
   try {
-    // 检查用户是否登录
-    if (!currentUser.value) {
+    // 获取当前登录用户ID
+    let userId = getCurrentUserId();
+    if (!userId) {
       ElMessage.warning('请先登录后再收藏');
       router.push('/login');
       return;
     }
-
-    // 直接使用硬编码的用户ID进行测试
-    // 这是一个临时解决方案，用于测试收藏功能
-    let userId = 1; // 假设用户ID为1
-    console.log('使用硬编码的用户ID:', userId);
+    console.log('切换收藏状态 - 用户ID:', userId);
 
     favoriteLoading.value = true;
 
@@ -460,17 +464,14 @@ const toggleFavorite = async () => {
 // 提交评分
 const submitRating = async () => {
   try {
-    // 检查用户是否登录
-    if (!currentUser.value) {
+    // 获取当前登录用户ID
+    let userId = getCurrentUserId();
+    if (!userId) {
       ElMessage.warning('请先登录后再评分');
       router.push('/login');
       return;
     }
-
-    // 直接使用硬编码的用户ID进行测试
-    // 这是一个临时解决方案，用于测试评分功能
-    let userId = 1; // 假设用户ID为1
-    console.log('提交评分 - 使用硬编码的用户ID:', userId);
+    console.log('提交评分 - 用户ID:', userId);
 
     if (!userRating.value) {
       ElMessage.warning('请选择评分');

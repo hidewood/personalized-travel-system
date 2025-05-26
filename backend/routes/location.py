@@ -298,11 +298,32 @@ def fuzzy_search_locations():
             locations = Location.query.filter(
                 db.or_(
                     Location.name.ilike(f'%{query}%'),
-                    Location.keyword.ilike(f'%{query}%'),
-                    Location.address.ilike(f'%{query}%') if hasattr(Location, 'address') else False
+                    Location.keyword.ilike(f'%{query}%') if Location.keyword else False
                 )
             ).limit(limit).all()
             print(f"模糊搜索 '{query}' 返回: {len(locations)} 个地点")
+
+            # 如果没有找到结果，尝试更宽泛的搜索
+            if len(locations) == 0:
+                # 尝试分词搜索
+                keywords = query.split()
+                for keyword in keywords:
+                    if len(keyword) >= 2:  # 只搜索长度大于等于2的关键词
+                        locations = Location.query.filter(
+                            db.or_(
+                                Location.name.ilike(f'%{keyword}%'),
+                                Location.keyword.ilike(f'%{keyword}%') if Location.keyword else False
+                            )
+                        ).limit(limit).all()
+                        if len(locations) > 0:
+                            print(f"分词搜索 '{keyword}' 找到: {len(locations)} 个地点")
+                            break
+
+            # 如果还是没有结果，返回一些示例地点
+            if len(locations) == 0:
+                print("未找到匹配地点，返回示例地点")
+                locations = Location.query.limit(5).all()
+                print(f"返回示例地点: {len(locations)} 个")
 
         result = []
         for location in locations:
