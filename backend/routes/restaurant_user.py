@@ -15,6 +15,7 @@ from models.restaurant import Restaurant
 from models.restaurant_favorite import RestaurantFavorite
 from models.restaurant_comment import RestaurantComment
 from models.restaurant_rating import RestaurantRating
+from models.user import User
 from utils.database import db
 from utils.response import success, error
 from sqlalchemy import desc, func
@@ -210,14 +211,28 @@ def get_restaurant_comments(restaurant_id):
         # 获取请求参数
         limit = request.args.get('limit', 10, type=int)
 
-        # 查询餐馆评论
-        comments = RestaurantComment.query.filter_by(restaurant_id=restaurant_id)\
+        # 查询餐馆评论，包含用户信息
+        comments = db.session.query(RestaurantComment, User)\
+            .join(User, RestaurantComment.user_id == User.user_id)\
+            .filter(RestaurantComment.restaurant_id == restaurant_id)\
             .order_by(desc(RestaurantComment.created_at))\
             .limit(limit)\
             .all()
 
-        # 转换为字典列表
-        result = [comment.to_dict() for comment in comments]
+        # 转换为字典列表，包含用户信息
+        result = []
+        for comment, user in comments:
+            comment_dict = {
+                'id': comment.id,
+                'user_id': comment.user_id,
+                'restaurant_id': comment.restaurant_id,
+                'content': comment.content,
+                'rating': comment.rating,
+                'created_at': comment.created_at.strftime('%Y-%m-%d %H:%M:%S') if comment.created_at else None,
+                'username': user.username if user else f'用户{comment.user_id}',
+                'user_avatar': user.avatar if user and user.avatar else '/uploads/avatars/default.jpg'
+            }
+            result.append(comment_dict)
 
         return success(result)
     except Exception as e:

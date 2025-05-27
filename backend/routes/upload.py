@@ -232,3 +232,75 @@ def upload_video():
     except Exception as e:
         db.session.rollback()
         return error(str(e))
+
+@upload_bp.route('/images', methods=['POST'])
+def upload_images():
+    """批量上传图片"""
+    try:
+        if 'file' not in request.files:
+            return error('No file part')
+
+        file = request.files['file']
+
+        if file.filename == '':
+            return error('No selected file')
+
+        if not allowed_image(file.filename):
+            return error('File type not allowed. Allowed types: ' + ', '.join(ALLOWED_IMAGE_EXTENSIONS))
+
+        if request.content_length > MAX_FILE_SIZE:
+            return error(f'File too large. Maximum size: {MAX_FILE_SIZE / (1024 * 1024)}MB')
+
+        # 生成唯一文件名
+        filename = f"aigc_image_{uuid.uuid4().hex}.{file.filename.rsplit('.', 1)[1].lower()}"
+        upload_folder = os.path.join(current_app.config['UPLOAD_FOLDER'], 'images')
+
+        # 确保上传目录存在
+        os.makedirs(upload_folder, exist_ok=True)
+
+        file_path = os.path.join(upload_folder, filename)
+        file.save(file_path)
+
+        # 返回文件URL
+        file_url = f"/uploads/images/{filename}"
+
+        return success({'url': file_url}, 'Image uploaded successfully')
+    except Exception as e:
+        return error(str(e))
+
+@upload_bp.route('/videos', methods=['POST'])
+def upload_videos():
+    """批量上传视频"""
+    try:
+        if 'file' not in request.files:
+            return error('No file part')
+
+        file = request.files['file']
+
+        if file.filename == '':
+            return error('No selected file')
+
+        if not allowed_video(file.filename):
+            return error('File type not allowed. Allowed types: ' + ', '.join(ALLOWED_VIDEO_EXTENSIONS))
+
+        # 视频文件大小限制更大（100MB）
+        video_max_size = 100 * 1024 * 1024  # 100MB
+        if request.content_length > video_max_size:
+            return error(f'File too large. Maximum size: {video_max_size / (1024 * 1024)}MB')
+
+        # 生成唯一文件名
+        filename = f"aigc_video_{uuid.uuid4().hex}.{file.filename.rsplit('.', 1)[1].lower()}"
+        upload_folder = os.path.join(current_app.config['UPLOAD_FOLDER'], 'videos')
+
+        # 确保上传目录存在
+        os.makedirs(upload_folder, exist_ok=True)
+
+        file_path = os.path.join(upload_folder, filename)
+        file.save(file_path)
+
+        # 返回文件URL
+        file_url = f"/uploads/videos/{filename}"
+
+        return success({'url': file_url}, 'Video uploaded successfully')
+    except Exception as e:
+        return error(str(e))

@@ -172,6 +172,7 @@ import {
   getRestaurantRating
 } from '@/api/restaurant';
 import { addToCart as addToCartApi } from '@/api/cart';
+import { getCurrentUserId } from '@/utils/userUtils';
 import defaultFoodImage from '@/assets/forbidden_city.jpg';
 import defaultAvatar from '@/assets/belog.jpg';
 
@@ -306,7 +307,7 @@ const checkIfFavorite = async () => {
 // 切换收藏状态
 const toggleFavorite = async () => {
   try {
-    const userId = localStorage.getItem('userId');
+    const userId = getCurrentUserId();
     if (!userId) {
       ElMessage.warning('请先登录后再收藏');
       return;
@@ -347,7 +348,7 @@ const toggleFavorite = async () => {
 // 提交评价
 const submitReview = async () => {
   try {
-    const userId = localStorage.getItem('userId');
+    const userId = getCurrentUserId();
     if (!userId) {
       ElMessage.warning('请先登录后再评价');
       return;
@@ -373,17 +374,38 @@ const submitReview = async () => {
     // 由于我们修改了axios拦截器，response现在直接是后端返回的数据
     if (response && response.code === 0) {
       ElMessage.success('评价成功');
+
+      // 立即将新评价添加到评论列表中，避免需要刷新页面
+      const newComment = {
+        id: response.data.id,
+        user_id: userId,
+        restaurant_id: route.params.id,
+        content: newReview.value.content,
+        rating: newReview.value.rating,
+        created_at: new Date().toISOString().slice(0, 19).replace('T', ' '),
+        username: '我', // 当前用户
+        user_avatar: '/uploads/avatars/default.jpg'
+      };
+
+      // 将新评价添加到评论列表的开头
+      if (foodData.value && foodData.value.reviews) {
+        foodData.value.reviews.unshift(newComment);
+      } else if (foodData.value) {
+        foodData.value.reviews = [newComment];
+      }
+
       // 重置评价表单
       newReview.value = {
         content: '',
         rating: 0
       };
-      // 刷新美食详情
-      fetchFoodDetail();
-      // 获取餐馆评论
-      fetchRestaurantComments();
-      // 刷新餐馆评分
-      fetchRestaurantRating();
+
+      // 异步刷新数据，确保数据一致性
+      setTimeout(() => {
+        fetchRestaurantComments();
+        fetchRestaurantRating();
+      }, 500);
+
     } else {
       ElMessage.error(response?.message || '评价失败');
       console.error('评价失败，响应数据:', response);
