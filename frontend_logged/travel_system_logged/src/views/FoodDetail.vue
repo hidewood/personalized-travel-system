@@ -18,14 +18,14 @@
           </div>
           <div class="food-rating">
             <el-rate
-              v-model="foodData.rating"
+              v-model="restaurantRating.average_rating"
               disabled
               text-color="#ff9900"
               :colors="['#FF9900', '#FF9900', '#FF9900']"
               :allow-half="false"
             />
-            <span>{{ foodData.rating.toFixed(1) }}</span>
-            <span class="rating-count">({{ foodData.rating_count || 0 }}人评分)</span>
+            <span>{{ restaurantRating.average_rating ? restaurantRating.average_rating.toFixed(1) : '0.0' }}</span>
+            <span class="rating-count">({{ restaurantRating.rating_count || 0 }}人评分)</span>
           </div>
           <div class="food-stats">
             <el-tag type="info" effect="plain">
@@ -93,7 +93,7 @@
               <div v-if="foodData.reviews && foodData.reviews.length > 0">
                 <div class="review-card" v-for="review in foodData.reviews" :key="review.id">
                   <div class="review-header">
-                    <img :src="review.user_avatar ? `http://localhost:5000${review.user_avatar}` : defaultAvatar" class="user-avatar" />
+                    <img :src="getUserAvatarUrl(review)" class="user-avatar" />
                     <div class="review-user-info">
                       <h4>{{ review.username || `用户${review.user_id}` }}</h4>
                       <el-rate
@@ -221,6 +221,20 @@ const formatDate = (dateString) => {
   if (!dateString) return '';
   const date = new Date(dateString);
   return date.toLocaleDateString('zh-CN');
+};
+
+// 获取用户头像URL
+const getUserAvatarUrl = (review) => {
+  if (review.user_avatar) {
+    // 如果头像路径已经是完整URL，直接使用
+    if (review.user_avatar.startsWith('http')) {
+      return review.user_avatar;
+    }
+    // 如果是相对路径，添加服务器地址
+    return `http://localhost:5000${review.user_avatar}`;
+  }
+  // 使用默认头像
+  return defaultAvatar;
 };
 
 // 获取美食详情

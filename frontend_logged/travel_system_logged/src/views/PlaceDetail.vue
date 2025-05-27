@@ -24,18 +24,30 @@
           <img :src="place.Img" :alt="place.name" class="place-main-image" />
         </div>
         <div class="place-info">
-          <h1 class="place-name">{{ place.name }}</h1>
+          <div class="place-title-section">
+            <h1 class="place-name">{{ place.name }}</h1>
+          </div>
           <div class="place-meta">
             <div class="rating">
               <span class="stars">⭐ {{ place.rating }}</span>
               <span class="reviews">({{ place.reviews }} 条评价)</span>
             </div>
-            <div class="category">
-              <span class="category-label">分类:</span>
-              <span class="category-value">{{ getCategoryName(place.category) }}</span>
+            <div class="category-with-favorite">
+              <div class="category">
+                <span class="category-label">分类:</span>
+                <span class="category-value">{{ getCategoryName(place.category) }}</span>
+              </div>
+              <button
+                @click="toggleFavorite"
+                :class="['favorite-button', { 'favorited': isFavorite }]"
+                :title="isFavorite ? '取消收藏' : '收藏景点'"
+              >
+                <span class="heart-icon">{{ isFavorite ? '❤️' : '🤍' }}</span>
+                <span>{{ isFavorite ? '已收藏' : '收藏' }}</span>
+              </button>
             </div>
             <div class="address">
-              <i class="fas fa-map-marker-alt"></i>
+              <span class="location-icon">📍</span>
               <span>{{ place.address }}</span>
             </div>
           </div>
@@ -156,10 +168,12 @@
 <script setup>
 import { ref, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
+import { ElMessage } from 'element-plus'
 
 const route = useRoute()
 const place = ref(null)
 const loading = ref(true)
+const isFavorite = ref(false)
 
 // 模拟数据 - 实际应用中应该从API获取
 const placesData = [
@@ -333,6 +347,23 @@ const getCategoryName = (code) => {
   }
   return categoryMap[code] || code
 }
+
+// 切换收藏状态
+const toggleFavorite = () => {
+  const userId = localStorage.getItem('userId')
+  if (!userId) {
+    ElMessage.warning('请先登录后再收藏')
+    return
+  }
+
+  isFavorite.value = !isFavorite.value
+
+  if (isFavorite.value) {
+    ElMessage.success('收藏成功')
+  } else {
+    ElMessage.success('已取消收藏')
+  }
+}
 </script>
 
 <style scoped>
@@ -411,10 +442,126 @@ const getCategoryName = (code) => {
   flex: 1;
 }
 
+.place-title-section {
+  margin-bottom: 1rem;
+}
+
 .place-name {
   font-size: 2rem;
-  margin-bottom: 1rem;
+  margin: 0;
   color: #333;
+}
+
+/* 分类和收藏按钮的容器 */
+.category-with-favorite {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin-bottom: 0.5rem;
+}
+
+.category {
+  display: flex;
+  align-items: center;
+}
+
+/* 美化后的收藏按钮 */
+.favorite-button {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.5rem 1rem;
+  border: 2px solid #ff6b6b;
+  background: linear-gradient(135deg, #ffffff 0%, #f8f9fa 100%);
+  color: #ff6b6b;
+  border-radius: 20px;
+  cursor: pointer;
+  font-size: 0.9rem;
+  font-weight: 600;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  box-shadow: 0 2px 8px rgba(255, 107, 107, 0.15);
+  min-width: 100px;
+  justify-content: center;
+  position: relative;
+  overflow: hidden;
+}
+
+.favorite-button::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -100%;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.4), transparent);
+  transition: left 0.5s;
+}
+
+.favorite-button:hover::before {
+  left: 100%;
+}
+
+.favorite-button:hover {
+  background: linear-gradient(135deg, #ff6b6b 0%, #ff5252 100%);
+  color: white;
+  transform: translateY(-2px) scale(1.02);
+  box-shadow: 0 6px 20px rgba(255, 107, 107, 0.3);
+  border-color: #ff5252;
+}
+
+.favorite-button.favorited {
+  background: linear-gradient(135deg, #ff6b6b 0%, #ff5252 100%);
+  color: white;
+  border-color: #ff5252;
+  box-shadow: 0 4px 15px rgba(255, 107, 107, 0.4);
+}
+
+.favorite-button.favorited:hover {
+  background: linear-gradient(135deg, #e53935 0%, #d32f2f 100%);
+  border-color: #d32f2f;
+  transform: translateY(-2px) scale(1.02);
+  box-shadow: 0 6px 20px rgba(229, 57, 53, 0.4);
+}
+
+.heart-icon {
+  font-size: 1.2rem;
+  transition: transform 0.3s ease;
+  display: inline-block;
+  line-height: 1;
+}
+
+.favorite-button:hover .heart-icon {
+  transform: scale(1.1);
+}
+
+.favorite-button.favorited .heart-icon {
+  animation: heartBeat 1.5s ease-in-out infinite;
+}
+
+.location-icon {
+  font-size: 1.2rem;
+  margin-right: 0.5rem;
+  display: inline-block;
+  line-height: 1;
+}
+
+/* 心跳动画 */
+@keyframes heartBeat {
+  0% {
+    transform: scale(1);
+  }
+  14% {
+    transform: scale(1.1);
+  }
+  28% {
+    transform: scale(1);
+  }
+  42% {
+    transform: scale(1.1);
+  }
+  70% {
+    transform: scale(1);
+  }
 }
 
 .place-meta {

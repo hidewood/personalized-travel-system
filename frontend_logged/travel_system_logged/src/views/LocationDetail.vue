@@ -4,15 +4,6 @@
       <!-- 顶部导航栏 -->
       <div class="top-nav">
         <el-button @click="goBack" icon="Back" plain>返回</el-button>
-        <div class="action-buttons">
-          <el-button
-            :type="isFavorite ? 'danger' : 'default'"
-            @click="toggleFavorite"
-            :loading="favoriteLoading"
-          >
-            {{ isFavorite ? '取消收藏' : '收藏' }}
-          </el-button>
-        </div>
       </div>
 
       <!-- 景点基本信息 -->
@@ -27,10 +18,26 @@
               <span class="rating-value">⭐ {{ location.evaluation }}</span>
               <span class="rating-count">({{ location.popularity }} 人气)</span>
             </div>
-            <div class="tags">
-              <span v-for="(tag, index) in locationTags" :key="index" class="tag">
-                {{ tag }}
-              </span>
+            <div class="category-with-favorite">
+              <div class="tags">
+                <span v-for="(tag, index) in locationTags" :key="index" class="tag">
+                  {{ tag }}
+                </span>
+              </div>
+              <el-button
+                @click="toggleFavorite"
+                :type="isFavorite ? 'danger' : 'default'"
+                :loading="favoriteLoading"
+                size="default"
+                round
+                class="favorite-btn"
+              >
+                <el-icon class="favorite-icon">
+                  <StarFilled v-if="isFavorite" />
+                  <Star v-else />
+                </el-icon>
+                {{ isFavorite ? '已收藏' : '收藏' }}
+              </el-button>
             </div>
           </div>
           <div class="location-address">
@@ -123,7 +130,7 @@
 import { ref, onMounted, computed, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { ElButton, ElTabs, ElTabPane, ElEmpty, ElIcon, vLoading, ElMessage } from 'element-plus';
-import { Location } from '@element-plus/icons-vue';
+import { Location, Star, StarFilled } from '@element-plus/icons-vue';
 import axios from 'axios';
 import {
   updateLocationBrowseCount,
@@ -553,13 +560,7 @@ onMounted(() => {
 .top-nav {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   margin-bottom: 20px;
-}
-
-.action-buttons {
-  display: flex;
-  gap: 10px;
 }
 
 .location-header {
@@ -611,11 +612,18 @@ onMounted(() => {
   color: #666;
 }
 
+/* 分类和收藏按钮的容器 */
+.category-with-favorite {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin-bottom: 0.5rem;
+}
+
 .tags {
   display: flex;
   flex-wrap: wrap;
   gap: 10px;
-  margin-bottom: 15px;
 }
 
 .tag {
@@ -624,6 +632,53 @@ onMounted(() => {
   border-radius: 15px;
   font-size: 14px;
   color: #555;
+}
+
+/* 收藏按钮样式 */
+.favorite-btn {
+  margin-left: 16px;
+  padding: 8px 16px;
+  font-size: 14px;
+  transition: all 0.3s ease;
+  min-width: 100px;
+}
+
+.favorite-btn .favorite-icon {
+  margin-right: 6px;
+  font-size: 16px;
+  transition: transform 0.2s ease;
+}
+
+.favorite-btn:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+}
+
+.favorite-btn:hover .favorite-icon {
+  transform: scale(1.15);
+}
+
+/* 收藏按钮的特殊效果 */
+.favorite-btn.el-button--danger .favorite-icon {
+  color: #f56c6c;
+  animation: pulse 2s infinite;
+}
+
+.favorite-btn.el-button--danger:hover {
+  background-color: #f78989;
+  border-color: #f78989;
+}
+
+@keyframes pulse {
+  0% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.08);
+  }
+  100% {
+    transform: scale(1);
+  }
 }
 
 .location-address {

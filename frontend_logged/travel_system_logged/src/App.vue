@@ -317,7 +317,16 @@ function updateUserInfo(event) {
   console.log('App.vue - 触发响应式更新, userInfoTrigger =', userInfoTrigger.value);
 }
 
+// 监听登录状态变化
+function handleLoginStateChange() {
+  console.log('App.vue - 登录状态发生变化');
+  userInfoTrigger.value++;
+}
+
 const avatarText = computed(() => {
+  // 触发响应式更新（通过访问 userInfoTrigger）
+  userInfoTrigger.value;
+
   // 优先使用Vuex中的登录状态
   if (store.getters.isAuthenticated) {
     return '个人中心'
@@ -418,10 +427,14 @@ const handleScroll = () => {
 
 onMounted(() => {
   window.addEventListener('user-avatar-updated', updateUserInfo)
+  window.addEventListener('user-login-success', handleLoginStateChange)
+  window.addEventListener('user-logout', handleLoginStateChange)
   window.addEventListener('scroll', handleScroll)
 })
 onUnmounted(() => {
   window.removeEventListener('user-avatar-updated', updateUserInfo)
+  window.removeEventListener('user-login-success', handleLoginStateChange)
+  window.removeEventListener('user-logout', handleLoginStateChange)
   window.removeEventListener('scroll', handleScroll)
 })
 // 保存头像
@@ -433,14 +446,37 @@ const saveAvatar = async () => {
       const blob = await base64Response.blob();
       const file = new File([blob], "avatar.jpg", { type: blob.type });
       let userId = null;
+
+      // 尝试从多个来源获取用户ID
       if (store.getters.isAuthenticated && store.getters.currentUser) {
         userId = store.getters.currentUser.user_id || store.getters.currentUser.id;
+        console.log('App.vue - 从Vuex获取用户ID:', userId);
       }
+
       if (!userId) {
         const currentUser = JSON.parse(localStorage.getItem('currentUser') || '{}');
         userId = currentUser.user_id || currentUser.id;
+        console.log('App.vue - 从localStorage获取用户ID:', userId, currentUser);
       }
+
       if (!userId) {
+        // 尝试从其他可能的存储位置获取
+        userId = localStorage.getItem('userId');
+        console.log('App.vue - 从localStorage直接获取userId:', userId);
+      }
+
+      if (!userId) {
+        console.error('App.vue - 无法获取用户ID，所有尝试都失败了');
+        console.log('App.vue - Vuex状态:', {
+          isAuthenticated: store.getters.isAuthenticated,
+          currentUser: store.getters.currentUser
+        });
+        console.log('App.vue - localStorage内容:', {
+          currentUser: localStorage.getItem('currentUser'),
+          userId: localStorage.getItem('userId'),
+          token: localStorage.getItem('token'),
+          authToken: localStorage.getItem('authToken')
+        });
         ElMessage.error('无法获取用户ID，请重新登录');
         return;
       }

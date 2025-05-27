@@ -8,7 +8,7 @@
           <el-tab-pane label="全部景点" name="all"></el-tab-pane>
           <el-tab-pane label="热门景点" name="popularity"></el-tab-pane>
           <el-tab-pane label="高评分景点" name="rating"></el-tab-pane>
-          <el-tab-pane label="协同过滤推荐" name="collaborative" :disabled="!isUserLoggedIn"></el-tab-pane>
+          <el-tab-pane label="与您相似的用户推荐" name="collaborative" :disabled="!isUserLoggedIn"></el-tab-pane>
           <!-- <el-tab-pane label="混合推荐" name="hybrid" :disabled="!isUserLoggedIn"></el-tab-pane>
           <el-tab-pane label="高级混合推荐" name="advanced-hybrid" :disabled="!isUserLoggedIn"></el-tab-pane> -->
         </el-tabs>
@@ -235,7 +235,7 @@ const getRecommendationTypeTitle = () => {
     'popularity': '热门地点推荐',
     'rating': '高评分地点推荐',
     'content': '基于您浏览历史的内容推荐',
-    'collaborative': '与您相似用户喜欢的地点',
+    'collaborative': '与您相似的用户推荐',
     'hybrid': '个性化混合推荐',
     'advanced-hybrid': '高级个性化推荐'
   };
@@ -433,10 +433,11 @@ const fetchRecommendations = async () => {
 // 可用的筛选关键词 (根据数据库中实际存在的关键词)
 const availableKeywords = ref({
   type: [
-    // 景点关键词
-    '历史', '公园', '博物馆', '登山', '海滨', '湖泊', '古迹', '自然风光', '主题公园',
-    // 学校关键词
-    '综合', '理工', '师范', '农业', '医药', '财经', '政法', '艺术', '语言', '体育'
+    // 学校类型
+    '大学',
+    // 景点类型
+    '公园', '博物馆', '古建筑', '寺庙', '动物园', '植物园', '游山', '玩水',
+    '商业街区', '胡同文化', '展览馆', '科技馆', '美术馆', '红色景区'
   ]
 });
 

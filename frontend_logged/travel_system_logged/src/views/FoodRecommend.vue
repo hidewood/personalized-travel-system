@@ -85,9 +85,7 @@
 
       <div v-if="recommendationType === 'nearby'" class="location-filter">
         <span class="filter-label">当前位置:</span>
-        <div class="location-description">
-          <p>在地图上，X坐标表示横向位置，Y坐标表示纵向位置，最大距离表示搜索范围（单位：米）。系统使用欧几里得距离计算公式：√[(x₂-x₁)²+(y₂-y₁)²] 来计算您与餐馆之间的直线距离。</p>
-        </div>
+
         <div class="location-inputs">
           <el-tooltip content="横向位置坐标" placement="top">
             <el-input-number

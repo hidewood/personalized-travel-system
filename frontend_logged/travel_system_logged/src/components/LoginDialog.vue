@@ -207,6 +207,11 @@ const handleLogin = async () => {
     // 发送登录成功事件
     emit('login-success', user);
 
+    // 触发全局登录状态更新事件
+    window.dispatchEvent(new CustomEvent('user-login-success', {
+      detail: { user, token }
+    }));
+
     // 打印调试信息
     console.log('登录成功，用户信息和状态:', {
       user,
