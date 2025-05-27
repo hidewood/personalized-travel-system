@@ -1,0 +1,51 @@
+<!--contact.wxml-->
+<view class="page">
+  <view class="nav-bar">
+    <view class="nav-bar-title">联系我们</view>
+  </view>
+  
+  <view class="container">
+    <view class="contact-card">
+      <view class="contact-title">鸿雁智游客服中心</view>
+      <view class="contact-desc">我们很乐意听取您的意见和建议，或者解答您的问题。</view>
+      
+      <view class="contact-item">
+        <view class="contact-icon">📞</view>
+        <view class="contact-info">
+          <view class="contact-label">客服电话</view>
+          <view class="contact-value">400-123-4567</view>
+        </view>
+      </view>
+      
+      <view class="contact-item">
+        <view class="contact-icon">✉️</view>
+        <view class="contact-info">
+          <view class="contact-label">电子邮箱</view>
+          <view class="contact-value">support@hongyanzhi.com</view>
+        </view>
+      </view>
+      
+      <view class="contact-item">
+        <view class="contact-icon">🏢</view>
+        <view class="contact-info">
+          <view class="contact-label">公司地址</view>
+          <view class="contact-value">北京市海淀区中关村南大街5号</view>
+        </view>
+      </view>
+      
+      <view class="contact-item">
+        <view class="contact-icon">⏰</view>
+        <view class="contact-info">
+          <view class="contact-label">服务时间</view>
+          <view class="contact-value">周一至周日 9:00-21:00</view>
+        </view>
+      </view>
+    </view>
+    
+    <view class="feedback-section">
+      <view class="section-title">意见反馈</view>
+      <textarea class="feedback-input" placeholder="请输入您的意见或建议..." maxlength="500"></textarea>
+      <button class="submit-btn">提交反馈</button>
+    </view>
+  </view>
+</view>

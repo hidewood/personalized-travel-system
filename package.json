@@ -1,0 +1,21 @@
+{
+  "name": "miniprogram-proxy",
+  "version": "1.0.0",
+  "description": "微信小程序API代理服务器",
+  "main": "proxy-server.js",
+  "scripts": {
+    "start": "node proxy-server.js",
+    "dev": "nodemon proxy-server.js"
+  },
+  "dependencies": {
+    "express": "^4.18.2",
+    "http-proxy-middleware": "^2.0.6",
+    "cors": "^2.8.5"
+  },
+  "devDependencies": {
+    "nodemon": "^3.0.1"
+  },
+  "keywords": ["proxy", "miniprogram", "api"],
+  "author": "",
+  "license": "MIT"
+}

@@ -92,7 +92,8 @@ def plan_path():
 
     except Exception as e:
         return jsonify({'error': str(e)}), 500
- 
+
+@path_bp.route('/vertices', methods=['GET'])  # 小程序使用的路由
 @path_bp.route('/vertexes', methods=['GET'])  # 添加额外的路由以匹配测试用例
 def get_vertices():
     """
@@ -130,7 +131,7 @@ def get_all_types():
 def get_spots():
     current_app.logger.info("spots API被调用")
     print("spots API被调用")
-    try: 
+    try:
         if request.method == 'POST':
             data = request.get_json()
             if not data:
@@ -139,12 +140,12 @@ def get_spots():
             start_vertex_id = data.get('start_vertex_id')
             x = data.get('x')
             y = data.get('y')
-            distance = data.get('distance', 1000)   
+            distance = data.get('distance', 1000)
             type_val = data.get('type')
             keyword = data.get('keyword')
             name = data.get('name')
-            limit = data.get('limit', 20)  
-            strategy = data.get('strategy', 0)  
+            limit = data.get('limit', 20)
+            strategy = data.get('strategy', 0)
             print(f"POST请求参数: location_name={location_name}, start_vertex_id={start_vertex_id}, x={x}, y={y}, distance={distance}, type={type_val}, keyword={keyword}, name={name}, limit={limit}, strategy={strategy}")
         else:
             location_name = request.args.get('location_name')

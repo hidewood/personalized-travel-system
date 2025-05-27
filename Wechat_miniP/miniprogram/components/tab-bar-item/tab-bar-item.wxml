@@ -1,0 +1,4 @@
+<view class="tab-bar-item">
+  <view class="tab-bar-icon {{active ? 'active' : ''}}">{{icon}}</view>
+  <view class="tab-bar-text {{active ? 'active' : ''}}">{{text}}</view>
+</view>

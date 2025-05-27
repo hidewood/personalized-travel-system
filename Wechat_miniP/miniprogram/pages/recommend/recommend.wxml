@@ -1,0 +1,13 @@
+<!--recommend.wxml-->
+<view class="page">
+  <view class="nav-bar">
+    <view class="nav-bar-title">智能推荐</view>
+  </view>
+  
+  <view class="container">
+    <view class="placeholder">
+      <view class="placeholder-title">暂未实现完整功能</view>
+      <view class="placeholder-desc">智能推荐页面正在开发中，敬请期待！</view>
+    </view>
+  </view>
+</view>

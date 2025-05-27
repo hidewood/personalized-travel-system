@@ -57,10 +57,10 @@ def create_app():
     # 确保餐馆相关目录存在
     os.makedirs(os.path.join(app.config['UPLOAD_FOLDER'], 'restaurants'), exist_ok=True)
     os.makedirs(os.path.join(app.config['UPLOAD_FOLDER'], 'restaurants', 'dishes'), exist_ok=True)
-    # 增强CORS配置
+    # 增强CORS配置 - 支持小程序和网页端
     CORS(app, resources={
         r"/api/*": {
-            "origins": ["http://localhost:8080"],
+            "origins": ["http://localhost:8080", "http://127.0.0.1:8080", "*"],  # 支持所有来源（开发环境）
             "methods": ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
             "allow_headers": ["Content-Type", "Authorization", "X-Requested-With", "Accept"],
             "supports_credentials": True,
@@ -96,8 +96,13 @@ def create_app():
     def log_request_info():
         print(f"收到请求: {request.method} {request.path}")
         print(f"查询参数: {dict(request.args)}")
-        if request.is_json:
-            print(f"JSON数据: {request.get_json()}")
+        # 只有在确实有JSON数据时才尝试解析
+        if request.is_json and request.content_length and request.content_length > 0:
+            try:
+                json_data = request.get_json()
+                print(f"JSON数据: {json_data}")
+            except Exception as e:
+                print(f"JSON解析失败: {str(e)}")
         elif request.form:
             print(f"表单数据: {dict(request.form)}")
 
@@ -161,4 +166,5 @@ def create_app():
 
 if __name__ == '__main__':
     app = create_app()
-    app.run(debug=True)
+    # 绑定到所有接口，允许外部访问（包括小程序）
+    app.run(host='0.0.0.0', port=5000, debug=True)

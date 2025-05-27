@@ -1,0 +1,72 @@
+{
+  "pages": [
+    "pages/index/index",
+    "pages/place-search/place-search",
+    "pages/place-detail/place-detail",
+    "pages/recommend/recommend",
+    "pages/route-plan/route-plan",
+    "pages/diary/diary",
+    "pages/diary-detail/diary-detail",
+    "pages/user-center/user-center",
+    "pages/contact/contact",
+    "pages/logs/logs"
+  ],
+  "window": {
+    "navigationBarTextStyle": "white",
+    "navigationBarBackgroundColor": "#409EFF",
+    "backgroundColor": "#f8f8f8",
+    "navigationBarTitleText": "鸿雁智游"
+  },
+  "tabBar": {
+    "color": "#999999",
+    "selectedColor": "#409EFF",
+    "backgroundColor": "#ffffff",
+    "borderStyle": "black",
+    "list": [
+      {
+        "pagePath": "pages/index/index",
+        "text": "首页",
+        "iconPath": "images/icon/home.png",
+        "selectedIconPath": "images/icon/home-active.png"
+      },
+      {
+        "pagePath": "pages/place-search/place-search",
+        "text": "景点",
+        "iconPath": "images/icon/place.png",
+        "selectedIconPath": "images/icon/place-active.png"
+      },
+      {
+        "pagePath": "pages/route-plan/route-plan",
+        "text": "路线",
+        "iconPath": "images/icon/route.png",
+        "selectedIconPath": "images/icon/route-active.png"
+      },
+      {
+        "pagePath": "pages/diary/diary",
+        "text": "日记",
+        "iconPath": "images/icon/diary.png",
+        "selectedIconPath": "images/icon/diary-active.png"
+      },
+      {
+        "pagePath": "pages/user-center/user-center",
+        "text": "我的",
+        "iconPath": "images/icon/user.png",
+        "selectedIconPath": "images/icon/user-active.png"
+      }
+    ]
+  },
+  "style": "v2",
+  "renderer": "webview",
+  "componentFramework": "exparser",
+  "sitemapLocation": "sitemap.json",
+  "lazyCodeLoading": "requiredComponents",
+  "usingComponents": {},
+  "permission": {
+    "scope.userLocation": {
+      "desc": "您的位置信息将用于景点导航和路线规划"
+    }
+  },
+  "requiredPrivateInfos": [
+    "getLocation"
+  ]
+}

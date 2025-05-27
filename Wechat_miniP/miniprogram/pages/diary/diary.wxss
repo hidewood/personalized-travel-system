@@ -1,0 +1,26 @@
+/* diary.wxss */
+
+.container {
+  flex: 1;
+  padding: 30rpx;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.placeholder {
+  text-align: center;
+}
+
+.placeholder-title {
+  font-size: 36rpx;
+  font-weight: bold;
+  color: #333;
+  margin-bottom: 20rpx;
+}
+
+.placeholder-desc {
+  font-size: 28rpx;
+  color: #666;
+}

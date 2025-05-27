@@ -331,8 +331,7 @@
 import { onMounted, onBeforeUnmount, ref, computed } from 'vue'
 import AMapLoader from '@amap/amap-jsapi-loader'
 import axios from 'axios'
-import { useRoute } from 'vue-router'
-const route = useRoute()
+
 // 创建地图实例和标记点的引用
 const mapInstance = ref(null)
 const startMarker = ref(null)
@@ -366,41 +365,6 @@ const filteredStartLocations = ref([])
 const filteredEndLocations = ref([])
 const showStartSuggestions = ref(false)
 const showEndSuggestions = ref(false)
-
-const autoSetStartAndEnd = async () => {
-  // 等待地点数据加载完成
-  if (locations.value.length === 0) {
-    await fetchLocations()
-  }
-  const startId = route.query.startId
-  const startName = route.query.startName
-  const endId = route.query.endId
-  const endName = route.query.endName
-
-  // 自动设置起点
-  if (startId) {
-    const startLoc = locations.value.find(loc => String(loc.vertex_id) === String(startId))
-    if (startLoc) {
-      selectStartLocation(startLoc)
-    } else if (startName) {
-      const startLocByName = locations.value.find(loc => loc.label === startName)
-      if (startLocByName) selectStartLocation(startLocByName)
-    }
-  }
-  // 自动设置终点
-  if (endId) {
-    const endLoc = locations.value.find(loc => String(loc.vertex_id) === String(endId))
-    if (endLoc) {
-      selectEndLocation(endLoc)
-    } else if (endName) {
-      const endLocByName = locations.value.find(loc => loc.label === endName)
-      if (endLocByName) selectEndLocation(endLocByName)
-    }
-  }
-}
-
-
-
 
 // 路径规划策略
 const selectedStrategy = ref(0) // 0: 最短距离, 1: 最短时间
@@ -1774,15 +1738,12 @@ onMounted(() => {
 
       // 获取所有地点数据
       await fetchLocations()
-      await autoSetStartAndEnd()
+
       console.log('地图点击事件监听器和地点数据加载成功')
     } catch (error) {
       console.error('地图加载失败:', error)
     }
   }, 500) // 延迟 500ms 确保 DOM 已渲染
-  watch(() => route.query, async () => {
-  await autoSetStartAndEnd()
-})
 })
 
 onBeforeUnmount(() => {
