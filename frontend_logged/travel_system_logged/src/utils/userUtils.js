@@ -1,6 +1,32 @@
 /**
- * 用户相关工具函数
+ * 用户相关工具函数 - 统一用户状态管理
  */
+
+/**
+ * 检查用户是否已登录
+ * @returns {boolean} 是否已登录
+ */
+export const isUserLoggedIn = () => {
+  try {
+    // 检查token
+    const token = localStorage.getItem('token') || localStorage.getItem('authToken')
+    if (!token) {
+      return false
+    }
+
+    // 检查用户信息
+    const userId = getCurrentUserId()
+    if (!userId) {
+      return false
+    }
+
+    console.log('用户登录状态检查通过:', { userId, hasToken: !!token })
+    return true
+  } catch (error) {
+    console.error('检查登录状态时出错:', error)
+    return false
+  }
+}
 
 /**
  * 获取当前用户ID
@@ -23,6 +49,8 @@ export const getCurrentUserId = () => {
       const id = userInfo.id || userInfo.user_id
       if (id) {
         console.log('从localStorage.currentUser获取到用户ID:', id)
+        // 同步到userId
+        localStorage.setItem('userId', id)
         return id
       }
     }
@@ -34,6 +62,8 @@ export const getCurrentUserId = () => {
       const id = user.id || user.user_id
       if (id) {
         console.log('从localStorage.user获取到用户ID:', id)
+        // 同步到userId
+        localStorage.setItem('userId', id)
         return id
       }
     }
@@ -43,6 +73,22 @@ export const getCurrentUserId = () => {
     console.error('解析用户信息失败:', e)
   }
   return null
+}
+
+/**
+ * 获取用户token
+ * @returns {string|null} token或null
+ */
+export const getUserToken = () => {
+  return localStorage.getItem('token') || localStorage.getItem('authToken')
+}
+
+/**
+ * 获取用户类型
+ * @returns {string|null} 用户类型或null
+ */
+export const getUserType = () => {
+  return localStorage.getItem('userType')
 }
 
 /**
@@ -78,15 +124,7 @@ export const getCurrentUser = () => {
   return null
 }
 
-/**
- * 检查用户是否已登录
- * @returns {boolean} 是否已登录
- */
-export const isUserLoggedIn = () => {
-  const userId = getCurrentUserId()
-  const token = localStorage.getItem('authToken') || localStorage.getItem('token')
-  return !!(userId && token)
-}
+
 
 /**
  * 获取用户认证token
@@ -109,11 +147,11 @@ export const clearUserData = () => {
     'userType',
     'refreshToken'
   ]
-  
+
   keysToRemove.forEach(key => {
     localStorage.removeItem(key)
   })
-  
+
   console.log('已清除所有用户相关数据')
 }
 
@@ -129,16 +167,16 @@ export const saveUserData = (user, token) => {
       if (!user.user_id && user.id) {
         user.user_id = user.id
       }
-      
+
       localStorage.setItem('currentUser', JSON.stringify(user))
       localStorage.setItem('userId', user.id || user.user_id)
     }
-    
+
     if (token) {
       localStorage.setItem('authToken', token)
       localStorage.setItem('token', token)
     }
-    
+
     console.log('用户数据已保存到localStorage')
   } catch (e) {
     console.error('保存用户数据失败:', e)

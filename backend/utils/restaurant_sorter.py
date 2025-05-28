@@ -6,9 +6,8 @@
 2. 堆排序算法
 3. 部分排序算法（只排序前K个元素）
 """
-import heapq
 import random
-from typing import List, Callable, Any, Dict, Union
+from typing import List, Callable, Any
 from models.restaurant import Restaurant
 
 
@@ -90,16 +89,8 @@ class RestaurantSorter:
             # 升序排序
             heap = [(key_func(restaurant), i, restaurant) for i, restaurant in enumerate(restaurants_copy)]
 
-        # 构建堆
-        heapq.heapify(heap)
-
-        # 从堆中依次取出元素，实现排序
-        result = []
-        while heap:
-            _, _, restaurant = heapq.heappop(heap)
-            result.append(restaurant)
-
-        return result
+        # 使用自实现的堆排序
+        return RestaurantSorter._heap_sort_implementation(heap, reverse)
 
     @staticmethod
     def top_k_sort(restaurants: List[Restaurant], k: int, key_func: Callable[[Restaurant], Any], reverse: bool = True) -> List[Restaurant]:
@@ -122,37 +113,8 @@ class RestaurantSorter:
             # 如果k大于等于列表长度，直接使用完全排序
             return RestaurantSorter.quick_sort(restaurants, key_func, reverse)
 
-        # 使用堆排序找出前K个元素
-        if reverse:
-            # 降序排序，使用最小堆找出最大的K个元素
-            heap = [(key_func(restaurant), i, restaurant) for i, restaurant in enumerate(restaurants[:k])]
-            heapq.heapify(heap)
-
-            # 遍历剩余元素
-            for i, restaurant in enumerate(restaurants[k:], k):
-                key = key_func(restaurant)
-                if key > heap[0][0]:
-                    # 如果当前元素比堆顶元素大，替换堆顶元素
-                    heapq.heapreplace(heap, (key, i, restaurant))
-
-            # 从堆中取出元素，并按降序排列
-            result = [item[2] for item in sorted(heap, reverse=True)]
-        else:
-            # 升序排序，使用最大堆找出最小的K个元素
-            heap = [(- key_func(restaurant), i, restaurant) for i, restaurant in enumerate(restaurants[:k])]
-            heapq.heapify(heap)
-
-            # 遍历剩余元素
-            for i, restaurant in enumerate(restaurants[k:], k):
-                key = - key_func(restaurant)
-                if key > heap[0][0]:
-                    # 如果当前元素比堆顶元素大，替换堆顶元素
-                    heapq.heapreplace(heap, (key, i, restaurant))
-
-            # 从堆中取出元素，并按升序排列
-            result = [item[2] for item in sorted(heap, key=lambda x: -x[0])]
-
-        return result
+        # 使用自实现的堆排序找出前K个元素
+        return RestaurantSorter._custom_heap_top_k(restaurants, k, key_func, reverse)
 
     @staticmethod
     def multi_key_sort(restaurants: List[Restaurant], key_funcs: List[Callable[[Restaurant], Any]], reverse_list: List[bool] = None) -> List[Restaurant]:
@@ -181,10 +143,10 @@ class RestaurantSorter:
         if len(reverse_list) != len(key_funcs):
             reverse_list = reverse_list + [False] * (len(key_funcs) - len(reverse_list))
 
-        # 使用Python的sorted函数实现多关键字排序
+        # 使用自实现的排序算法实现多关键字排序
         # 从最低优先级到最高优先级依次排序
         for i in range(len(key_funcs) - 1, -1, -1):
-            restaurants_copy = sorted(restaurants_copy, key=key_funcs[i], reverse=reverse_list[i])
+            restaurants_copy = RestaurantSorter.quick_sort(restaurants_copy, key_funcs[i], reverse_list[i])
 
         return restaurants_copy
 
@@ -212,6 +174,142 @@ class RestaurantSorter:
             return (dx * dx + dy * dy) ** 0.5
 
         return RestaurantSorter.quick_sort(restaurants, distance_key, reverse)
+
+    @staticmethod
+    def _custom_heap_top_k(restaurants: List[Restaurant], k: int, key_func, reverse: bool = False) -> List[Restaurant]:
+        """
+        自实现的堆排序Top-K算法
+        不使用Python内置的heapq模块
+
+        Args:
+            restaurants: 待排序的餐厅列表
+            k: 需要的前K个元素
+            key_func: 排序键函数
+            reverse: 是否降序排序
+
+        Returns:
+            排序后的前K个元素
+        """
+        if not restaurants or k <= 0:
+            return []
+
+        if k >= len(restaurants):
+            return RestaurantSorter.quick_sort(restaurants, key_func, reverse)
+
+        # 构建最小堆（用于降序）或最大堆（用于升序）
+        heap = []
+
+        for restaurant in restaurants:
+            key_value = key_func(restaurant)
+
+            if len(heap) < k:
+                # 堆未满，直接添加
+                heap.append((key_value, restaurant))
+                RestaurantSorter._heapify_up(heap, len(heap) - 1, reverse)
+            else:
+                # 堆已满，比较并可能替换堆顶
+                if reverse:  # 降序，使用最小堆
+                    if key_value > heap[0][0]:
+                        heap[0] = (key_value, restaurant)
+                        RestaurantSorter._heapify_down(heap, 0, reverse)
+                else:  # 升序，使用最大堆
+                    if key_value < heap[0][0]:
+                        heap[0] = (key_value, restaurant)
+                        RestaurantSorter._heapify_down(heap, 0, reverse)
+
+        # 提取结果并排序
+        result = [restaurant for _, restaurant in heap]
+        return RestaurantSorter.quick_sort(result, key_func, reverse)
+
+    @staticmethod
+    def _heapify_up(heap: List, index: int, reverse: bool):
+        """堆的上浮操作"""
+        while index > 0:
+            parent = (index - 1) // 2
+            if reverse:  # 最小堆
+                if heap[index][0] >= heap[parent][0]:
+                    break
+            else:  # 最大堆
+                if heap[index][0] <= heap[parent][0]:
+                    break
+
+            heap[index], heap[parent] = heap[parent], heap[index]
+            index = parent
+
+    @staticmethod
+    def _heapify_down(heap: List, index: int, reverse: bool):
+        """堆的下沉操作"""
+        size = len(heap)
+        while True:
+            target = index
+            left = 2 * index + 1
+            right = 2 * index + 2
+
+            if reverse:  # 最小堆
+                if left < size and heap[left][0] < heap[target][0]:
+                    target = left
+                if right < size and heap[right][0] < heap[target][0]:
+                    target = right
+            else:  # 最大堆
+                if left < size and heap[left][0] > heap[target][0]:
+                    target = left
+                if right < size and heap[right][0] > heap[target][0]:
+                    target = right
+
+            if target == index:
+                break
+
+            heap[index], heap[target] = heap[target], heap[index]
+            index = target
+
+    @staticmethod
+    def _heap_sort_implementation(heap: List, reverse: bool) -> List:
+        """自实现的堆排序"""
+        # 构建堆
+        for i in range(len(heap) // 2 - 1, -1, -1):
+            RestaurantSorter._heapify_down_for_sort(heap, i, len(heap), reverse)
+
+        # 排序
+        result = []
+        heap_size = len(heap)
+
+        for i in range(heap_size - 1, -1, -1):
+            # 将堆顶元素移到结果中
+            result.append(heap[0][2])  # 取restaurant对象
+            # 将最后一个元素移到堆顶
+            heap[0] = heap[i]
+            # 重新调整堆
+            RestaurantSorter._heapify_down_for_sort(heap, 0, i, reverse)
+
+        if reverse:
+            result.reverse()  # 降序需要反转
+
+        return result
+
+    @staticmethod
+    def _heapify_down_for_sort(heap: List, index: int, heap_size: int, reverse: bool):
+        """堆排序专用的下沉操作"""
+        while True:
+            target = index
+            left = 2 * index + 1
+            right = 2 * index + 2
+
+            if reverse:  # 最大堆（用于降序）
+                if left < heap_size and heap[left][0] > heap[target][0]:
+                    target = left
+                if right < heap_size and heap[right][0] > heap[target][0]:
+                    target = right
+            else:  # 最小堆（用于升序）
+                if left < heap_size and heap[left][0] < heap[target][0]:
+                    target = left
+                if right < heap_size and heap[right][0] < heap[target][0]:
+                    target = right
+
+            if target == index:
+                break
+
+            heap[index], heap[target] = heap[target], heap[index]
+            index = target
 
     @staticmethod
     def top_k_by_distance(restaurants: List[Restaurant], k: int, location_x: float, location_y: float) -> List[Restaurant]:

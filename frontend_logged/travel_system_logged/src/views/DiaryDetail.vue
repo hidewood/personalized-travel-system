@@ -457,7 +457,7 @@ const formatDate = (timestamp) => {
 
   let date;
 
-  // 处理不同类型的时间输入 
+  // 处理不同类型的时间输入
   if (typeof timestamp === 'string') {
     // 如果是ISO格式的字符串
     if (timestamp.includes('T') || timestamp.includes('Z') || timestamp.includes('+')) {
@@ -627,7 +627,7 @@ const goBack = () => {
 };
 
 // 获取日记详情
-const fetchDiaryDetail = async (incrementPopularity = false) => {
+const fetchDiaryDetail = async (incrementPopularity = true) => {
   loading.value = true;
   error.value = false;
 
@@ -1718,16 +1718,9 @@ onMounted(() => {
   // 滚动到页面顶部
   window.scrollTo(0, 0);
 
-  // 检查URL参数，决定是否增加浏览量
-  const incrementPopularity = route.query.increment_popularity === 'true';
-  const fromDiaryCommunity = route.query.from === 'diary-community';
-
-  // 只有从日记社区页面跳转过来时才增加浏览量，避免重复增加
-  const shouldIncrementPopularity = fromDiaryCommunity && incrementPopularity;
-
-  console.log('页面初始化 - 来源:', route.query.from, '是否增加浏览量:', shouldIncrementPopularity);
-
-  fetchDiaryDetail(shouldIncrementPopularity);
+  // 首次进入页面时增加浏览量
+  console.log('页面初始化 - 增加浏览量');
+  fetchDiaryDetail(true);
   fetchCurrentUser();
 
   // 监听路由变化，确保在文章ID变化时重新加载数据
@@ -1736,14 +1729,9 @@ onMounted(() => {
       // 滚动到页面顶部
       window.scrollTo(0, 0);
 
-      // 路由变化时检查是否需要增加浏览量
-      const newIncrementPopularity = route.query.increment_popularity === 'true';
-      const newFromDiaryCommunity = route.query.from === 'diary-community';
-      const newShouldIncrementPopularity = newFromDiaryCommunity && newIncrementPopularity;
-
-      console.log('路由变化 - 来源:', route.query.from, '是否增加浏览量:', newShouldIncrementPopularity);
-
-      fetchDiaryDetail(newShouldIncrementPopularity);
+      // 路由变化时也增加浏览量（新文章）
+      console.log('路由变化 - 增加浏览量');
+      fetchDiaryDetail(true);
       loadUserRatingFromStorage();
     }
   });

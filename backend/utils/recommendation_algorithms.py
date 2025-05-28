@@ -11,11 +11,9 @@
 所有算法都使用纯Python实现，不依赖数据库查询。
 """
 
-import heapq
 from collections import defaultdict, Counter
-from typing import List, Dict, Tuple, Set, Any, Optional
+from typing import List, Dict, Tuple, Optional
 import math
-import time
 
 
 class RecommendationAlgorithms:
@@ -182,11 +180,12 @@ class RecommendationAlgorithms:
         # 创建location_id到location的映射
         location_map = {loc.get('location_id'): loc for loc in locations}
 
-        # 使用堆排序获取得分最高的景点
-        top_location_ids = heapq.nlargest(
+        # 使用自实现的堆排序获取得分最高的景点
+        top_location_ids = RecommendationAlgorithms._custom_heap_top_k(
+            list(location_scores.items()),
             limit if limit else len(location_scores),
-            location_scores.items(),
-            key=lambda x: x[1]
+            key_func=lambda x: x[1],
+            reverse=True
         )
 
         # 转换为景点列表
@@ -356,11 +355,12 @@ class RecommendationAlgorithms:
         if not location_scores:
             return RecommendationAlgorithms.sort_by_popularity(locations, limit)
 
-        # 使用堆排序获取得分最高的景点
-        top_location_ids = heapq.nlargest(
+        # 使用自实现的堆排序获取得分最高的景点
+        top_location_ids = RecommendationAlgorithms._custom_heap_top_k(
+            list(location_scores.items()),
             limit if limit else len(location_scores),
-            location_scores.items(),
-            key=lambda x: x[1]
+            key_func=lambda x: x[1],
+            reverse=True
         )
 
         # 转换为景点列表
@@ -461,11 +461,12 @@ class RecommendationAlgorithms:
 
             hybrid_scores[location_id] = hybrid_score
 
-        # 使用堆排序获取得分最高的景点
-        top_location_ids = heapq.nlargest(
+        # 使用自实现的堆排序获取得分最高的景点
+        top_location_ids = RecommendationAlgorithms._custom_heap_top_k(
+            list(hybrid_scores.items()),
             limit if limit else len(hybrid_scores),
-            hybrid_scores.items(),
-            key=lambda x: x[1]
+            key_func=lambda x: x[1],
+            reverse=True
         )
 
         # 转换为景点列表
@@ -480,6 +481,93 @@ class RecommendationAlgorithms:
         return result
 
     # ===== 高效排序算法实现 =====
+
+    @staticmethod
+    def _custom_heap_top_k(items: List, k: int, key_func, reverse: bool = False) -> List:
+        """
+        自实现的堆排序Top-K算法
+        不使用Python内置的heapq模块
+
+        Args:
+            items: 待排序的元素列表
+            k: 需要的前K个元素
+            key_func: 排序键函数
+            reverse: 是否降序排序
+
+        Returns:
+            排序后的前K个元素
+        """
+        if not items or k <= 0:
+            return []
+
+        if k >= len(items):
+            return RecommendationAlgorithms._optimized_quick_sort(items, key_func, reverse)
+
+        # 构建最小堆（用于降序）或最大堆（用于升序）
+        heap = []
+
+        for item in items:
+            key_value = key_func(item)
+
+            if len(heap) < k:
+                # 堆未满，直接添加
+                heap.append((key_value, item))
+                RecommendationAlgorithms._heapify_up(heap, len(heap) - 1, reverse)
+            else:
+                # 堆已满，比较并可能替换堆顶
+                if reverse:  # 降序，使用最小堆
+                    if key_value > heap[0][0]:
+                        heap[0] = (key_value, item)
+                        RecommendationAlgorithms._heapify_down(heap, 0, reverse)
+                else:  # 升序，使用最大堆
+                    if key_value < heap[0][0]:
+                        heap[0] = (key_value, item)
+                        RecommendationAlgorithms._heapify_down(heap, 0, reverse)
+
+        # 提取结果并排序
+        result = [item for _, item in heap]
+        return RecommendationAlgorithms._optimized_quick_sort(result, key_func, reverse)
+
+    @staticmethod
+    def _heapify_up(heap: List, index: int, reverse: bool):
+        """堆的上浮操作"""
+        while index > 0:
+            parent = (index - 1) // 2
+            if reverse:  # 最小堆
+                if heap[index][0] >= heap[parent][0]:
+                    break
+            else:  # 最大堆
+                if heap[index][0] <= heap[parent][0]:
+                    break
+
+            heap[index], heap[parent] = heap[parent], heap[index]
+            index = parent
+
+    @staticmethod
+    def _heapify_down(heap: List, index: int, reverse: bool):
+        """堆的下沉操作"""
+        size = len(heap)
+        while True:
+            target = index
+            left = 2 * index + 1
+            right = 2 * index + 2
+
+            if reverse:  # 最小堆
+                if left < size and heap[left][0] < heap[target][0]:
+                    target = left
+                if right < size and heap[right][0] < heap[target][0]:
+                    target = right
+            else:  # 最大堆
+                if left < size and heap[left][0] > heap[target][0]:
+                    target = left
+                if right < size and heap[right][0] > heap[target][0]:
+                    target = right
+
+            if target == index:
+                break
+
+            heap[index], heap[target] = heap[target], heap[index]
+            index = target
 
     @staticmethod
     def _heap_sort_top_k(items: List[Dict], key_func, k: int, reverse: bool = False) -> List[Dict]:
@@ -503,32 +591,8 @@ class RecommendationAlgorithms:
             # 如果k大于等于总数，使用完整排序
             return RecommendationAlgorithms._optimized_quick_sort(items, key_func, reverse)
 
-        # 使用最小堆（降序）或最大堆（升序）
-        heap = []
-
-        for item in items:
-            key_value = key_func(item)
-
-            if reverse:  # 降序，使用最小堆
-                if len(heap) < k:
-                    heapq.heappush(heap, (key_value, item))
-                elif key_value > heap[0][0]:
-                    heapq.heapreplace(heap, (key_value, item))
-            else:  # 升序，使用最大堆（通过负值实现）
-                neg_key = -key_value
-                if len(heap) < k:
-                    heapq.heappush(heap, (neg_key, item))
-                elif neg_key > heap[0][0]:
-                    heapq.heapreplace(heap, (neg_key, item))
-
-        # 提取结果并排序
-        result = [item for _, item in heap]
-        if reverse:
-            result.sort(key=key_func, reverse=True)
-        else:
-            result.sort(key=key_func, reverse=False)
-
-        return result
+        # 使用自实现的堆排序
+        return RecommendationAlgorithms._custom_heap_top_k(items, k, key_func, reverse)
 
     @staticmethod
     def _optimized_quick_sort(items: List[Dict], key_func, reverse: bool = False) -> List[Dict]:

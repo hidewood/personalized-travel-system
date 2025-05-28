@@ -8,7 +8,7 @@
           <el-tab-pane label="全部景点" name="all"></el-tab-pane>
           <el-tab-pane label="热门景点" name="popularity"></el-tab-pane>
           <el-tab-pane label="高评分景点" name="rating"></el-tab-pane>
-          <el-tab-pane label="与您相似的用户推荐" name="collaborative" :disabled="!isUserLoggedIn"></el-tab-pane>
+          <el-tab-pane label="与您相似的用户推荐" name="collaborative" :disabled="!isUserLoggedInComputed"></el-tab-pane>
           <!-- <el-tab-pane label="混合推荐" name="hybrid" :disabled="!isUserLoggedIn"></el-tab-pane>
           <el-tab-pane label="高级混合推荐" name="advanced-hybrid" :disabled="!isUserLoggedIn"></el-tab-pane> -->
         </el-tabs>
@@ -161,7 +161,7 @@ import {
 } from '@/api/recommend';
 import { updateLocationBrowseCount } from '@/api/location';
 import axios from 'axios';
-import { useStore } from 'vuex';
+import { isUserLoggedIn, getCurrentUserId } from '@/utils/userUtils';
 
 import forbiddenCityImg from '@/assets/forbidden_city.jpg';
 
@@ -170,7 +170,6 @@ import forbiddenCityImg from '@/assets/forbidden_city.jpg';
 const allAttractions = ref([]);
 const filteredAttractions = ref([]);
 const router = useRouter();
-const store = useStore();
 const isLoading = ref(false);
 const searchPanelVisible = ref(false);
 const searchKeyword = ref('');
@@ -178,41 +177,11 @@ const searchKeyword = ref('');
 // 推荐相关变量
 const recommendationType = ref('smart'); // 默认为智能推荐
 const sortOrder = ref(0); // 默认按人气排序
-// 检查用户是否已登录
-const isUserLoggedIn = computed(() => {
-  try {
-    // 首先尝试从Vuex store获取登录状态
-    if (store?.getters?.isAuthenticated) {
-      return true;
-    }
-
-    // 如果Vuex中没有，尝试从localStorage获取
-    const currentUser = localStorage.getItem('currentUser');
-    if (currentUser) {
-      // 找到了用户信息，同步到Vuex
-      try {
-        const userData = JSON.parse(currentUser);
-        const token = localStorage.getItem('token');
-        if (token && userData) {
-          // 同步到Vuex
-          store.dispatch('login', { user: userData, token });
-          return true;
-        }
-      } catch (e) {
-        console.error('解析用户信息出错:', e);
-      }
-    }
-
-    // 最后尝试从App.vue中可能存储的位置获取
-    if (localStorage.getItem('currentUser')) {
-      return true;
-    }
-
-    return false;
-  } catch (error) {
-    console.warn('无法获取用户登录状态:', error);
-    return false;
-  }
+// 检查用户是否已登录 - 使用统一的用户工具函数
+const isUserLoggedInComputed = computed(() => {
+  const loggedIn = isUserLoggedIn();
+  console.log('推荐页面登录状态检查:', loggedIn);
+  return loggedIn;
 });
 
 // 混合推荐权重
@@ -230,7 +199,7 @@ const formatWeight = (val) => {
 // 获取推荐类型标题
 const getRecommendationTypeTitle = () => {
   const titles = {
-    'smart': isUserLoggedIn.value ? '为您智能推荐的地点' : '热门地点推荐',
+    'smart': isUserLoggedInComputed.value ? '为您智能推荐的地点' : '热门地点推荐',
     'all': '全部地点',
     'popularity': '热门地点推荐',
     'rating': '高评分地点推荐',
@@ -254,31 +223,10 @@ const fetchRecommendations = async () => {
     let response;
     let userId = null;
 
-    try {
-      // 首先尝试从Vuex store获取用户ID
-      if (store?.getters?.userId) {
-        userId = store.getters.userId;
-      } else if (store?.state?.user?.userId) {
-        userId = store.state.user.userId;
-      } else {
-        // 如果Vuex中没有，尝试从localStorage获取
-        const currentUser = localStorage.getItem('currentUser');
-        if (currentUser) {
-          const userData = JSON.parse(currentUser);
-          userId = userData.user_id || userData.userId;
-
-          // 同步到Vuex
-          const token = localStorage.getItem('token');
-          if (token && userData) {
-            store.dispatch('login', { user: userData, token });
-          }
-        }
-      }
-
-      console.log('获取到用户ID:', userId);
-    } catch (error) {
-      console.warn('无法获取用户ID:', error);
-    }
+    // 使用统一的用户工具函数获取用户ID
+    userId = getCurrentUserId();
+    console.log('获取到用户ID:', userId);
+    console.log('当前登录状态检查:', isUserLoggedInComputed.value);
 
     switch (recommendationType.value) {
       case 'smart':
@@ -613,31 +561,9 @@ const handleConfirmFilter = async () => {
     let response;
     let userId = null;
 
-    try {
-      // 首先尝试从Vuex store获取用户ID
-      if (store?.getters?.userId) {
-        userId = store.getters.userId;
-      } else if (store?.state?.user?.userId) {
-        userId = store.state.user.userId;
-      } else {
-        // 如果Vuex中没有，尝试从localStorage获取
-        const currentUser = localStorage.getItem('currentUser');
-        if (currentUser) {
-          const userData = JSON.parse(currentUser);
-          userId = userData.user_id || userData.userId;
-
-          // 同步到Vuex
-          const token = localStorage.getItem('token');
-          if (token && userData) {
-            store.dispatch('login', { user: userData, token });
-          }
-        }
-      }
-
-      console.log('筛选时获取到用户ID:', userId);
-    } catch (error) {
-      console.warn('无法获取用户ID:', error);
-    }
+    // 使用统一的用户工具函数获取用户ID
+    userId = getCurrentUserId();
+    console.log('筛选时获取到用户ID:', userId);
 
     if (recommendationType.value === 'smart') {
       // 智能推荐：根据用户登录状态选择不同的推荐方式
@@ -784,35 +710,9 @@ const viewDetail = async (locationId) => {
     // 获取当前用户ID
     let userId = null;
 
-    try {
-      // 首先尝试从Vuex store获取用户ID
-      if (store?.getters?.userId) {
-        userId = store.getters.userId;
-      } else if (store?.state?.user?.userId) {
-        userId = store.state.user.userId;
-      } else {
-        // 如果Vuex中没有，尝试从localStorage获取
-        const currentUser = localStorage.getItem('currentUser');
-        if (currentUser) {
-          try {
-            const userData = JSON.parse(currentUser);
-            userId = userData.user_id || userData.userId;
-
-            // 同步到Vuex
-            const token = localStorage.getItem('token');
-            if (token && userData) {
-              store.dispatch('login', { user: userData, token });
-            }
-          } catch (e) {
-            console.warn('解析用户信息失败:', e);
-          }
-        }
-      }
-
-      console.log('查看详情时获取到用户ID:', userId);
-    } catch (error) {
-      console.warn('无法获取用户ID:', error);
-    }
+    // 使用统一的用户工具函数获取用户ID
+    userId = getCurrentUserId();
+    console.log('查看详情时获取到用户ID:', userId);
 
     // 先跳转到详情页，不等待浏览计数更新
     console.log(`跳转到地点详情页: ${locationId}`);
@@ -898,16 +798,12 @@ const refreshCache = async (force = false) => {
 // 组件挂载时执行
 onMounted(async () => {
   // 检查登录状态
-  console.log('当前登录状态:', isUserLoggedIn.value);
+  console.log('当前登录状态:', isUserLoggedInComputed.value);
 
   // 如果用户已登录，在控制台输出用户信息
-  if (isUserLoggedIn.value) {
-    try {
-      const userId = store?.state?.user?.userId || JSON.parse(localStorage.getItem('currentUser'))?.user_id;
-      console.log('当前用户ID:', userId);
-    } catch (error) {
-      console.warn('无法获取用户ID:', error);
-    }
+  if (isUserLoggedInComputed.value) {
+    const userId = getCurrentUserId();
+    console.log('当前用户ID:', userId);
   }
 
   // 刷新缓存（不强制）

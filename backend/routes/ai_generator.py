@@ -1835,6 +1835,25 @@ def generate_article_summary():
 
         print(f"找到文章: {article.title}")
 
+        # 解压文章内容
+        try:
+            from services.article_service import ArticleService
+            import json
+
+            article_service = ArticleService()
+            if article.huffman_codes:
+                huffman_codes = json.loads(article.huffman_codes)
+                content = article_service.decompress_text(article.content, huffman_codes)
+            else:
+                # 如果没有压缩编码，直接使用内容
+                content = article.content if isinstance(article.content, str) else article.content.decode('utf-8', errors='ignore')
+
+            print(f"文章内容解压成功，长度: {len(content)}")
+        except Exception as e:
+            print(f"文章内容解压失败: {e}")
+            # 如果解压失败，尝试直接使用内容
+            content = str(article.content) if article.content else ""
+
         # 构建提示词
         style_prompts = {
             '简洁': '请用简洁明了的语言',
@@ -1849,8 +1868,8 @@ def generate_article_summary():
         {style_prompt}为以下旅游日记生成一个{max_length}字以内的摘要：
 
         标题：{article.title}
-        地点：{article.location or article.location_name or '未知地点'}
-        内容：{article.content}
+        地点：{article.location or '未知地点'}
+        内容：{content[:2000]}
 
         要求：
         1. 摘要长度控制在{max_length}字以内
@@ -1888,8 +1907,7 @@ def generate_article_summary():
 
         except Exception as ai_error:
             print(f"AI生成失败，使用备用方案: {str(ai_error)}")
-            # 备用方案：简单截取文章开头
-            content = article.content or ''
+            # 备用方案：简单截取文章开头（使用已解压的内容）
             if len(content) > max_length:
                 summary = content[:max_length-3] + '...'
             else:
