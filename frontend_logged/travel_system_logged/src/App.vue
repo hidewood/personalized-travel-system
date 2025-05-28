@@ -547,7 +547,7 @@ const saveAvatar = async () => {
 }
 
 .global-header {
-  padding: 0 2rem;
+  padding: 0 1.5rem 0 0.5rem; /* 减少左侧padding，让内容往右偏移 */
   background: linear-gradient(135deg, #3971db 0%, #032d56 100%);
   box-shadow: 0 4px 15px rgba(0,0,0,0.15);
   backdrop-filter: blur(8px);
@@ -590,9 +590,10 @@ const saveAvatar = async () => {
   display: flex;
   align-items: center;
   width: 100%;
-  gap: 2rem;
-  max-width: 1200px;
-  margin: 0 auto;
+  gap: 0.8rem; /* 减少间距让内容更紧凑 */
+  max-width: 1500px; /* 增加最大宽度 */
+  margin: 0 auto; /* 居中对齐 */
+  padding: 0 1rem; /* 左右对称的内边距 */
 }
 
 .header-title {

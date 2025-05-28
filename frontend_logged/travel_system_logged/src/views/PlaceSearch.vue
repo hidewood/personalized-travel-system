@@ -70,7 +70,7 @@
         <label class="form-label light-label">距离范围（米）</label>
         <div class="slider-btn-group">
           <div class="slider-container modern-slider">
-            <el-slider v-model="searchDistance" :min="100" :max="5000" :step="100" class="short-slider" />
+            <el-slider v-model="searchDistance" :min="100" :max="5000" :step="100" class="short-slider" @change="handleSliderChange"/>
             <div class="distance-display">{{ searchDistance }} 米</div>
           </div>
           <el-button class="search-btn" type="primary" @click="handleSearch" :loading="loading">
@@ -82,22 +82,33 @@
     </div>
 
     <div class="place-grid">
-      <div v-for="place in results" :key="place.vertex_id" class="place-card fancy-card">
+      <!-- 新增：如果未搜索，展示所有场所，否则展示搜索结果 -->
+      <div
+        v-for="place in (results.length > 0 || loading ? results : allPlaces)"
+        :key="place.vertex_id"
+        class="place-card fancy-card"
+      >
         <div class="card-header">
           <el-icon class="pin-icon"><LocationFilled /></el-icon>
           <h3 class="place-title">{{ place.name }}</h3>
           <span class="type-tag" :style="tagStyle(place.type)">{{ getTypeLabel(place.type) }}</span>
         </div>
-        <div class="metric-group">
-          <div class="metric-item">
-            <div class="metric-icon"><el-icon><Timer /></el-icon></div>
-            <div class="metric-value">
-              距离 <span class="number">{{ (place.path_distance)}}</span>
-              <span class="unit">米</span>
-              <span v-if="place.path_distance > 30000" class="exceed-tag">较远</span>
-            </div>
-          </div>
-        </div>
+<div class="metric-group">
+  <!-- 始终显示容器，根据状态展示不同内容 -->
+  <div class="metric-item">
+    <div class="metric-icon"><el-icon><Timer /></el-icon></div>
+    <div class="metric-value">
+      <template v-if="place.path_distance !== undefined && place.path_distance !== null">
+        距离 <span class="number">{{ (place.path_distance)}}</span>
+        <span class="unit">米</span>
+        <span v-if="place.path_distance > 30000" class="exceed-tag">较远</span>
+      </template>
+      <template v-else>
+        <span class="no-distance">距离信息待查询</span>
+      </template>
+    </div>
+  </div>
+</div>
         <div class="action-buttons">
           <button class="map-btn" @click="showOnMap(place)">
             <div class="btn-gradient"></div>
@@ -112,16 +123,18 @@
 </template>
 
 <script setup>
-import { ref } from 'vue'
+import { ref, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
 import { 
   getSpotsByCriteria,
   getLocationSuggestions,
-  searchSpotsByName
-} from '@/api/path'  // 确保路径正确
+  searchSpotsByStart,
+  searchSpotsByName,
+  getAllVertices // 你需要在 @/api/path.js 中实现该方法，调用 api/path/vertices
+} from '@/api/path'
+import { useRouter } from 'vue-router'
+const router = useRouter()
 
-import { useRouter } from 'vue-router' 
-const router = useRouter() 
 // 状态管理
 const loading = ref(false)
 const searchMode = ref('name')
@@ -133,8 +146,6 @@ const searchDistance = ref(1000)
 const results = ref([])
 const selectedPlace = ref(null) 
 const typeOptions = ref([
-  { label: '大门', value: 1 },
-  { label: '路口', value: 2 },
   { label: '教学楼', value: 3 }, 
   { label: '功能楼', value: 4 }, 
   { label: '生活服务', value: 5 }, 
@@ -145,19 +156,6 @@ const typeOptions = ref([
   { label: '文化标识及其他', value: 10 },  
   { label: '交通设施', value: 11 }, 
 ])
-
-const showOnMap = (place) => {
-  // 跳转到路由页面，并传递必要的参数
-  router.push({
-    path: '/route',
-    query: {
-      startId: startVertexId.value,
-      startName: startLocation.value,
-      endId: place.vertex_id,
-      endName: place.name
-    }
-  })
-}
 
 const queryLocationSuggestions = async (queryString, cb) => {
   if (!queryString || !queryString.trim()) {
@@ -177,7 +175,10 @@ const queryLocationSuggestions = async (queryString, cb) => {
     cb([])
   }
 }
-
+const handleSliderChange = (val) => {
+  console.log('滑动条值变化:', val)
+  searchDistance.value = val
+}
 const handleStartSelect = (item) => {
   startVertexId.value = item.id
   startLocation.value = item.value
@@ -202,82 +203,78 @@ const queryNameSuggestions = async (queryString, cb) => {
     cb([])
   }
 }
-
+const showOnMap = () => {
+  router.push({
+    path: '/route'
+  })
+}
 const handleNameSelect = (item) => {
   searchKeyword.value = item.value
   selectedPlace.value = item // 只记录，不直接赋值给results
 }
 const handleSearch = async () => {
-  // 验证逻辑
   if (!startVertexId.value) {
     ElMessage.warning('请先选择起始地点')
     return
   }
-  if (searchMode.value === 'name') {
-    if (!searchKeyword.value.trim()) {
-      ElMessage.warning('请输入搜索名称')
+  console.log(startVertexId.value)
+  try {
+    loading.value = true  
+    if (!searchKeyword.value.trim() && !selectedType.value) {
+      console.log("searchDistance", searchDistance)
+      const response = await searchSpotsByStart({
+        startVertexId: startVertexId.value,
+        distance: searchDistance.value,
+        page: 1,       // 添加当前页码
+        per_page: 200
+      })
+        console.log("searchDistance", searchDistance),
+        console.log("searchDistance", searchDistance.value),
+      results.value = response.data.nearby_spots.sort((a, b) => a.path_distance - b.path_distance)
       return
     }
-    // 如果已经选中下拉项，调用后端接口查距离
-    if (selectedPlace.value && selectedPlace.value.value === searchKeyword.value) {
-      try {
-        loading.value = true
-        // 用关键词数组精准查找
-        const params = {
-          startVertexId: startVertexId.value,
-          distance: searchDistance.value,
-          keywords: [selectedPlace.value.value], // 关键点
-          limit: 1
-        }
-        const response = await getSpotsByCriteria(params)
-        if (response.data.nearby_spots && response.data.nearby_spots.length) {
-          results.value = response.data.nearby_spots.map(spot => ({
-            ...spot,
-            path_distance: spot.path_distance ?? spot.distance, // 兼容不同字段
-            typeLabel: getTypeLabel(spot.type)
-          }))
-        } else {
-          results.value = []
-          ElMessage.info('未找到匹配的场所')
-        }
-      } catch (error) {
-        console.error('搜索失败:', error)
-        ElMessage.error(error.message || '搜索请求失败，请检查网络')
-      } finally {
-        loading.value = false
+    if (searchMode.value === 'name' && searchKeyword.value.trim()) {
+      // 精确名称匹配
+      if (selectedPlace.value?.value === searchKeyword.value) {
+        const response = await getSpotsByCriteria({
+    startVertexId: startVertexId.value,
+    distance: searchDistance.value,
+    keywords: [searchKeyword.value],
+    limit: 20,
+    exactMatch: true   
+  })
+  results.value = response.data.nearby_spots
+    .filter(spot => 
+      spot.path_distance <= searchDistance.value && 
+      spot.name === searchKeyword.value   
+    )
+    .sort((a, b) => a.path_distance - b.path_distance)
+      } 
+
+      if(results.value.length === 0){
+        ElMessage.warning('未找到匹配的地点')
       }
       return
     }
-  }
+    if (searchMode.value === 'type' && selectedType.value) {
+      const response = await getSpotsByCriteria({
+        startVertexId: startVertexId.value,
+        distance: searchDistance.value,
+        typeVal: selectedType.value,
+        limit: 200
+      })
+      results.value = response.data.nearby_spots
+        .filter(spot => spot.path_distance <= searchDistance.value) // 本地二次过滤
+        .sort((a, b) => a.path_distance - b.path_distance)
+    }
 
-  try {
-    loading.value = true
-    const params = {
-      startVertexId: startVertexId.value,
-      distance: searchDistance.value,
-      typeVal: searchMode.value === 'type' ? selectedType.value : undefined,
-      keywords: [],
-      limit: 15
-    }
-    const response = await getSpotsByCriteria(params)
-    results.value = response.data.nearby_spots || []
-    if (response.data.nearby_spots && response.data.nearby_spots.length) {
-      results.value = response.data.nearby_spots.map(spot => ({
-        ...spot,
-        typeLabel: getTypeLabel(spot.type)
-      }))
-    } else {
-      results.value = []
-      ElMessage.info('未找到匹配的场所')
-    }
   } catch (error) {
     console.error('搜索失败:', error)
-    ElMessage.error(error.message || '搜索请求失败，请检查网络')
+    ElMessage.error(error.response?.data?.error || '搜索请求失败')
   } finally {
     loading.value = false
   }
 }
-
 
 const tagStyle = (type) => {
   const colorMap = {
@@ -303,6 +300,25 @@ const handleModeChange = () => {
   selectedType.value = ''
   selectedPlace.value = null // 切换模式时清空
 } 
+const allPlaces = ref([]) // 新增：用于存储所有场所
+
+// 页面加载时获取所有场所
+onMounted(async () => {
+  try {
+    const response = await getAllVertices()
+    // 假设返回的数据结构为 { data: [...] }
+    allPlaces.value = response.data
+      .filter(item => item.type !== 1 && item.type !== 2) // 过滤类型1和2
+      .map(item => ({
+        ...item,
+        name: item.label,
+        typeLabel: getTypeLabel(item.type)
+      }))
+  } catch (error) {
+    ElMessage.error('获取全部场所失败')
+    console.error("error是",error)
+  }
+})
 </script>
  
 <style scoped>
@@ -313,7 +329,18 @@ const handleModeChange = () => {
   background-color: #f8f9fa;
   min-height: 100vh;
 }
+.no-distance {
+  color: #95a5a6;
+  font-style: italic;
+  font-size: 0.9em;
+}
 
+/* 调整原有样式保持布局稳定 */
+.metric-value {
+  min-height: 24px; /* 保持高度一致 */
+  display: flex;
+  align-items: center;
+}
 /* 恢复经典搜索卡片样式 */
 .search-container {
   background: #ffffff;

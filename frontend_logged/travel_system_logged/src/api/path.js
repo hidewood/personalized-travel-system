@@ -78,3 +78,27 @@ export const getLocationSuggestions = async (query, limit = 10) => {
     }
   })
 }
+
+export function getAllVertices() {
+  return axios.get('/api/path/vertices')  
+}
+/**
+ * 按距离获取所有地点
+ * @param {Object} params - 查询参数
+ * @param {number} params.startVertexId - 起始顶点ID
+ * @param {number} params.distance - 距离（米）
+ * @param {number} [limit=115] - 返回建议数量
+ * @param {number} page - 页数
+ * @param {number} per_page - 每页数量  
+ * @returns {Promise} 包含建议数据的Promise
+ */
+export const searchSpotsByStart = (params) => {
+  return axios.post('/api/path/spots-by-start', {
+    start_vertex_id: params.startVertexId,
+    location_name: params.locationName,
+    distance: params.distance,
+    limit: params.limit,
+    page: 1,
+    per_page: 200
+  })
+}

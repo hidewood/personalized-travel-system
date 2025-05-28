@@ -59,6 +59,28 @@ const routes = [
     path: '/route',
     name: 'RoutePlan',
     component: () => import('@/views/RoutePlan.vue'),
+    children: [
+      {
+        path: '',
+        redirect: '/route/bupt'
+      },
+      {
+        path: 'bupt',
+        name: 'BUPTNavigation',
+        component: () => import('@/views/BUPTNavigation.vue'),
+        meta: {
+          title: '北京邮电大学导航'
+        }
+      },
+      {
+        path: 'chaoyang-park',
+        name: 'ChaoyangParkNavigation',
+        component: () => import('@/views/ChaoyangParkNavigation.vue'),
+        meta: {
+          title: '北京朝阳公园导航'
+        }
+      }
+    ]
   },
   {
     path: '/flight',

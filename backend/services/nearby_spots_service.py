@@ -58,6 +58,11 @@ class NearbySpotService:
         Returns:
             包含附近景点信息的字典
         """
+    #     print(f"[DEBUG] 服务层接收参数: type={spot_type}, 类型={type(spot_type)}")
+    # # ... existing code ...
+    #     # print(f"原始候选顶点数量: {len(candidate_vertices)}")
+    # # ... path calculation ...
+    #     print(f"最终返回数量: {len(sorted_spots)}")
         # 获取起始顶点
         start_vertex = Vertex.query.get(start_vertex_id)
         if not start_vertex:
@@ -65,7 +70,7 @@ class NearbySpotService:
         
         # 查询候选景点
         candidate_spots = self._get_candidate_spots(start_vertex_id, spot_type)
-        
+        print(f"数据库原始候选点数量: {len(candidate_spots)}")
         if not candidate_spots:
             return {
                 'start_location': self._vertex_to_dict(start_vertex),
@@ -83,7 +88,9 @@ class NearbySpotService:
         nearby_spots = self._calculate_distances_batch(
             start_vertex_id, candidate_spots, max_distance, strategy, limit
         )
-        
+        print(f"数据库原始候选点数量2: {len(candidate_spots)}")
+        print(f"经过路径计算的有效点数量: {len([s for s in nearby_spots if s['strategy_used'] != -1])}")
+        print(f"使用欧氏距离的补充点数量: {len([s for s in nearby_spots if s['strategy_used'] == -1])}")
         return {
             'start_location': self._vertex_to_dict(start_vertex),
             'nearby_spots': nearby_spots,
@@ -107,7 +114,7 @@ class NearbySpotService:
             query = query.filter(Vertex.type == spot_type)
         else:
             # 默认查询景点类型（排除学校、门、路口等基础设施）
-            query = query.filter(Vertex.type.in_([2, 3, 4, 5, 6, 7, 8, 9, 10, 11]))
+            query = query.filter(Vertex.type.in_([ 3, 4, 5, 6, 7, 8, 9, 10, 11]))
         
         # 排除起始顶点本身
         query = query.filter(Vertex.vertex_id != start_vertex_id)
