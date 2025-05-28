@@ -187,7 +187,7 @@ def get_spots():
                         start_vertex_id = vertex.vertex_id
 
                 if not start_vertex:
-                    return jsonify({'error': 'No vertices found in database'}), 500
+                    return jsonify({'error': 'No vertices founsearch-by-named in database'}), 500
             except ValueError as e:
                 return jsonify({'error': f'Invalid coordinate format: {str(e)}'}), 400
         else:
@@ -318,12 +318,9 @@ def get_location_suggestions():
         traceback.print_exc()
         return jsonify({'error': str(e)}), 500
 
-@path_bp.route('/nearby-spots', methods=['POST'])#需要用这个
-def get_nearby_spots_by_path():
-    """
-    Get nearby spots using shortest path algorithm
-    专门用于基于最短路径算法的附近景点查询
-    """
+@path_bp.route('/spots-by-start', methods=['POST'])
+def get_spots_by_path():
+    
     try:
         data = request.get_json()
         if not data:
@@ -336,16 +333,27 @@ def get_nearby_spots_by_path():
         # 可选参数
         max_distance = data.get('distance', 500)  # 最大距离
         spot_type = data.get('type')  # 景点类型
-        limit = data.get('limit', 15)  # 返回结果数量
+        limit = data.get('limit', 215)  # 返回结果数量
         strategy = data.get('strategy', 0)  # 路径策略
-
         print(f"附近景点查询API被调用: location_name={location_name}, start_vertex_id={start_vertex_id}, max_distance={max_distance}, type={spot_type}, limit={limit}, strategy={strategy}")
-
-        # 使用新的附近景点服务
+ 
         from services.nearby_spots_service import NearbySpotService
         nearby_service = NearbySpotService()
-
-        # 根据输入参数选择查询方式
+ 
+        if spot_type:
+            result = nearby_service.find_nearby_spots_by_vertex_id(
+                start_vertex_id, max_distance, 
+                spot_type=int(spot_type),  # 确保类型转换为整数
+                limit=limit, 
+                strategy=strategy
+            )
+        else:
+            result = nearby_service.find_nearby_spots_by_vertex_id(
+                start_vertex_id, max_distance,
+                spot_type=None,  # 明确传递空值
+                limit=limit,
+                strategy=strategy
+            )
         if start_vertex_id:
             try:
                 start_vertex_id = int(start_vertex_id)
@@ -354,6 +362,7 @@ def get_nearby_spots_by_path():
                 )
             except ValueError:
                 return jsonify({'error': 'Invalid start_vertex_id format'}), 400
+
         elif location_name:
             result = nearby_service.find_nearby_spots_by_name(
                 location_name, max_distance, spot_type, limit, strategy
@@ -366,6 +375,8 @@ def get_nearby_spots_by_path():
             return jsonify(result), 404
 
         print(f"返回 {result['total_found']} 个附近景点")
+        
+        print(f"接收参数: distance={max_distance}, limit={limit}")
         return jsonify(result), 200
 
     except Exception as e:
@@ -391,16 +402,20 @@ def get_spots_by_criteria():
         if not start_vertex_id and not location_name:
             return jsonify({'error': 'Must provide either start_vertex_id or location_name'}), 400
 
+        # 新增精确匹配参数
+        exact_match = data.get('exact_match', False)
+
         # 构建查询条件
         criteria = {
             'max_distance': data.get('distance', 500),
-            'spot_types': data.get('types', []),  # 支持多个类型
-            'name_keywords': data.get('keywords', []),  # 支持多个关键词
+            'spot_types': data.get('types', []),
+            'name_keywords': data.get('keywords', []),
             'limit': data.get('limit', 15),
-            'strategy': data.get('strategy', 0)
+            'strategy': data.get('strategy', 0),
+            'exact_match': exact_match  # 添加精确匹配标志
         }
 
-        print(f"多条件景点查询API被调用: start_vertex_id={start_vertex_id}, location_name={location_name}, criteria={criteria}")
+        print(f"多条件景点查询API被调用: start_vertex_id={start_vertex_id}, exact_match={exact_match}, criteria={criteria}")
 
         # 使用附近景点服务
         from services.nearby_spots_service import NearbySpotService
@@ -413,25 +428,33 @@ def get_spots_by_criteria():
             except ValueError:
                 return jsonify({'error': 'Invalid start_vertex_id format'}), 400
         else:
-            # 通过地点名称查找顶点
-            start_vertex = Vertex.query.filter(Vertex.label.ilike(f'%{location_name}%')).first()
+            # 修改为精确匹配查询起始点
+            query = Vertex.query.filter(Vertex.label == location_name)
+            if not exact_match:
+                query = query.filter(Vertex.label.ilike(f'%{location_name}%'))
+                
+            start_vertex = query.first()
             if not start_vertex:
                 return jsonify({'error': f'Location "{location_name}" not found'}), 404
             start_vertex_id = start_vertex.vertex_id
 
-        # 执行查询
+        # 执行查询（需确保服务支持exact_match参数）
         result = nearby_service.find_spots_by_multiple_criteria(start_vertex_id, criteria)
 
-        # 检查是否有错误
+        # 添加精确匹配过滤
+        if exact_match and 'nearby_spots' in result:
+            result['nearby_spots'] = [spot for spot in result['nearby_spots'] 
+                                    if spot['name'] == criteria['name_keywords'][0]]
+            result['total_found'] = len(result['nearby_spots'])
+
         if 'error' in result:
             return jsonify(result), 404
 
-        print(f"返回 {result['total_found']} 个符合条件的景点")
+        print(f"返回 {result['total_found']} 个精确匹配景点")
         return jsonify(result), 200
-
     except Exception as e:
         import traceback
-        print(f"多条件查询景点时发生错误: {str(e)}")
+        print(f"多条件查询失败: {str(e)}")
         traceback.print_exc()
         return jsonify({'error': str(e)}), 500
 
@@ -542,41 +565,7 @@ def search_spots_by_name():
         print(f"处理请求时发生错误: {str(e)}")
         traceback.print_exc()
         return jsonify({'error': str(e)}), 500
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+ 
 @path_bp.route('/all-vertices', methods=['GET'])
 def get_all_vertices():
     """
@@ -775,3 +764,5 @@ def get_vertices_by_ids():
         print(f"处理请求时发生错误: {str(e)}")
         traceback.print_exc()
         return jsonify({'error': str(e)}), 500
+
+ 
