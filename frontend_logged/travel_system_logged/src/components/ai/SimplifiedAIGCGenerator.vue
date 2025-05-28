@@ -85,6 +85,17 @@
           </el-checkbox-group>
         </el-form-item>
 
+        <!-- AI图片数量 -->
+        <el-form-item label="AI图片数量">
+          <el-select v-model="form.imageCount" placeholder="选择AI生成图片数量" style="width: 100%;">
+            <el-option label="3张图片 (快速)" :value="3" />
+            <el-option label="6张图片 (推荐)" :value="6" />
+            <el-option label="9张图片 (丰富)" :value="9" />
+            <el-option label="12张图片 (完整)" :value="12" />
+          </el-select>
+          <div class="form-tip">更多图片会让轮播视频更丰富，但生成时间更长</div>
+        </el-form-item>
+
         <!-- 背景音乐 -->
         <el-form-item label="背景音乐">
           <el-select
@@ -128,105 +139,91 @@
 
     <!-- 生成结果 -->
     <div v-if="result" class="result-section">
-      <h3>🎉 生成结果</h3>
+      <h3>🎉 轮播视频生成完成</h3>
 
-      <!-- 主视频 -->
-      <div v-if="result.animation?.main_video" class="main-video">
-        <div v-if="result.animation.main_video.status === 'completed'">
+      <!-- 轮播视频 -->
+      <div v-if="result.video_result?.success" class="slideshow-video">
+        <div class="video-container">
           <video
-            :src="result.animation.main_video.url"
+            :src="result.video_result.video_url"
             controls
             class="result-video"
+            poster=""
           >
             您的浏览器不支持视频播放
           </video>
         </div>
-        <div v-else-if="result.animation.main_video.status === 'processing'" class="processing-state">
-          <el-icon class="is-loading"><Loading /></el-icon>
-          <p>AI正在生成您的专属动画...</p>
-          <p>预计需要1-3分钟，请耐心等待</p>
+
+        <!-- 视频信息 -->
+        <div class="video-info-panel">
+          <div class="info-item">
+            <span class="info-label">总时长:</span>
+            <span class="info-value">{{ formatDuration(result.video_result.duration) }}</span>
+          </div>
+          <div class="info-item">
+            <span class="info-label">文件大小:</span>
+            <span class="info-value">{{ formatFileSize(result.video_result.file_size) }}</span>
+          </div>
+          <div class="info-item">
+            <span class="info-label">媒体数量:</span>
+            <span class="info-value">{{ result.video_result.media_count }} 个</span>
+          </div>
+          <div class="info-item">
+            <span class="info-label">AI图片:</span>
+            <span class="info-value">{{ result.video_result.ai_images_count }} 张</span>
+          </div>
+          <div class="info-item">
+            <span class="info-label">用户图片:</span>
+            <span class="info-value">{{ result.video_result.user_images_count }} 张</span>
+          </div>
+          <div class="info-item">
+            <span class="info-label">用户视频:</span>
+            <span class="info-value">{{ result.video_result.user_videos_count }} 个</span>
+          </div>
         </div>
       </div>
 
-      <!-- AI生成的媒体 -->
-      <div v-if="result.generated_media" class="generated-media">
-        <!-- 生成的图片 -->
-        <div v-if="result.generated_media.images?.length" class="ai-images">
-          <h4>🎨 AI生成图片</h4>
-          <div class="images-grid">
-            <div
-              v-for="image in result.generated_media.images"
-              :key="image.scene_id"
-              class="image-item"
-            >
-              <img :src="image.url" :alt="image.scene_title" />
-              <div class="image-info">
-                <span class="scene-title">{{ image.scene_title }}</span>
-                <span class="image-type">{{ image.platform }}</span>
-              </div>
-            </div>
-          </div>
-        </div>
+      <!-- 生成失败 -->
+      <div v-else-if="result.video_result && !result.video_result.success" class="generation-failed">
+        <el-alert
+          title="视频生成失败"
+          :description="result.video_result.error"
+          type="error"
+          :closable="false"
+          show-icon
+        />
+      </div>
 
-        <!-- 生成的视频 -->
-        <div v-if="result.generated_media.videos?.length" class="ai-videos">
-          <div class="videos-header">
-            <h4>🎬 AI生成视频</h4>
-            <el-button
-              @click="refreshVideoStatus"
-              size="small"
-              type="primary"
-              :loading="refreshingVideos"
-            >
-              <el-icon><Refresh /></el-icon>
-              刷新状态
-            </el-button>
+      <!-- 内容分析信息 -->
+      <div v-if="result.content_analysis" class="content-analysis">
+        <h4>📝 内容分析</h4>
+        <div class="analysis-info">
+          <div class="analysis-item">
+            <span class="analysis-label">标题:</span>
+            <span class="analysis-value">{{ result.content_analysis.title }}</span>
           </div>
-          <div class="videos-grid">
-            <div
-              v-for="video in result.generated_media.videos"
-              :key="video.scene_id"
-              class="video-item"
-            >
-              <div v-if="video.status === 'completed'">
-                <video :src="video.url" controls class="ai-video">
-                  您的浏览器不支持视频播放
-                </video>
-              </div>
-              <div v-else class="video-processing">
-                <el-icon class="is-loading"><Loading /></el-icon>
-                <p>{{ video.scene_title }} 生成中...</p>
-                <div v-if="video.progress" class="progress-info">
-                  <el-progress :percentage="video.progress" :show-text="true" />
-                  <p class="progress-text">进度: {{ video.progress }}%</p>
-                </div>
-                <div v-else class="progress-info">
-                  <el-progress :percentage="0" :show-text="false" status="active" />
-                  <p class="progress-text">正在处理中，请耐心等待...</p>
-                </div>
-              </div>
-              <div class="video-info">
-                <span class="scene-title">{{ video.scene_title }}</span>
-                <span class="video-status" :class="getStatusClass(video.status)">
-                  {{ getStatusText(video.status) }}
-                </span>
-              </div>
-            </div>
+          <div class="analysis-item">
+            <span class="analysis-label">地点:</span>
+            <span class="analysis-value">{{ result.content_analysis.location }}</span>
+          </div>
+          <div class="analysis-item">
+            <span class="analysis-label">关键词:</span>
+            <span class="analysis-value">{{ result.content_analysis.keywords?.join(', ') }}</span>
           </div>
         </div>
       </div>
 
       <!-- 操作按钮 -->
       <div class="result-actions">
-        <el-button @click="downloadResult" type="primary">
+        <el-button @click="downloadResult" type="primary" size="large">
           <el-icon><Download /></el-icon>
-          下载结果
+          下载视频
         </el-button>
-        <el-button @click="shareResult" type="success">
+        <el-button @click="shareResult" type="success" size="large">
           <el-icon><Share /></el-icon>
-          分享动画
+          分享视频
         </el-button>
-        <el-button @click="regenerate" type="warning">
+        <el-button @click="regenerate" type="warning" size="large">
           <el-icon><Refresh /></el-icon>
           重新生成
         </el-button>
@@ -248,13 +245,12 @@
 <script>
 import { ref, reactive, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
-import { Loading, Download, Share, Refresh } from '@element-plus/icons-vue'
+import { Download, Share, Refresh } from '@element-plus/icons-vue'
 import axios from 'axios'
 
 export default {
   name: 'SimplifiedAIGCGenerator',
   components: {
-    Loading,
     Download,
     Share,
     Refresh
@@ -267,13 +263,13 @@ export default {
     const error = ref('')
     const articles = ref([])
     const availableMusic = ref([])
-    const refreshingVideos = ref(false)
 
     const form = reactive({
       articleId: null,
       animationStyle: '温馨',
       duration: '中等',
       focusElements: ['风景', '情感'],
+      imageCount: 6,  // 默认6张图片
       backgroundMusic: null
     })
 
@@ -338,15 +334,13 @@ export default {
           animation_style: form.animationStyle,
           duration: form.duration,
           focus_elements: form.focusElements.join(', '),
+          image_count: form.imageCount,
           background_music: form.backgroundMusic
         })
 
         if (response.data.code === 0) {
           result.value = response.data.data
-          ElMessage.success('🎨 AIGC动画生成成功！')
-
-          // 开始轮询检查视频状态
-          startVideoStatusPolling()
+          ElMessage.success('🎬 轮播视频生成成功！')
         } else {
           error.value = response.data.message || '生成失败'
           ElMessage.error(error.value)
@@ -371,9 +365,17 @@ export default {
     }
 
     const formatDuration = (duration) => {
+      if (!duration) return '0秒'
       const minutes = Math.floor(duration / 60)
-      const seconds = duration % 60
-      return `${minutes}:${seconds.toString().padStart(2, '0')}`
+      const seconds = Math.floor(duration % 60)
+      return minutes > 0 ? `${minutes}分${seconds}秒` : `${seconds}秒`
+    }
+
+    const formatFileSize = (bytes) => {
+      if (!bytes) return '0 B'
+      const sizes = ['B', 'KB', 'MB', 'GB']
+      const i = Math.floor(Math.log(bytes) / Math.log(1024))
+      return Math.round(bytes / Math.pow(1024, i) * 100) / 100 + ' ' + sizes[i]
     }
 
     const downloadResult = () => {
@@ -387,219 +389,6 @@ export default {
     const regenerate = () => {
       result.value = null
       error.value = ''
-    }
-
-    // 视频状态轮询
-    const startVideoStatusPolling = () => {
-      if (!result.value?.generated_media?.videos) return
-
-      console.log('🔄 开始轮询视频状态...')
-
-      const videos = result.value.generated_media.videos
-      const processingVideos = videos.filter(video => video.status === 'processing' && video.task_id)
-
-      if (processingVideos.length === 0) {
-        console.log('✅ 没有需要轮询的视频')
-        return
-      }
-
-      console.log(`🎬 开始轮询 ${processingVideos.length} 个视频任务`)
-
-      processingVideos.forEach(video => {
-        pollVideoStatus(video.task_id, video.scene_id)
-      })
-    }
-
-    const pollVideoStatus = async (taskId, sceneId) => {
-      const maxAttempts = 30 // 最多轮询30次（5分钟）
-      let attempts = 0
-
-      const poll = async () => {
-        try {
-          attempts++
-          console.log(`🔍 轮询视频状态 ${taskId} (第${attempts}次)`)
-
-          const response = await axios.get(`http://localhost:5000/api/ai/check_video_status/${taskId}`)
-
-          if (response.data.code === 0) {
-            const statusData = response.data.data
-            console.log(`📡 视频状态响应:`, statusData)
-
-            // 更新结果中的视频状态
-            if (result.value?.generated_media?.videos) {
-              const videoIndex = result.value.generated_media.videos.findIndex(v => v.task_id === taskId)
-              if (videoIndex !== -1) {
-                result.value.generated_media.videos[videoIndex].status = statusData.status
-                if (statusData.url) {
-                  result.value.generated_media.videos[videoIndex].url = statusData.url
-                }
-                if (statusData.progress) {
-                  result.value.generated_media.videos[videoIndex].progress = statusData.progress
-                }
-              }
-            }
-
-            if (statusData.status === 'completed') {
-              console.log(`✅ 视频 ${taskId} 生成完成`)
-              ElMessage.success(`🎬 场景${sceneId}视频生成完成！`)
-              return // 停止轮询
-            } else if (statusData.status === 'failed') {
-              console.log(`❌ 视频 ${taskId} 生成失败`)
-              ElMessage.error(`❌ 场景${sceneId}视频生成失败`)
-              return // 停止轮询
-            } else if (statusData.status === 'processing') {
-              console.log(`⏳ 视频 ${taskId} 仍在生成中...`)
-
-              // 继续轮询
-              if (attempts < maxAttempts) {
-                setTimeout(poll, 10000) // 10秒后再次检查
-              } else {
-                console.log(`⏰ 视频 ${taskId} 轮询超时`)
-                ElMessage.warning(`⏰ 场景${sceneId}视频生成超时，请稍后手动刷新`)
-              }
-            }
-          } else {
-            console.error(`❌ 检查视频状态失败:`, response.data.message)
-            if (attempts < maxAttempts) {
-              setTimeout(poll, 10000) // 10秒后重试
-            }
-          }
-        } catch (err) {
-          console.error(`❌ 轮询视频状态异常:`, err)
-          if (attempts < maxAttempts) {
-            setTimeout(poll, 10000) // 10秒后重试
-          }
-        }
-      }
-
-      // 开始轮询
-      poll()
-    }
-
-    // 手动刷新视频状态
-    const refreshVideoStatus = async () => {
-      if (!result.value?.generated_media?.videos) return
-
-      refreshingVideos.value = true
-      console.log('🔄 手动刷新视频状态...')
-
-      try {
-        const videos = result.value.generated_media.videos
-        const processingVideos = videos.filter(video =>
-          (video.status === 'processing' || video.status === 'pending') && video.task_id
-        )
-
-        if (processingVideos.length === 0) {
-          ElMessage.info('没有需要刷新的视频任务')
-          return
-        }
-
-        console.log(`🎬 刷新 ${processingVideos.length} 个视频任务状态`)
-
-        // 并行检查所有视频状态
-        const statusPromises = processingVideos.map(async (video) => {
-          try {
-            const response = await axios.get(`http://localhost:5000/api/ai/check_video_status/${video.task_id}`)
-
-            if (response.data.code === 0) {
-              const statusData = response.data.data
-              console.log(`📡 视频 ${video.task_id} 状态:`, statusData)
-
-              // 更新视频状态
-              const videoIndex = result.value.generated_media.videos.findIndex(v => v.task_id === video.task_id)
-              if (videoIndex !== -1) {
-                result.value.generated_media.videos[videoIndex].status = statusData.status
-                if (statusData.url) {
-                  result.value.generated_media.videos[videoIndex].url = statusData.url
-                }
-                if (statusData.progress !== undefined) {
-                  result.value.generated_media.videos[videoIndex].progress = statusData.progress
-                }
-              }
-
-              return {
-                task_id: video.task_id,
-                scene_id: video.scene_id,
-                status: statusData.status,
-                url: statusData.url
-              }
-            }
-          } catch (err) {
-            console.error(`❌ 检查视频 ${video.task_id} 状态失败:`, err)
-            return {
-              task_id: video.task_id,
-              scene_id: video.scene_id,
-              status: 'error',
-              error: err.message
-            }
-          }
-        })
-
-        const results = await Promise.all(statusPromises)
-
-        // 统计结果
-        const completedCount = results.filter(r => r.status === 'completed').length
-        const processingCount = results.filter(r => r.status === 'processing').length
-        const failedCount = results.filter(r => r.status === 'failed' || r.status === 'error').length
-
-        let message = '视频状态已刷新'
-        if (completedCount > 0) {
-          message += `，${completedCount}个已完成`
-        }
-        if (processingCount > 0) {
-          message += `，${processingCount}个处理中`
-        }
-        if (failedCount > 0) {
-          message += `，${failedCount}个失败`
-        }
-
-        ElMessage.success(message)
-
-        // 如果有完成的视频，显示通知
-        results.forEach(result => {
-          if (result.status === 'completed') {
-            ElMessage.success(`🎬 场景${result.scene_id}视频生成完成！`)
-          } else if (result.status === 'failed') {
-            ElMessage.error(`❌ 场景${result.scene_id}视频生成失败`)
-          }
-        })
-
-      } catch (err) {
-        console.error('❌ 刷新视频状态失败:', err)
-        ElMessage.error('刷新视频状态失败，请检查网络连接')
-      } finally {
-        refreshingVideos.value = false
-      }
-    }
-
-    // 获取状态样式类
-    const getStatusClass = (status) => {
-      switch (status) {
-        case 'completed':
-          return 'status-completed'
-        case 'processing':
-          return 'status-processing'
-        case 'failed':
-          return 'status-failed'
-        default:
-          return 'status-unknown'
-      }
-    }
-
-    // 获取状态文本
-    const getStatusText = (status) => {
-      switch (status) {
-        case 'completed':
-          return '✅ 已完成'
-        case 'processing':
-          return '⏳ 生成中'
-        case 'failed':
-          return '❌ 失败'
-        case 'pending':
-          return '⏸️ 等待中'
-        default:
-          return '❓ 未知'
-      }
     }
 
     onMounted(() => {
@@ -617,19 +406,14 @@ export default {
       error,
       articles,
       availableMusic,
-      refreshingVideos,
       generateAIGC,
       handleArticleChange,
       formatDate,
       formatDuration,
+      formatFileSize,
       downloadResult,
       shareResult,
-      regenerate,
-      startVideoStatusPolling,
-      pollVideoStatus,
-      refreshVideoStatus,
-      getStatusClass,
-      getStatusText
+      regenerate
     }
   }
 }
@@ -779,27 +563,97 @@ export default {
   color: #666;
 }
 
-/* 生成媒体样式 */
-.generated-media {
+/* 轮播视频样式 */
+.slideshow-video {
   margin-bottom: 30px;
 }
 
-.ai-images h4,
-.ai-videos h4 {
+.video-container {
+  text-align: center;
+  margin-bottom: 20px;
+}
+
+.video-info-panel {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 15px;
+  background: #f8f9fa;
+  padding: 20px;
+  border-radius: 10px;
+  margin-bottom: 20px;
+}
+
+.info-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
+.info-label {
+  font-size: 12px;
+  color: #8492a6;
+  margin-bottom: 5px;
+}
+
+.info-value {
+  font-size: 16px;
+  font-weight: 600;
+  color: #333;
+}
+
+.generation-failed {
+  margin-bottom: 30px;
+}
+
+/* 内容分析样式 */
+.content-analysis {
+  margin-bottom: 30px;
+}
+
+.content-analysis h4 {
   margin: 0 0 15px 0;
   color: #333;
   font-size: 1.2rem;
 }
 
-.videos-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 15px;
+.analysis-info {
+  background: #f8f9fa;
+  padding: 20px;
+  border-radius: 10px;
+  display: grid;
+  gap: 15px;
 }
 
-.videos-header h4 {
-  margin: 0;
+.analysis-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.analysis-label {
+  font-weight: 600;
+  color: #666;
+  min-width: 60px;
+}
+
+.analysis-value {
+  color: #333;
+  flex: 1;
+}
+
+/* AI图片预览样式 */
+.ai-images-preview,
+.user-media-preview {
+  margin-bottom: 30px;
+}
+
+.ai-images-preview h4,
+.user-images h4,
+.user-videos h4 {
+  margin: 0 0 15px 0;
+  color: #333;
+  font-size: 1.2rem;
 }
 
 .images-grid,
@@ -819,7 +673,7 @@ export default {
 }
 
 .image-item img,
-.ai-video {
+.user-video {
   width: 100%;
   height: 200px;
   object-fit: cover;
@@ -833,60 +687,21 @@ export default {
   align-items: center;
 }
 
-.scene-title {
+.image-title,
+.video-title {
   font-weight: 500;
   color: #333;
+  font-size: 14px;
 }
 
 .image-type,
-.video-status {
+.video-type {
   font-size: 12px;
   color: #8492a6;
   padding: 2px 6px;
   border-radius: 4px;
   font-weight: 500;
-}
-
-/* 状态样式 */
-.status-completed {
-  background-color: #f0f9ff;
-  color: #059669;
-  border: 1px solid #10b981;
-}
-
-.status-processing {
-  background-color: #fef3c7;
-  color: #d97706;
-  border: 1px solid #f59e0b;
-}
-
-.status-failed {
-  background-color: #fef2f2;
-  color: #dc2626;
-  border: 1px solid #ef4444;
-}
-
-.status-unknown {
   background-color: #f3f4f6;
-  color: #6b7280;
-  border: 1px solid #9ca3af;
-}
-
-.video-processing {
-  padding: 40px;
-  text-align: center;
-  color: #666;
-}
-
-.progress-info {
-  margin-top: 20px;
-  padding: 0 20px;
-}
-
-.progress-text {
-  margin-top: 10px;
-  font-size: 14px;
-  color: #666;
 }
 
 /* 操作按钮 */
