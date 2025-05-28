@@ -114,7 +114,7 @@ class NearbySpotService:
             query = query.filter(Vertex.type == spot_type)
         else:
             # 默认查询景点类型（排除学校、门、路口等基础设施）
-            query = query.filter(Vertex.type.in_([1,2, 3, 4, 5, 6, 7, 8, 9, 10, 11]))
+            query = query.filter(Vertex.type.in_([ 3, 4, 5, 6, 7, 8, 9, 10, 11]))
         
         # 排除起始顶点本身
         query = query.filter(Vertex.vertex_id != start_vertex_id)

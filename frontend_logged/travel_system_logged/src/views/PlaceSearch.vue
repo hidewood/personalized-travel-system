@@ -132,8 +132,8 @@ import {
   searchSpotsByName,
   getAllVertices // 你需要在 @/api/path.js 中实现该方法，调用 api/path/vertices
 } from '@/api/path'
-// import { useRouter } from 'vue-router'
-// const router = useRouter()
+import { useRouter } from 'vue-router'
+const router = useRouter()
 
 // 状态管理
 const loading = ref(false)
@@ -146,8 +146,6 @@ const searchDistance = ref(1000)
 const results = ref([])
 const selectedPlace = ref(null) 
 const typeOptions = ref([
-  { label: '大门', value: 1 },
-  { label: '路口', value: 2 },
   { label: '教学楼', value: 3 }, 
   { label: '功能楼', value: 4 }, 
   { label: '生活服务', value: 5 }, 
@@ -205,7 +203,11 @@ const queryNameSuggestions = async (queryString, cb) => {
     cb([])
   }
 }
-
+const showOnMap = () => {
+  router.push({
+    path: '/route'
+  })
+}
 const handleNameSelect = (item) => {
   searchKeyword.value = item.value
   selectedPlace.value = item // 只记录，不直接赋值给results
@@ -305,11 +307,13 @@ onMounted(async () => {
   try {
     const response = await getAllVertices()
     // 假设返回的数据结构为 { data: [...] }
-    allPlaces.value = response.data.map(item => ({
-      ...item,
-      name: item.label,
-      typeLabel: getTypeLabel(item.type)
-    }))
+    allPlaces.value = response.data
+      .filter(item => item.type !== 1 && item.type !== 2) // 过滤类型1和2
+      .map(item => ({
+        ...item,
+        name: item.label,
+        typeLabel: getTypeLabel(item.type)
+      }))
   } catch (error) {
     ElMessage.error('获取全部场所失败')
     console.error("error是",error)
