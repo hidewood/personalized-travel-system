@@ -281,38 +281,25 @@ def add_article():
             # 初始化服务
             service = ArticleService()
 
-            # 添加文章
-            article_id = service.add_article(user_id, title, content, location, tags)
+            # 添加文章，传递所有URL参数
+            article_id = service.add_article(
+                user_id, title, content, location, tags,
+                image_url=image_url,
+                image_url_2=image_url_2,
+                image_url_3=image_url_3,
+                image_url_4=image_url_4,
+                image_url_5=image_url_5,
+                image_url_6=image_url_6,
+                video_url=video_url,
+                video_url_2=video_url_2,
+                video_url_3=video_url_3
+            )
 
             if not article_id:
                 return error('Failed to add article')
 
-            # 更新文章的图片和视频URL
+            # 获取更新后的文章
             article = Article.query.get(article_id)
-            if article:
-                # 更新图片URL
-                if image_url:
-                    article.image_url = image_url
-                if image_url_2:
-                    article.image_url_2 = image_url_2
-                if image_url_3:
-                    article.image_url_3 = image_url_3
-                if image_url_4:
-                    article.image_url_4 = image_url_4
-                if image_url_5:
-                    article.image_url_5 = image_url_5
-                if image_url_6:
-                    article.image_url_6 = image_url_6
-
-                # 更新视频URL
-                if video_url:
-                    article.video_url = video_url
-                if video_url_2:
-                    article.video_url_2 = video_url_2
-                if video_url_3:
-                    article.video_url_3 = video_url_3
-
-                db.session.commit()
 
             # 收集所有图片和视频URL
             image_urls = {
@@ -1041,6 +1028,52 @@ def full_text_search():
                 'total': 0,
                 'query': query
             }, '没有找到文章')
+
+        # 使用新的高效查找算法
+        from utils.diary_finder import DiaryFinder
+
+        # 尝试使用不同的查找策略
+        search_results = []
+
+        # 1. 精确标题匹配 (哈希查找)
+        exact_match = DiaryFinder.hash_search_by_title(articles, query)
+        if exact_match:
+            search_results.append(exact_match)
+
+        # 2. 前缀匹配 (Trie树查找)
+        prefix_matches = DiaryFinder.trie_search_by_prefix(articles, query)
+        search_results.extend(prefix_matches)
+
+        # 3. 模糊匹配 (Levenshtein距离)
+        fuzzy_matches = DiaryFinder.fuzzy_search_with_levenshtein(articles, query, max_distance=2)
+        search_results.extend([match[0] for match in fuzzy_matches])
+
+        # 去重
+        seen_ids = set()
+        unique_results = []
+        for article in search_results:
+            if article.article_id not in seen_ids:
+                unique_results.append(article)
+                seen_ids.add(article.article_id)
+
+        # 如果新算法找到结果，优先使用
+        if unique_results:
+            articles = unique_results[:limit]
+
+            # 转换为字典格式
+            result_articles = []
+            for article in articles:
+                article_dict = article.to_dict()
+                # 添加搜索匹配标记
+                article_dict['search_method'] = 'enhanced_algorithm'
+                result_articles.append(article_dict)
+
+            return success({
+                'articles': result_articles,
+                'total': len(result_articles),
+                'query': query,
+                'search_method': 'enhanced_algorithm'
+            }, f'使用增强算法找到 {len(result_articles)} 篇相关文章')
 
         # 创建文章服务实例用于解压内容
         article_service = ArticleService()

@@ -4,8 +4,7 @@
     <div class="page-header">
       <div class="container">
         <h1 class="page-title">
-          <i class="el-icon-magic-stick"></i>
-          AI智能生成中心
+          🎨 AI智能生成中心
         </h1>
         <p class="page-subtitle">利用人工智能技术，为您提供个性化的旅游内容生成服务</p>
       </div>
@@ -23,7 +22,7 @@
             @click="switchTab(tab.key)"
           >
             <div class="tab-icon">
-              <i :class="tab.icon"></i>
+              {{ tab.emoji }}
             </div>
             <div class="tab-content">
               <h3>{{ tab.title }}</h3>
@@ -58,8 +57,7 @@
 
           <!-- AIGC旅游动画生成 -->
           <div v-show="currentTab === 'travel-animation'">
-            <h2 class="panel-title">🎞️ AIGC旅游动画生成</h2>
-            <SmartTravelAnimationGenerator />
+            <SimplifiedAIGCGenerator />
           </div>
         </div>
       </div>
@@ -72,7 +70,7 @@ import { ref } from 'vue'
 import SmartTravelPlanGenerator from '@/components/ai/SmartTravelPlanGenerator.vue'
 import SmartArticleSummaryGenerator from '@/components/ai/SmartArticleSummaryGenerator.vue'
 import SmartLocationDescriptionGenerator from '@/components/ai/SmartLocationDescriptionGenerator.vue'
-import SmartTravelAnimationGenerator from '@/components/ai/SmartTravelAnimationGenerator.vue'
+import SimplifiedAIGCGenerator from '@/components/ai/SimplifiedAIGCGenerator.vue'
 
 export default {
   name: 'AIGenerator',
@@ -80,7 +78,7 @@ export default {
     SmartTravelPlanGenerator,
     SmartArticleSummaryGenerator,
     SmartLocationDescriptionGenerator,
-    SmartTravelAnimationGenerator
+    SimplifiedAIGCGenerator
   },
   setup() {
     const currentTab = ref('travel-plan')
@@ -90,25 +88,25 @@ export default {
         key: 'travel-plan',
         title: '智能旅游计划',
         description: '基于您的旅游地点、天数和偏好，智能生成个性化旅游计划',
-        icon: 'el-icon-map-location'
+        emoji: '🗺️'
       },
       {
         key: 'article-summary',
         title: '文章摘要生成',
         description: '为您已发布的旅游日记生成精炼的摘要内容',
-        icon: 'el-icon-document'
+        emoji: '📝'
       },
       {
         key: 'location-description',
         title: '地点描述生成',
         description: '根据景点信息生成详细的地点描述和游览建议',
-        icon: 'el-icon-location-information'
+        emoji: '📍'
       },
       {
         key: 'travel-animation',
         title: 'AIGC旅游动画',
         description: '基于您的日记内容和媒体文件生成精美的旅游动画',
-        icon: 'el-icon-video-camera'
+        emoji: '🎬'
       }
     ])
 

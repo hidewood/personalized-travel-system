@@ -32,6 +32,7 @@ from routes.article_like import article_like_bp
 from routes.food import food_bp
 from routes.restaurant_user import restaurant_user_bp
 from routes.cart import cart_bp
+from routes.music import music_bp
 
 def create_app():
     app = Flask(__name__)
@@ -134,6 +135,7 @@ def create_app():
     app.register_blueprint(food_bp, url_prefix='/api/food')
     app.register_blueprint(restaurant_user_bp, url_prefix='/api/restaurant')
     app.register_blueprint(cart_bp, url_prefix='/api/cart')
+    app.register_blueprint(music_bp, url_prefix='/api/music')
 
     # 注册全局错误处理器
     @app.errorhandler(404)

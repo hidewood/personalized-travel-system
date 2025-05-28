@@ -149,7 +149,10 @@ class ArticleService:
 
         return result
 
-    def add_article(self, user_id: int, title: str, content: str, location: str, tags: list = None) -> int:
+    def add_article(self, user_id: int, title: str, content: str, location: str, tags: list = None,
+                   image_url: str = None, image_url_2: str = None, image_url_3: str = None,
+                   image_url_4: str = None, image_url_5: str = None, image_url_6: str = None,
+                   video_url: str = None, video_url_2: str = None, video_url_3: str = None) -> int:
         """
         Add a new article
 
@@ -187,7 +190,18 @@ class ArticleService:
                 location=location,
                 tags=tags_json,
                 popularity=0,  # 初始浏览量为0
-                evaluation=0
+                evaluation=0,
+                # 设置图片URL
+                image_url=image_url,
+                image_url_2=image_url_2,
+                image_url_3=image_url_3,
+                image_url_4=image_url_4,
+                image_url_5=image_url_5,
+                image_url_6=image_url_6,
+                # 设置视频URL
+                video_url=video_url,
+                video_url_2=video_url_2,
+                video_url_3=video_url_3
             )
 
             db.session.add(article)

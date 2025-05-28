@@ -17,12 +17,16 @@ from services.simple_diary_animation_service import SimpleDiaryAnimationService
 try:
     from config.ai_config import AIConfig
     from services.doubao_service import create_doubao_service
+    from services.simplified_aigc_service import SimplifiedAIGCService
+    from services.unified_aigc_service import UnifiedAIGCService
     AI_SERVICES_AVAILABLE = True
 except ImportError as e:
     print(f"AI服务导入失败: {e}")
     AI_SERVICES_AVAILABLE = False
     AIConfig = None
     create_doubao_service = None
+    SimplifiedAIGCService = None
+    UnifiedAIGCService = None
 
 ai_bp = Blueprint('ai', __name__)
 
@@ -583,6 +587,102 @@ def generate_location_description():
 
 
 
+
+@ai_bp.route('/generate_enhanced_animation', methods=['POST'])
+def generate_enhanced_animation():
+    """
+    生成增强版AIGC旅游动画 - 支持豆包文生图、图生视频、文生视频、背景音乐、水印去除
+    """
+    try:
+        print("收到请求: POST /api/ai/generate_enhanced_animation")
+        data = request.get_json()
+        print(f"JSON数据: {data}")
+
+        if not data:
+            return error('No data provided')
+
+        article_id = data.get('article_id')
+        if not article_id:
+            return error('No article_id provided')
+
+        # 验证文章是否存在
+        article = Article.query.get(article_id)
+        if not article:
+            return error('Article not found')
+
+        # 获取增强选项
+        options = {
+            'use_doubao_text_to_image': data.get('use_doubao_text_to_image', False),
+            'use_doubao_image_to_video': data.get('use_doubao_image_to_video', False),
+            'use_doubao_text_to_video': data.get('use_doubao_text_to_video', False),
+            'background_music': data.get('background_music'),
+            'remove_watermark': data.get('remove_watermark', False),
+            'animation_style': data.get('animation_style', '电影级'),
+            'duration': data.get('duration', '中等')
+        }
+
+        print(f"增强选项: {options}")
+
+        # 调用增强版AIGC服务
+        from services.enhanced_aigc_service import EnhancedAIGCService
+        enhanced_service = EnhancedAIGCService()
+
+        result = enhanced_service.generate_enhanced_animation(article, options)
+
+        if result.get('status') == 'success':
+            return success(result, 'Enhanced AIGC animation generated successfully')
+        else:
+            return error(result.get('error', 'Failed to generate enhanced animation'))
+
+    except Exception as e:
+        print(f"生成增强版AIGC动画时发生异常: {str(e)}")
+        import traceback
+        traceback.print_exc()
+        return error(f'Error generating enhanced animation: {str(e)}')
+
+@ai_bp.route('/get_available_music', methods=['GET'])
+def get_available_music():
+    """
+    获取可用的背景音乐列表，包含时长和文件大小信息
+    """
+    try:
+        from services.enhanced_aigc_service import EnhancedAIGCService
+        enhanced_service = EnhancedAIGCService()
+
+        music_files = enhanced_service.get_available_music()
+
+        # 为每个音乐文件添加格式化的显示信息
+        for music in music_files:
+            # 格式化时长显示
+            duration = music.get('duration', 0)
+            if duration > 0:
+                minutes = int(duration // 60)
+                seconds = int(duration % 60)
+                music['duration_formatted'] = f"{minutes}:{seconds:02d}" if minutes > 0 else f"{seconds}秒"
+            else:
+                music['duration_formatted'] = "未知"
+
+            # 格式化文件大小显示
+            size = music.get('size', 0)
+            if size > 0:
+                if size >= 1024 * 1024:  # MB
+                    music['size_formatted'] = f"{size / (1024 * 1024):.1f}MB"
+                elif size >= 1024:  # KB
+                    music['size_formatted'] = f"{size / 1024:.1f}KB"
+                else:  # B
+                    music['size_formatted'] = f"{size}B"
+            else:
+                music['size_formatted'] = "未知"
+
+        return success({
+            'music_files': music_files,
+            'count': len(music_files),
+            'message': f'发现 {len(music_files)} 个可用的背景音乐文件'
+        }, 'Available music retrieved successfully')
+
+    except Exception as e:
+        print(f"获取可用音乐失败: {str(e)}")
+        return error(f'Error getting available music: {str(e)}')
 
 @ai_bp.route('/generate_travel_animation', methods=['POST'])
 def generate_travel_animation_aigc():
@@ -2184,5 +2284,437 @@ def generate_fallback_images(prompt, size, style, count):
     except Exception as e:
         print(f"备用图片生成失败: {str(e)}")
         return error(f'Error generating fallback images: {str(e)}')
+
+
+@ai_bp.route('/generate_aigc_animation', methods=['POST'])
+def generate_aigc_animation():
+    """
+    生成AIGC动画 - 简化版本
+    整合文生图、文生视频、图生视频功能
+    """
+    try:
+        print("🎬 收到AIGC动画生成请求")
+        data = request.get_json()
+        print(f"📋 请求数据: {data}")
+
+        if not data:
+            return error('No data provided')
+
+        article_id = data.get('article_id')
+        if not article_id:
+            return error('No article_id provided')
+
+        # 检查文章是否存在
+        article = Article.query.get(article_id)
+        if not article:
+            return error('Article not found')
+
+        # 检查AI服务是否可用
+        if not AI_SERVICES_AVAILABLE or not SimplifiedAIGCService:
+            print("⚠️ AI服务不可用，使用回退方案")
+            return generate_fallback_aigc_animation(article_id, data)
+
+        try:
+            # 创建简化AIGC服务实例
+            aigc_service = SimplifiedAIGCService()
+
+            # 生成选项
+            options = {
+                'animation_style': data.get('animation_style', '温馨'),
+                'duration': data.get('duration', '中等'),
+                'focus_elements': data.get('focus_elements', '风景,情感'),
+                'background_music': data.get('background_music'),
+                'use_doubao_text_to_image': True,
+                'use_doubao_text_to_video': True,
+                'use_doubao_image_to_video': True,
+                'remove_watermark': True
+            }
+
+            print(f"🎯 生成选项: {options}")
+
+            # 调用AIGC服务生成动画
+            result = aigc_service.generate_aigc_animation(article_id, options)
+
+            if result.get('success'):
+                print("✅ AIGC动画生成成功")
+                return success({
+                    'animation_script': result.get('animation_script'),
+                    'generated_media': result.get('generated_media'),
+                    'animation': result.get('animation'),
+                    'content_analysis': result.get('content_analysis'),
+                    'creation_info': result.get('creation_info')
+                }, 'AIGC animation generated successfully')
+            else:
+                print(f"❌ AIGC动画生成失败: {result.get('message')}")
+                return error(result.get('message', 'AIGC animation generation failed'))
+
+        except Exception as e:
+            print(f"❌ AIGC服务调用失败: {e}")
+            import traceback
+            traceback.print_exc()
+            return generate_fallback_aigc_animation(article_id, data)
+
+    except Exception as e:
+        print(f"❌ AIGC动画生成异常: {e}")
+        import traceback
+        traceback.print_exc()
+        return error(f'Error generating AIGC animation: {str(e)}')
+
+
+def generate_fallback_aigc_animation(article_id, data):
+    """
+    AIGC动画生成回退方案
+    """
+    try:
+        print("🔄 使用AIGC动画生成回退方案")
+
+        # 获取文章
+        article = Article.query.get(article_id)
+        if not article:
+            return error('Article not found')
+
+        # 生成基础动画脚本
+        animation_script = {
+            'title': f'{article.title} - AIGC动画',
+            'scenes': [
+                {
+                    'id': 1,
+                    'title': '开场',
+                    'description': f'展示{article.title}的美丽景色',
+                    'duration': 3,
+                    'camera_angle': '推进镜头'
+                },
+                {
+                    'id': 2,
+                    'title': '主要内容',
+                    'description': '展现旅游过程中的精彩瞬间',
+                    'duration': 4,
+                    'camera_angle': '平移镜头'
+                },
+                {
+                    'id': 3,
+                    'title': '结尾',
+                    'description': '总结旅游体验和感受',
+                    'duration': 3,
+                    'camera_angle': '拉远镜头'
+                }
+            ]
+        }
+
+        # 生成占位媒体
+        generated_media = {
+            'images': [
+                {
+                    'scene_id': 1,
+                    'scene_title': '开场',
+                    'url': 'https://source.unsplash.com/1024x768/?travel,landscape&random=1',
+                    'type': 'placeholder',
+                    'platform': 'demo'
+                },
+                {
+                    'scene_id': 2,
+                    'scene_title': '主要内容',
+                    'url': 'https://source.unsplash.com/1024x768/?travel,culture&random=2',
+                    'type': 'placeholder',
+                    'platform': 'demo'
+                },
+                {
+                    'scene_id': 3,
+                    'scene_title': '结尾',
+                    'url': 'https://source.unsplash.com/1024x768/?travel,sunset&random=3',
+                    'type': 'placeholder',
+                    'platform': 'demo'
+                }
+            ],
+            'videos': []
+        }
+
+        # 生成动画结果
+        animation = {
+            'status': 'completed',
+            'main_video': {
+                'url': '/static/animations/sample_animation.mp4',
+                'status': 'completed',
+                'duration': 10
+            },
+            'preview_url': '/static/animations/sample_animation.mp4'
+        }
+
+        return success({
+            'animation_script': animation_script,
+            'generated_media': generated_media,
+            'animation': animation,
+            'content_analysis': {
+                'keywords': ['旅游', '风景', '文化'],
+                'sentiment': '积极',
+                'themes': ['探索', '发现', '体验']
+            },
+            'creation_info': {
+                'created_at': time.time(),
+                'article_id': article_id,
+                'ai_features_used': ['演示模式'],
+                'note': 'Generated using fallback method due to AI service unavailability'
+            }
+        }, 'AIGC animation generated successfully (fallback method)')
+
+    except Exception as e:
+        print(f"❌ 回退方案失败: {e}")
+        return error(f'Fallback AIGC animation generation failed: {str(e)}')
+
+
+@ai_bp.route('/generate_unified_aigc', methods=['POST'])
+def generate_unified_aigc():
+    """
+    统一AIGC动画生成API
+    整合文生图、文生视频、图生视频功能
+    """
+    try:
+        print("🎬 收到统一AIGC动画生成请求")
+        data = request.get_json()
+        print(f"📋 请求数据: {data}")
+
+        if not data:
+            return error('No data provided')
+
+        article_id = data.get('article_id')
+        if not article_id:
+            return error('No article_id provided')
+
+        # 检查文章是否存在
+        article = Article.query.get(article_id)
+        if not article:
+            return error('Article not found')
+
+        # 检查AI服务是否可用
+        if not AI_SERVICES_AVAILABLE or not UnifiedAIGCService:
+            print("⚠️ AI服务不可用，使用回退方案")
+            return generate_unified_aigc_fallback(article_id, data)
+
+        try:
+            # 创建统一AIGC服务实例
+            aigc_service = UnifiedAIGCService()
+
+            # 生成选项
+            options = {
+                'animation_style': data.get('animation_style', '温馨'),
+                'duration': data.get('duration', '中等'),
+                'focus_elements': data.get('focus_elements', '风景,情感'),
+                'background_music': data.get('background_music')
+            }
+
+            print(f"🎯 生成选项: {options}")
+
+            # 调用统一AIGC服务生成动画
+            result = aigc_service.generate_aigc_animation(article_id, options)
+
+            if result.get('success'):
+                print("✅ 统一AIGC动画生成成功")
+                return success({
+                    'animation_script': result.get('animation_script'),
+                    'generated_media': result.get('generated_media'),
+                    'animation': result.get('animation'),
+                    'content_analysis': result.get('content_analysis'),
+                    'creation_info': result.get('creation_info')
+                }, 'Unified AIGC animation generated successfully')
+            else:
+                print(f"❌ 统一AIGC动画生成失败: {result.get('message')}")
+                return error(result.get('message', 'Unified AIGC animation generation failed'))
+
+        except Exception as e:
+            print(f"❌ 统一AIGC服务调用失败: {e}")
+            import traceback
+            traceback.print_exc()
+            return generate_unified_aigc_fallback(article_id, data)
+
+    except Exception as e:
+        print(f"❌ 统一AIGC动画生成异常: {e}")
+        import traceback
+        traceback.print_exc()
+        return error(f'Error generating unified AIGC animation: {str(e)}')
+
+
+def generate_unified_aigc_fallback(article_id, data):
+    """
+    统一AIGC动画生成回退方案
+    """
+    try:
+        print("🔄 使用统一AIGC动画生成回退方案")
+
+        # 获取文章
+        article = Article.query.get(article_id)
+        if not article:
+            return error('Article not found')
+
+        # 生成基础动画脚本
+        animation_script = {
+            'title': f'{article.title} - 统一AIGC动画',
+            'total_duration': 12,
+            'scenes': [
+                {
+                    'id': 1,
+                    'title': '开场',
+                    'description': f'展示{article.title}的美丽景色',
+                    'duration': 4,
+                    'camera_angle': '推进镜头',
+                    'style': data.get('animation_style', '温馨')
+                },
+                {
+                    'id': 2,
+                    'title': '主要内容',
+                    'description': '展现旅游过程中的精彩瞬间',
+                    'duration': 4,
+                    'camera_angle': '平移镜头',
+                    'style': data.get('animation_style', '温馨')
+                },
+                {
+                    'id': 3,
+                    'title': '结尾',
+                    'description': '总结旅游体验和感受',
+                    'duration': 4,
+                    'camera_angle': '拉远镜头',
+                    'style': data.get('animation_style', '温馨')
+                }
+            ],
+            'style': data.get('animation_style', '温馨'),
+            'keywords': ['旅游', '风景', '文化']
+        }
+
+        # 生成占位媒体
+        generated_media = {
+            'images': [
+                {
+                    'scene_id': 1,
+                    'scene_title': '开场',
+                    'url': 'https://source.unsplash.com/1024x768/?travel,landscape&random=1',
+                    'prompt': '展示美丽景色，温馨氛围，高质量摄影',
+                    'type': 'placeholder',
+                    'platform': 'demo'
+                },
+                {
+                    'scene_id': 2,
+                    'scene_title': '主要内容',
+                    'url': 'https://source.unsplash.com/1024x768/?travel,culture&random=2',
+                    'prompt': '展现精彩瞬间，温馨氛围，高质量摄影',
+                    'type': 'placeholder',
+                    'platform': 'demo'
+                },
+                {
+                    'scene_id': 3,
+                    'scene_title': '结尾',
+                    'url': 'https://source.unsplash.com/1024x768/?travel,sunset&random=3',
+                    'prompt': '总结体验感受，温馨氛围，高质量摄影',
+                    'type': 'placeholder',
+                    'platform': 'demo'
+                }
+            ],
+            'videos': [
+                {
+                    'scene_id': 1,
+                    'scene_title': '开场',
+                    'task_id': 'demo_task_1',
+                    'url': None,
+                    'status': 'processing',
+                    'prompt': '展示美丽景色，推进镜头，自然光',
+                    'type': 'demo',
+                    'platform': 'demo'
+                },
+                {
+                    'scene_id': 2,
+                    'scene_title': '主要内容',
+                    'task_id': 'demo_task_2',
+                    'url': None,
+                    'status': 'processing',
+                    'prompt': '展现精彩瞬间，平移镜头，自然光',
+                    'type': 'demo',
+                    'platform': 'demo'
+                }
+            ]
+        }
+
+        # 生成动画结果
+        animation = {
+            'id': f'unified_aigc_{article_id}',
+            'status': 'completed',
+            'main_video': {
+                'url': '/static/animations/sample_unified_aigc.mp4',
+                'status': 'completed',
+                'duration': 12,
+                'resolution': '1920x1080'
+            },
+            'preview_url': '/static/animations/sample_unified_aigc.mp4',
+            'background_music': data.get('background_music'),
+            'created_at': time.time()
+        }
+
+        return success({
+            'animation_script': animation_script,
+            'generated_media': generated_media,
+            'animation': animation,
+            'content_analysis': {
+                'title': article.title,
+                'keywords': ['旅游', '风景', '文化'],
+                'sentiment': '积极',
+                'themes': data.get('focus_elements', '').split(',') if data.get('focus_elements') else ['风景', '情感'],
+                'style': data.get('animation_style', '温馨')
+            },
+            'creation_info': {
+                'created_at': time.time(),
+                'article_id': article_id,
+                'options': data,
+                'ai_features': ['演示模式 - 豆包文生图', '演示模式 - 豆包文生视频', '演示模式 - 豆包图生视频'],
+                'note': 'Generated using fallback method due to AI service unavailability'
+            }
+        }, 'Unified AIGC animation generated successfully (fallback method)')
+
+    except Exception as e:
+        print(f"❌ 统一AIGC回退方案失败: {e}")
+        return error(f'Unified AIGC fallback generation failed: {str(e)}')
+
+
+@ai_bp.route('/check_video_status/<task_id>', methods=['GET'])
+def check_video_status(task_id):
+    """
+    检查视频生成状态
+    """
+    try:
+        print(f"🔍 检查视频状态，任务ID: {task_id}")
+
+        # 检查AI服务是否可用
+        if not AI_SERVICES_AVAILABLE or not UnifiedAIGCService:
+            print("⚠️ AI服务不可用")
+            return error('AI service not available')
+
+        try:
+            # 创建统一AIGC服务实例
+            aigc_service = UnifiedAIGCService()
+
+            # 检查视频状态
+            result = aigc_service.check_video_status(task_id)
+
+            if result.get('success'):
+                print(f"✅ 视频状态检查成功: {result.get('status')}")
+                return success({
+                    'task_id': task_id,
+                    'status': result.get('status'),
+                    'url': result.get('url'),
+                    'progress': result.get('progress', 0),
+                    'error': result.get('error')
+                }, 'Video status checked successfully')
+            else:
+                print(f"❌ 视频状态检查失败: {result.get('error')}")
+                return error(result.get('error', 'Failed to check video status'))
+
+        except Exception as e:
+            print(f"❌ 视频状态检查异常: {e}")
+            import traceback
+            traceback.print_exc()
+            return error(f'Error checking video status: {str(e)}')
+
+    except Exception as e:
+        print(f"❌ 视频状态检查请求异常: {e}")
+        import traceback
+        traceback.print_exc()
+        return error(f'Error processing video status request: {str(e)}')
+
 
 
