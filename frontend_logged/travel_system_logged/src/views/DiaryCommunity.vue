@@ -284,10 +284,10 @@
 </template>
 
 <script setup>
-import { ref, reactive, computed, onMounted } from 'vue'
+import { ref, reactive, computed, onMounted, watch } from 'vue'
 import { Plus, Search, Delete, InfoFilled, VideoCamera } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { useRouter } from 'vue-router'
+import { useRouter, useRoute } from 'vue-router'
 import { article as articleApi, location as locationApi } from '@/api/articles'
 import axios from 'axios'
 import DiaryCard from '@/components/DiaryCard.vue'
@@ -295,6 +295,7 @@ import defaultAvatar from '@/assets/belog.jpg'
 
 
 const router = useRouter()
+const route = useRoute()
 const uploadKey = ref(Date.now())
 // 搜索和筛选相关
 const searchQuery = ref('')
@@ -1179,7 +1180,8 @@ if (newDiary.images.length > 0) {
           commentsCount: 0,
           likes: 0,
           favorites: 0,
-          views: 1,
+          views: 0,  // 修复：初始浏览量应该为0，与后端数据库一致
+          popularity: 0,  // 添加popularity字段，与后端一致
           isLiked: false,
           isFavorited: false,
           userRating: 0,
@@ -1989,6 +1991,15 @@ const handleViewClick = async (diary) => {
     }
   }
 }
+
+// 监听路由变化，当从详情页返回时刷新数据
+watch(() => route.path, (newPath, oldPath) => {
+  // 如果从详情页返回到社区页面，刷新文章列表以获取最新的浏览量
+  if (newPath === '/diary' && oldPath && oldPath.includes('/diary/detail/')) {
+    console.log('从详情页返回，刷新文章列表以获取最新数据');
+    fetchArticles();
+  }
+}, { immediate: false })
 </script>
 
 <style scoped>
