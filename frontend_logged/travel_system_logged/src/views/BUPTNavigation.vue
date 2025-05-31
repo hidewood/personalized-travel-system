@@ -940,7 +940,8 @@ const calculateRoute = () => {
               strokeWeight: 6,
               strokeOpacity: 0.8,
               strokeStyle: 'solid',
-              lineJoin: 'round'
+              lineJoin: 'round',
+              showDir: true           // 显示方向箭头
             })
 
             mapInstance.value.add(polyline.value)
@@ -1641,7 +1642,8 @@ const drawPathOnMap = (vertices, path, pathDetails = []) => {
         strokeWeight: 6,
         strokeOpacity: 0.8,
         strokeStyle: 'solid',
-        lineJoin: 'round'
+        lineJoin: 'round',
+        showDir: true           // 显示方向箭头
       })
 
       mapInstance.value.add(polyline.value)

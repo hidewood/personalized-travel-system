@@ -1,6 +1,7 @@
 from flask import Blueprint, request, jsonify, current_app
 from services.path_planning_service import PathPlanningService
-from models.path_planning import Vertex, Edge
+from services.chaoyang_park_service import ChaoyangParkService
+from models.path_planning import Vertex, Edge, Vertex2, Edge2
 
 path_bp = Blueprint('path', __name__)
 
@@ -766,3 +767,311 @@ def get_vertices_by_ids():
         return jsonify({'error': str(e)}), 500
 
  
+# ===== 朝阳公园相关API (vertexes2) =====
+
+@path_bp.route('/chaoyang-park/vertices', methods=['GET'])
+def get_chaoyang_park_vertices():
+    """
+    获取朝阳公园所有地点
+    """
+    try:
+        print("开始查询朝阳公园地点数据...")
+        vertices = Vertex2.query.all()
+        print(f"查询到 {len(vertices)} 个地点")
+
+        result = []
+        for vertex in vertices:
+            try:
+                # 检查vertex是否为None
+                if vertex is None:
+                    print("发现None地点记录，跳过")
+                    continue
+
+                vertex_dict = vertex.to_dict()
+                result.append(vertex_dict)
+            except Exception as ve:
+                vertex_id = getattr(vertex, 'vertex_id', 'Unknown') if vertex else 'None'
+                print(f"转换地点数据失败: {vertex_id}, 错误: {str(ve)}")
+                continue
+
+        print(f"成功转换 {len(result)} 个地点数据")
+        return jsonify(result), 200
+    except Exception as e:
+        print(f"获取朝阳公园地点数据失败: {str(e)}")
+        import traceback
+        traceback.print_exc()
+        return jsonify({'error': str(e)}), 500
+
+@path_bp.route('/chaoyang-park/vertices/by-type', methods=['GET'])
+def get_chaoyang_park_vertices_by_type():
+    """
+    按类型获取朝阳公园地点
+
+    Query Parameters:
+        type: 地点类型 (可选)
+    """
+    try:
+        location_type = request.args.get('type')
+        print(f"按类型筛选朝阳公园地点: {location_type}")
+
+        query = Vertex2.query
+        if location_type:
+            query = query.filter(Vertex2.type == location_type)
+
+        vertices = query.all()
+        print(f"筛选到 {len(vertices)} 个地点")
+
+        result = []
+        for vertex in vertices:
+            try:
+                # 检查vertex是否为None
+                if vertex is None:
+                    print("发现None地点记录，跳过")
+                    continue
+
+                vertex_dict = vertex.to_dict()
+                result.append(vertex_dict)
+            except Exception as ve:
+                vertex_id = getattr(vertex, 'vertex_id', 'Unknown') if vertex else 'None'
+                print(f"转换地点数据失败: {vertex_id}, 错误: {str(ve)}")
+                continue
+
+        print(f"成功转换 {len(result)} 个地点数据")
+        return jsonify(result), 200
+    except Exception as e:
+        print(f"按类型获取朝阳公园地点失败: {str(e)}")
+        import traceback
+        traceback.print_exc()
+        return jsonify({'error': str(e)}), 500
+
+@path_bp.route('/chaoyang-park/types', methods=['GET'])
+def get_chaoyang_park_types():
+    """
+    获取朝阳公园所有地点类型
+    """
+    try:
+        print("开始查询朝阳公园地点类型...")
+        # 获取所有不同的地点类型
+        types = Vertex2.query.with_entities(Vertex2.type).distinct().all()
+        print(f"查询到 {len(types)} 个不同类型")
+
+        type_list = [t.type for t in types if t.type]  # 过滤掉空值
+        print(f"有效类型: {type_list}")
+
+        return jsonify({'types': sorted(type_list)}), 200
+    except Exception as e:
+        print(f"获取朝阳公园地点类型失败: {str(e)}")
+        import traceback
+        traceback.print_exc()
+        return jsonify({'error': str(e)}), 500
+
+@path_bp.route('/chaoyang-park/vertex/<int:vertex_id>', methods=['GET'])
+def get_chaoyang_park_vertex(vertex_id):
+    """
+    获取朝阳公园指定地点信息
+    """
+    try:
+        vertex = Vertex2.query.get(vertex_id)
+        if not vertex:
+            return jsonify({'error': f'Vertex with ID {vertex_id} not found'}), 404
+
+        return jsonify(vertex.to_dict()), 200
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+# 朝阳公园路径规划API
+@path_bp.route('/chaoyang-park/plan', methods=['POST'])
+def plan_chaoyang_park_path():
+    """
+    朝阳公园路径规划
+    支持三种策略：最短距离、最短时间、智能出行
+    支持三种出行方式：不限、步行、电瓶车
+    """
+    try:
+        data = request.get_json()
+        print(f"收到朝阳公园路径规划请求: {data}")
+
+        # 验证必需字段
+        if not data:
+            return jsonify({'error': '未提供数据'}), 400
+
+        if 'start_id' not in data:
+            return jsonify({'error': '缺少起点参数 start_id'}), 400
+
+        start_id = data.get('start_id')
+
+        # 检查是单目标还是多目标
+        dest_id = data.get('dest_id') or data.get('end_id')
+        dest_ids = data.get('dest_ids') or data.get('destinations', [])
+
+        # 确保 dest_ids 是列表
+        if dest_ids and not isinstance(dest_ids, list):
+            try:
+                dest_ids = [int(dest_ids)]
+            except (ValueError, TypeError):
+                return jsonify({'error': '目标点格式无效'}), 400
+
+        # 检查是否提供了目标点
+        if dest_id is None and not dest_ids:
+            return jsonify({'error': '缺少目标点参数'}), 400
+
+        # 获取策略 (0: 最短距离, 1: 最短时间, 3: 智能出行)
+        strategy = data.get('strategy', 0)
+
+        # 获取出行方式 ('driving': 不限, 'walking': 步行, 'riding': 电瓶车)
+        transport_mode = data.get('transport_mode', 'driving')
+
+        # 获取算法选择
+        algorithm = data.get('algorithm', 'auto')
+
+        print(f"路径规划参数: start_id={start_id}, dest_id={dest_id}, dest_ids={dest_ids}, strategy={strategy}, transport_mode={transport_mode}")
+
+        # 初始化朝阳公园服务
+        service = ChaoyangParkService()
+
+        # 规划路径
+        if dest_id is not None:
+            # 单目标路径规划
+            result = service.get_shortest_path(start_id, dest_id, strategy, transport_mode)
+        else:
+            # 多目标路径规划
+            result = service.get_multi_destination_path(start_id, dest_ids, strategy, transport_mode, algorithm)
+
+        # 添加顶点信息
+        if 'path' in result and 'error' not in result:
+            vertex_ids = result['path']
+            vertices = Vertex2.query.filter(Vertex2.vertex_id.in_(vertex_ids)).all()
+            result['vertexes'] = [vertex.to_dict() for vertex in vertices]
+
+        if 'error' in result:
+            return jsonify(result), 400
+
+        return jsonify(result), 200
+
+    except Exception as e:
+        print(f"朝阳公园路径规划错误: {str(e)}")
+        import traceback
+        traceback.print_exc()
+        return jsonify({'error': str(e)}), 500
+
+
+@path_bp.route('/chaoyang-park/plan-multi', methods=['POST'])
+def plan_chaoyang_park_multi_path():
+    """
+    朝阳公园多目标路径规划
+    """
+    try:
+        data = request.get_json()
+        print(f"收到朝阳公园多目标路径规划请求: {data}")
+
+        # 验证必需字段
+        if not data:
+            return jsonify({'error': '未提供数据'}), 400
+
+        start_id = data.get('start_id')
+        dest_ids = data.get('dest_ids') or data.get('destinations', [])
+
+        if start_id is None:
+            return jsonify({'error': '缺少起点参数 start_id'}), 400
+
+        if not dest_ids:
+            return jsonify({'error': '缺少目标点列表 dest_ids'}), 400
+
+        # 确保 dest_ids 是列表
+        if not isinstance(dest_ids, list):
+            return jsonify({'error': '目标点必须是列表格式'}), 400
+
+        # 获取参数
+        strategy = data.get('strategy', 0)
+        transport_mode = data.get('transport_mode', 'driving')
+        algorithm = data.get('algorithm', 'auto')
+
+        print(f"多目标路径规划参数: start_id={start_id}, dest_ids={dest_ids}, strategy={strategy}, transport_mode={transport_mode}")
+
+        # 初始化朝阳公园服务
+        service = ChaoyangParkService()
+
+        # 规划多目标路径
+        result = service.get_multi_destination_path(start_id, dest_ids, strategy, transport_mode, algorithm)
+
+        # 添加顶点信息
+        if 'path' in result and 'error' not in result:
+            vertex_ids = result['path']
+            vertices = Vertex2.query.filter(Vertex2.vertex_id.in_(vertex_ids)).all()
+            result['vertexes'] = [vertex.to_dict() for vertex in vertices]
+
+        if 'error' in result:
+            return jsonify(result), 400
+
+        return jsonify(result), 200
+
+    except Exception as e:
+        print(f"朝阳公园多目标路径规划错误: {str(e)}")
+        import traceback
+        traceback.print_exc()
+        return jsonify({'error': str(e)}), 500
+
+
+@path_bp.route('/chaoyang-park/scooter-line/<int:line_number>', methods=['GET'])
+def get_chaoyang_park_scooter_line(line_number):
+    """
+    获取朝阳公园电瓶车线路数据
+    """
+    try:
+        print(f"获取电瓶车{line_number}线数据...")
+
+        if line_number not in [1, 2]:
+            return jsonify({'error': '无效的线路号，只支持1或2'}), 400
+
+        # 获取指定线路的所有边
+        edges = Edge2.query.filter_by(is_car=line_number).all()
+        print(f"找到电瓶车{line_number}线边数: {len(edges)}")
+
+        if not edges:
+            return jsonify({'error': f'未找到电瓶车{line_number}线数据'}), 404
+
+        # 获取所有相关的顶点ID
+        vertex_ids = set()
+        for edge in edges:
+            vertex_ids.add(edge.src_id)
+            vertex_ids.add(edge.des_id)
+
+        # 获取顶点信息
+        vertices = Vertex2.query.filter(Vertex2.vertex_id.in_(vertex_ids)).all()
+        print(f"找到电瓶车{line_number}线站点数: {len(vertices)}")
+
+        # 构建返回数据
+        edge_data = []
+        for edge in edges:
+            edge_data.append({
+                'src_id': edge.src_id,
+                'des_id': edge.des_id,
+                'weight': edge.weight,
+                'crowding': edge.crowding if edge.crowding is not None else 1.0
+            })
+
+        station_data = []
+        for vertex in vertices:
+            station_data.append({
+                'vertex_id': vertex.vertex_id,
+                'label': vertex.label,
+                'x': vertex.x,
+                'y': vertex.y,
+                'type': vertex.type
+            })
+
+        result = {
+            'line_number': line_number,
+            'edges': edge_data,
+            'stations': station_data
+        }
+
+        print(f"电瓶车{line_number}线数据获取成功")
+        return jsonify(result), 200
+
+    except Exception as e:
+        print(f"获取电瓶车{line_number}线数据失败: {str(e)}")
+        import traceback
+        traceback.print_exc()
+        return jsonify({'error': str(e)}), 500
