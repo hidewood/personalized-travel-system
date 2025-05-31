@@ -1037,9 +1037,9 @@ INSERT INTO `edges2` (`id`, `src_id`, `des_id`, `weight`, `crowding`, `is_car`) 
 INSERT INTO `edges2` (`id`, `src_id`, `des_id`, `weight`, `crowding`, `is_car`) VALUES (107, 78, 79, 40, 1, 0);
 INSERT INTO `edges2` (`id`, `src_id`, `des_id`, `weight`, `crowding`, `is_car`) VALUES (108, 78, 101, 40, 1, 0);
 INSERT INTO `edges2` (`id`, `src_id`, `des_id`, `weight`, `crowding`, `is_car`) VALUES (109, 79, 80, 40, 1, 0);
-INSERT INTO `edges2` (`id`, `src_id`, `des_id`, `weight`, `crowding`, `is_car`) VALUES (110, 79, 81, 50, 1, 0);
+
 INSERT INTO `edges2` (`id`, `src_id`, `des_id`, `weight`, `crowding`, `is_car`) VALUES (111, 80, 82, 60, 1, 0);
-INSERT INTO `edges2` (`id`, `src_id`, `des_id`, `weight`, `crowding`, `is_car`) VALUES (112, 81, 126, 80, 1, 0);
+
 INSERT INTO `edges2` (`id`, `src_id`, `des_id`, `weight`, `crowding`, `is_car`) VALUES (113, 82, 83, 40, 1, 0);
 INSERT INTO `edges2` (`id`, `src_id`, `des_id`, `weight`, `crowding`, `is_car`) VALUES (114, 82, 102, 60, 1, 0);
 INSERT INTO `edges2` (`id`, `src_id`, `des_id`, `weight`, `crowding`, `is_car`) VALUES (115, 83, 84, 50, 1, 0);

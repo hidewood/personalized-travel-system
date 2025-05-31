@@ -66,6 +66,13 @@
                 <span class="author-name">{{ diary.username }}</span>
                 <span class="publish-date">{{ formatDate(diary.created_at) }}</span>
               </div>
+              <!-- 编辑按钮 - 只有作者本人可见 -->
+              <div v-if="isAuthor" class="author-actions">
+                <el-button type="primary" size="small" @click="enterEditMode" class="edit-button">
+                  <el-icon><Edit /></el-icon>
+                  编辑日记
+                </el-button>
+              </div>
             </div>
             <div class="diary-stats">
               <span class="stat-item">
@@ -88,9 +95,16 @@
               <div class="content-icon">
                 <el-icon><i class="el-icon-document"></i></el-icon>
               </div>
-              <h2 class="content-title">日记内容</h2>
+              <h2 class="content-title">{{ isEditMode ? '编辑日记' : '日记内容' }}</h2>
+              <!-- 编辑模式控制按钮 -->
+              <div v-if="isEditMode" class="edit-controls">
+                <el-button @click="cancelEdit" size="small">取消</el-button>
+                <el-button type="primary" @click="saveEdit" :loading="editLoading" size="small">保存</el-button>
+              </div>
             </div>
-            <div class="content-wrapper">
+
+            <!-- 查看模式 -->
+            <div v-if="!isEditMode" class="content-wrapper">
               <div class="content-card">
                 <div class="diary-date">
                   <div class="date-icon">
@@ -110,6 +124,56 @@
                     </el-tag>
                   </div>
                 </div>
+              </div>
+            </div>
+
+            <!-- 编辑模式 -->
+            <div v-else class="edit-wrapper">
+              <div class="edit-form">
+                <el-form :model="editForm" label-width="80px" class="diary-edit-form">
+                  <el-form-item label="标题">
+                    <el-input v-model="editForm.title" placeholder="请输入日记标题" maxlength="100" show-word-limit></el-input>
+                  </el-form-item>
+
+                  <el-form-item label="地点">
+                    <el-input v-model="editForm.location" placeholder="请输入旅行地点" maxlength="50"></el-input>
+                  </el-form-item>
+
+                  <el-form-item label="标签">
+                    <div class="tags-input">
+                      <el-tag
+                        v-for="(tag, index) in editForm.tags"
+                        :key="index"
+                        closable
+                        @close="removeTag(index)"
+                        class="edit-tag"
+                      >
+                        {{ tag }}
+                      </el-tag>
+                      <el-input
+                        v-if="inputVisible"
+                        ref="inputRef"
+                        v-model="inputValue"
+                        size="small"
+                        @keyup.enter="handleInputConfirm"
+                        @blur="handleInputConfirm"
+                        class="tag-input"
+                      />
+                      <el-button v-else size="small" @click="showInput" class="add-tag-btn">+ 添加标签</el-button>
+                    </div>
+                  </el-form-item>
+
+                  <el-form-item label="内容">
+                    <el-input
+                      v-model="editForm.content"
+                      type="textarea"
+                      :rows="15"
+                      placeholder="请输入日记内容，支持HTML格式"
+                      maxlength="5000"
+                      show-word-limit
+                    ></el-input>
+                  </el-form-item>
+                </el-form>
               </div>
             </div>
           </div>
@@ -452,7 +516,7 @@
 import { ref, onMounted, watch, onBeforeUnmount, computed } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { ElMessage } from 'element-plus';
-import { ArrowLeft, View, ChatDotRound, Collection, StarFilled, PictureFilled, Star, VideoCamera, Download, Share, Refresh, Loading, Warning } from '@element-plus/icons-vue';
+import { ArrowLeft, View, ChatDotRound, Collection, StarFilled, PictureFilled, Star, VideoCamera, Download, Share, Refresh, Loading, Warning, Edit } from '@element-plus/icons-vue';
 import axios from 'axios';
 import { getCurrentUser } from '@/api/auth';
 import { article as articleApi } from '@/api/articles';
@@ -495,6 +559,21 @@ const aigcDialogVisible = ref(false);
 const aigcVideoRef = ref(null);
 const videoLoading = ref(false);
 const videoError = ref(false);
+
+// 编辑模式相关状态
+const isEditMode = ref(false);
+const editForm = ref({
+  title: '',
+  content: '',
+  location: '',
+  tags: []
+});
+const editLoading = ref(false);
+
+// 标签编辑相关状态
+const inputVisible = ref(false);
+const inputValue = ref('');
+const inputRef = ref(null);
 
 // 轮播图状态
 const currentImageIndex = ref(0);
@@ -579,6 +658,11 @@ const formatRatingScore = (value) => {
   // 这样可以确保不会出现无限循环小数
   return parseFloat(numValue.toFixed(1)).toFixed(1);
 };
+
+// 计算属性：判断是否为作者
+const isAuthor = computed(() => {
+  return currentUser.value && diary.value && currentUser.value.user_id === diary.value.user_id;
+});
 
 // 计算属性：获取所有图片
 const allImages = computed(() => {
@@ -1897,6 +1981,121 @@ const regenerateAIGC = () => {
       articleId: diary.value.article_id
     }
   });
+};
+
+// 进入编辑模式
+const enterEditMode = () => {
+  // 初始化编辑表单数据
+  editForm.value = {
+    title: diary.value.title || '',
+    content: diary.value.content || '',
+    location: diary.value.location || '',
+    tags: [...(diary.value.tags || [])]
+  };
+  isEditMode.value = true;
+
+  ElMessage.info('已进入编辑模式');
+};
+
+// 取消编辑
+const cancelEdit = () => {
+  isEditMode.value = false;
+  // 重置表单数据
+  editForm.value = {
+    title: '',
+    content: '',
+    location: '',
+    tags: []
+  };
+
+  ElMessage.info('已取消编辑');
+};
+
+// 保存编辑
+const saveEdit = async () => {
+  try {
+    // 验证必填字段
+    if (!editForm.value.title.trim()) {
+      ElMessage.error('标题不能为空');
+      return;
+    }
+
+    if (!editForm.value.content.trim()) {
+      ElMessage.error('内容不能为空');
+      return;
+    }
+
+    if (!editForm.value.location.trim()) {
+      ElMessage.error('地点不能为空');
+      return;
+    }
+
+    editLoading.value = true;
+
+    // 准备更新数据
+    const updateData = {
+      user_id: currentUser.value.user_id,
+      title: editForm.value.title.trim(),
+      content: editForm.value.content.trim(),
+      location: editForm.value.location.trim(),
+      tags: editForm.value.tags
+    };
+
+    // 调用更新API
+    const response = await axios.put(`http://localhost:5000/api/articles/${diary.value.article_id}`, updateData);
+
+    if (response.data.code === 0) {
+      ElMessage.success('日记更新成功');
+
+      // 更新本地数据
+      diary.value.title = editForm.value.title;
+      diary.value.content = editForm.value.content;
+      diary.value.location = editForm.value.location;
+      diary.value.tags = [...editForm.value.tags];
+      diary.value.updated_at = new Date().toISOString();
+
+      // 退出编辑模式
+      isEditMode.value = false;
+
+      // 重新获取日记详情以确保数据同步
+      setTimeout(() => {
+        fetchDiaryDetail(false); // 不增加浏览量
+      }, 500);
+
+    } else {
+      ElMessage.error(response.data.message || '更新失败');
+    }
+
+  } catch (error) {
+    console.error('更新日记失败:', error);
+    ElMessage.error('更新失败，请稍后再试');
+  } finally {
+    editLoading.value = false;
+  }
+};
+
+// 标签相关函数
+const removeTag = (index) => {
+  editForm.value.tags.splice(index, 1);
+};
+
+const showInput = () => {
+  inputVisible.value = true;
+  // 下一个tick后聚焦输入框
+  setTimeout(() => {
+    if (inputRef.value) {
+      inputRef.value.focus();
+    }
+  }, 100);
+};
+
+const handleInputConfirm = () => {
+  const value = inputValue.value.trim();
+  if (value && !editForm.value.tags.includes(value)) {
+    editForm.value.tags.push(value);
+  }
+  inputVisible.value = false;
+  inputValue.value = '';
 };
 
 // 获取当前用户信息
@@ -3520,6 +3719,185 @@ onBeforeUnmount(() => {
 
   .aigc-actions .el-button {
     width: 200px;
+  }
+}
+
+/* 编辑模式样式 */
+.author-actions {
+  margin-left: auto;
+}
+
+.edit-button {
+  border-radius: 20px;
+  padding: 6px 16px;
+  font-size: 13px;
+  font-weight: 500;
+  background: linear-gradient(135deg, #409EFF, #67C23A);
+  border: none;
+  color: white;
+  box-shadow: 0 2px 8px rgba(64, 158, 255, 0.3);
+  transition: all 0.3s ease;
+}
+
+.edit-button:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(64, 158, 255, 0.4);
+  background: linear-gradient(135deg, #337ecc, #529b2e);
+}
+
+.content-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 20px;
+}
+
+.edit-controls {
+  display: flex;
+  gap: 10px;
+}
+
+.edit-wrapper {
+  background: #f8f9fa;
+  border-radius: 12px;
+  padding: 25px;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.1);
+}
+
+.diary-edit-form {
+  max-width: 100%;
+}
+
+.diary-edit-form .el-form-item {
+  margin-bottom: 25px;
+}
+
+.diary-edit-form .el-form-item__label {
+  font-weight: 600;
+  color: #303133;
+  font-size: 14px;
+}
+
+.diary-edit-form .el-input__wrapper {
+  border-radius: 8px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+  transition: all 0.3s ease;
+}
+
+.diary-edit-form .el-input__wrapper:hover {
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15);
+}
+
+.diary-edit-form .el-textarea__inner {
+  border-radius: 8px;
+  font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', monospace;
+  line-height: 1.6;
+  resize: vertical;
+  min-height: 300px;
+}
+
+.tags-input {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  min-height: 32px;
+  padding: 4px 0;
+}
+
+.edit-tag {
+  background: linear-gradient(135deg, #E1F5FE, #B3E5FC);
+  border: 1px solid #81D4FA;
+  color: #0277BD;
+  font-weight: 500;
+  border-radius: 16px;
+  padding: 4px 12px;
+  font-size: 12px;
+  transition: all 0.3s ease;
+}
+
+.edit-tag:hover {
+  background: linear-gradient(135deg, #B3E5FC, #81D4FA);
+  transform: translateY(-1px);
+  box-shadow: 0 2px 4px rgba(1, 119, 189, 0.2);
+}
+
+.tag-input {
+  width: 120px;
+  height: 24px;
+}
+
+.tag-input .el-input__wrapper {
+  height: 24px;
+  padding: 0 8px;
+}
+
+.tag-input .el-input__inner {
+  height: 22px;
+  line-height: 22px;
+  font-size: 12px;
+}
+
+.add-tag-btn {
+  height: 24px;
+  padding: 0 12px;
+  font-size: 12px;
+  border-radius: 12px;
+  border: 1px dashed #d9d9d9;
+  background: #fafafa;
+  color: #666;
+  transition: all 0.3s ease;
+}
+
+.add-tag-btn:hover {
+  border-color: #409EFF;
+  color: #409EFF;
+  background: #f0f9ff;
+}
+
+/* 编辑模式响应式设计 */
+@media (max-width: 768px) {
+  .author-info {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+  }
+
+  .author-actions {
+    margin-left: 0;
+    width: 100%;
+  }
+
+  .edit-button {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .content-header {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 15px;
+  }
+
+  .edit-controls {
+    width: 100%;
+    justify-content: flex-end;
+  }
+
+  .edit-wrapper {
+    padding: 20px 15px;
+    margin: 0 -15px;
+    border-radius: 0;
+  }
+
+  .diary-edit-form .el-form-item__label {
+    width: 100% !important;
+    text-align: left !important;
+    margin-bottom: 8px;
+  }
+
+  .diary-edit-form .el-form-item__content {
+    margin-left: 0 !important;
   }
 }
 </style>

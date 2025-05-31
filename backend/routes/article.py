@@ -423,6 +423,7 @@ def update_article(article_id):
         title = data.get('title')
         content = data.get('content')
         location = data.get('location')
+        tags = data.get('tags', [])  # 获取标签数组
 
         # 获取所有图片URL
         image_url = data.get('image_url')
@@ -467,6 +468,10 @@ def update_article(article_id):
         article.content = compressed_content
         article.huffman_codes = huffman_codes_json
         article.location = location
+
+        # 更新标签
+        import json
+        article.tags = json.dumps(tags) if tags else None
 
         # 更新图片URL
         if image_url:
