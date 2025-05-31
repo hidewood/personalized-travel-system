@@ -28,7 +28,7 @@
             <div class="tab-icon">🌳</div>
             <div class="tab-content">
               <div class="tab-title">北京朝阳公园导航</div>
-              <div class="tab-description">公园内路线规划与导航</div>
+              <div class="tab-description">景区内路线规划与导航</div>
             </div>
           </router-link>
         </div>

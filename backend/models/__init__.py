@@ -7,7 +7,7 @@ from .user import User
 from .location import Location
 from .location_browse_count import LocationBrowseCount
 from .article import Article, ArticleScore
-from .path_planning import Vertex, Edge
+from .path_planning import Vertex, Edge, Vertex2, Edge2
 from .location_favorite import LocationFavorite
 from .restaurant import Restaurant
 
@@ -20,6 +20,8 @@ __all__ = [
     'ArticleScore',
     'Vertex',
     'Edge',
+    'Vertex2',
+    'Edge2',
     'LocationFavorite',
     'Restaurant'
 ]

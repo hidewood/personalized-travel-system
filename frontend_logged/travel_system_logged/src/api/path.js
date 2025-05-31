@@ -78,3 +78,40 @@ export const getLocationSuggestions = async (query, limit = 10) => {
     }
   })
 }
+
+// ===== 朝阳公园相关API =====
+
+/**
+ * 获取朝阳公园所有地点
+ * @returns {Promise} 包含地点数据的Promise
+ */
+export const getChaoyangParkVertices = async () => {
+  return axios.get('/api/path/chaoyang-park/vertices')
+}
+
+/**
+ * 按类型获取朝阳公园地点
+ * @param {string} [type] - 地点类型
+ * @returns {Promise} 包含地点数据的Promise
+ */
+export const getChaoyangParkVerticesByType = async (type = null) => {
+  const params = type ? { type } : {}
+  return axios.get('/api/path/chaoyang-park/vertices/by-type', { params })
+}
+
+/**
+ * 获取朝阳公园所有地点类型
+ * @returns {Promise} 包含类型数据的Promise
+ */
+export const getChaoyangParkTypes = async () => {
+  return axios.get('/api/path/chaoyang-park/types')
+}
+
+/**
+ * 获取朝阳公园指定地点信息
+ * @param {number} vertexId - 地点ID
+ * @returns {Promise} 包含地点详情的Promise
+ */
+export const getChaoyangParkVertex = async (vertexId) => {
+  return axios.get(`/api/path/chaoyang-park/vertex/${vertexId}`)
+}

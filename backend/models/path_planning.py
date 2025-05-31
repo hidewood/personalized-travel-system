@@ -117,3 +117,55 @@ class Edge(db.Model):
             'crowding': self.crowding,
             'is_rideable': self.is_rideable
         }
+
+class Vertex2(db.Model):
+    """
+    Vertex2 model - represents a node in the Chaoyang Park graph
+    """
+    __tablename__ = 'vertexes2'
+    __table_args__ = {'extend_existing': True}
+
+    vertex_id = db.Column(db.Integer, primary_key=True)
+    label = db.Column(db.String(255), nullable=True)
+    x = db.Column(db.Integer, nullable=False)
+    y = db.Column(db.Integer, nullable=False)
+    type = db.Column(db.String(255), nullable=True)
+
+    def to_dict(self):
+        """Convert vertex to dictionary"""
+        return {
+            'vertex_id': self.vertex_id,
+            'label': self.label,
+            'x': self.x,
+            'y': self.y,
+            'type': self.type
+        }
+
+class Edge2(db.Model):
+    """
+    Edge2 model - represents a connection between two vertices in Chaoyang Park
+    """
+    __tablename__ = 'edges2'
+    __table_args__ = {'extend_existing': True}
+
+    id = db.Column(db.Integer, primary_key=True)
+    src_id = db.Column(db.Integer, db.ForeignKey('vertexes2.vertex_id'), nullable=False)
+    des_id = db.Column(db.Integer, db.ForeignKey('vertexes2.vertex_id'), nullable=False)
+    weight = db.Column(db.Integer, nullable=False)
+    crowding = db.Column(db.Float, default=1.0, nullable=True)
+    is_car = db.Column(db.Integer, default=0, nullable=True)
+
+    # Define relationships
+    source = db.relationship('Vertex2', foreign_keys=[src_id], backref='outgoing_edges2')
+    destination = db.relationship('Vertex2', foreign_keys=[des_id], backref='incoming_edges2')
+
+    def to_dict(self):
+        """Convert edge to dictionary"""
+        return {
+            'id': self.id,
+            'src_id': self.src_id,
+            'des_id': self.des_id,
+            'weight': self.weight,
+            'crowding': self.crowding,
+            'is_car': self.is_car
+        }
