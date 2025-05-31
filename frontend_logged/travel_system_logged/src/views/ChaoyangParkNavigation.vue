@@ -1163,7 +1163,8 @@ const drawScooterLine = (lineNumber, data) => {
         strokeColor: lineColor,
         strokeWeight: 4,
         strokeOpacity: 0.8,
-        zIndex: 100
+        zIndex: 100,
+        showDir: true           // 显示方向箭头
       })
 
       mapInstance.value.add(polyline)
