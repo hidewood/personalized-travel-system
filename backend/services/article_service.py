@@ -100,12 +100,15 @@ class ArticleService:
             codes: Huffman codes
 
         Returns:
-            Compressed binary data
+            Compressed binary data with padding info
         """
         # Convert text to binary string using Huffman codes
         binary_string = ''
         for char in text:
             binary_string += codes[char]
+
+        # Store original length for decompression
+        original_length = len(binary_string)
 
         # Pad binary string to make its length a multiple of 8
         padding = 8 - (len(binary_string) % 8) if len(binary_string) % 8 != 0 else 0
@@ -113,6 +116,11 @@ class ArticleService:
 
         # Convert binary string to bytes
         result = bytearray()
+
+        # First 4 bytes store the original length
+        result.extend(original_length.to_bytes(4, byteorder='big'))
+
+        # Then store the compressed data
         for i in range(0, len(binary_string), 8):
             byte = binary_string[i:i+8]
             result.append(int(byte, 2))
@@ -124,32 +132,75 @@ class ArticleService:
         Decompress binary data using Huffman codes
 
         Args:
-            compressed_data: Compressed binary data
+            compressed_data: Compressed binary data with length info
             codes: Huffman codes
 
         Returns:
             Decompressed text
         """
-        # Reverse the codes dictionary
-        reverse_codes = {code: char for char, code in codes.items()}
+        try:
+            # Check if data has length info (new format)
+            if len(compressed_data) >= 4:
+                # Extract original length from first 4 bytes
+                original_length = int.from_bytes(compressed_data[:4], byteorder='big')
+                actual_data = compressed_data[4:]
 
-        # Convert bytes to binary string
-        binary_string = ''
-        for byte in compressed_data:
-            binary_string += format(byte, '08b')
+                # Reverse the codes dictionary
+                reverse_codes = {code: char for char, code in codes.items()}
 
-        # Decode binary string using reverse codes
-        result = ''
-        code = ''
-        for bit in binary_string:
-            code += bit
-            if code in reverse_codes:
-                result += reverse_codes[code]
+                # Convert bytes to binary string
+                binary_string = ''
+                for byte in actual_data:
+                    binary_string += format(byte, '08b')
+
+                # Only use the original length of bits (remove padding)
+                binary_string = binary_string[:original_length]
+
+                # Decode binary string using reverse codes
+                result = ''
                 code = ''
+                for bit in binary_string:
+                    code += bit
+                    if code in reverse_codes:
+                        result += reverse_codes[code]
+                        code = ''
 
-        return result
+                return result
+            else:
+                # Fallback for old format (without length info)
+                reverse_codes = {code: char for char, code in codes.items()}
 
-    def add_article(self, user_id: int, title: str, content: str, location: str, tags: list = None) -> int:
+                # Convert bytes to binary string
+                binary_string = ''
+                for byte in compressed_data:
+                    binary_string += format(byte, '08b')
+
+                # Decode binary string using reverse codes
+                result = ''
+                code = ''
+                for bit in binary_string:
+                    code += bit
+                    if code in reverse_codes:
+                        result += reverse_codes[code]
+                        code = ''
+
+                return result
+
+        except Exception as e:
+            print(f"Error in decompress_text: {e}")
+            # If decompression fails, try to decode as UTF-8
+            try:
+                if isinstance(compressed_data, bytes):
+                    return compressed_data.decode('utf-8', errors='ignore')
+                else:
+                    return str(compressed_data)
+            except:
+                return "解压缩失败"
+
+    def add_article(self, user_id: int, title: str, content: str, location: str, tags: list = None,
+                   image_url: str = None, image_url_2: str = None, image_url_3: str = None,
+                   image_url_4: str = None, image_url_5: str = None, image_url_6: str = None,
+                   video_url: str = None, video_url_2: str = None, video_url_3: str = None) -> int:
         """
         Add a new article
 
@@ -187,7 +238,18 @@ class ArticleService:
                 location=location,
                 tags=tags_json,
                 popularity=0,  # 初始浏览量为0
-                evaluation=0
+                evaluation=0,
+                # 设置图片URL
+                image_url=image_url,
+                image_url_2=image_url_2,
+                image_url_3=image_url_3,
+                image_url_4=image_url_4,
+                image_url_5=image_url_5,
+                image_url_6=image_url_6,
+                # 设置视频URL
+                video_url=video_url,
+                video_url_2=video_url_2,
+                video_url_3=video_url_3
             )
 
             db.session.add(article)
@@ -199,7 +261,7 @@ class ArticleService:
             print(f"Error adding article: {e}")
             return None
 
-    def get_article(self, article_id: int, increment_popularity: bool = False) -> Dict[str, Any]:
+    def get_article(self, article_id: int, increment_popularity: bool = True) -> Dict[str, Any]:
         """
         Get article by ID
 
@@ -267,6 +329,10 @@ class ArticleService:
                 'evaluation': article.evaluation,
                 **image_urls,
                 **video_urls,
+                # AIGC动画相关字段
+                'aigc_animation_url': article.aigc_animation_url,
+                'aigc_animation_created_at': article.aigc_animation_created_at.isoformat() if article.aigc_animation_created_at else None,
+                'has_aigc_animation': bool(article.aigc_animation_url),  # 便于前端判断
                 'created_at': article.created_at.isoformat() if article.created_at else None,
                 'updated_at': article.updated_at.isoformat() if article.updated_at else None,
                 'likes_count': likes_count,

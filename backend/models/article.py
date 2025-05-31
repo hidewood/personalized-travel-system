@@ -36,6 +36,9 @@ class Article(db.Model):
     # 新增多视频支持
     video_url_2 = db.Column(db.String(255), nullable=True)  # 视频URL 2
     video_url_3 = db.Column(db.String(255), nullable=True)  # 视频URL 3
+    # AIGC动画相关字段
+    aigc_animation_url = db.Column(db.String(500), nullable=True)  # AIGC生成的动画视频URL
+    aigc_animation_created_at = db.Column(db.DateTime, nullable=True)  # AIGC动画生成时间
     created_at = db.Column(db.DateTime, default=get_utc_now)
     updated_at = db.Column(db.DateTime, default=get_utc_now, onupdate=get_utc_now)
 
@@ -62,6 +65,10 @@ class Article(db.Model):
             # 新增多视频支持
             'video_url_2': self.video_url_2,
             'video_url_3': self.video_url_3,
+            # AIGC动画相关字段
+            'aigc_animation_url': self.aigc_animation_url,
+            'aigc_animation_created_at': format_time_for_api(ensure_timezone(self.aigc_animation_created_at)) if self.aigc_animation_created_at else None,
+            'has_aigc_animation': bool(self.aigc_animation_url),  # 便于前端判断
             'created_at': format_time_for_api(ensure_timezone(self.created_at)),
             'updated_at': format_time_for_api(ensure_timezone(self.updated_at))
         }

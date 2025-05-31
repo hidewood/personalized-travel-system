@@ -482,8 +482,33 @@ def get_restaurant_suggestions():
         # 获取所有餐馆
         restaurants = Restaurant.query.all()
 
-        # 使用模糊查询找到匹配的餐馆
-        matched_restaurants = RestaurantFinder.fuzzy_search(restaurants, keyword)
+        # 使用新的高效查找算法
+        matched_restaurants = []
+
+        # 1. 精确匹配 (哈希查找)
+        exact_matches = RestaurantFinder.hash_based_exact_match(restaurants, 'name', keyword)
+        matched_restaurants.extend(exact_matches)
+
+        # 2. KMP字符串匹配
+        kmp_matches = []
+        for restaurant in restaurants:
+            if RestaurantFinder.kmp_search(restaurant.name, keyword):
+                kmp_matches.append(restaurant)
+        matched_restaurants.extend(kmp_matches)
+
+        # 3. 传统模糊查询作为补充
+        fuzzy_matches = RestaurantFinder.fuzzy_search(restaurants, keyword)
+        matched_restaurants.extend(fuzzy_matches)
+
+        # 去重
+        seen_ids = set()
+        unique_matches = []
+        for restaurant in matched_restaurants:
+            if restaurant.id not in seen_ids:
+                unique_matches.append(restaurant)
+                seen_ids.add(restaurant.id)
+
+        matched_restaurants = unique_matches
 
         # 提取餐馆名称和ID
         suggestions = []

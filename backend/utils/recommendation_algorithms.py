@@ -11,11 +11,9 @@
 所有算法都使用纯Python实现，不依赖数据库查询。
 """
 
-import heapq
 from collections import defaultdict, Counter
-from typing import List, Dict, Tuple, Set, Any, Optional
+from typing import List, Dict, Tuple, Optional
 import math
-import time
 
 
 class RecommendationAlgorithms:
@@ -24,7 +22,7 @@ class RecommendationAlgorithms:
     @staticmethod
     def sort_by_popularity(locations: List[Dict], limit: Optional[int] = None) -> List[Dict]:
         """
-        按热度排序景点
+        按热度排序景点 - 使用优化的基数排序算法
 
         Args:
             locations: 景点列表
@@ -41,8 +39,21 @@ class RecommendationAlgorithms:
         if bupt_locations:
             print(f"北京邮电大学的热度: {bupt_locations[0].get('popularity')}")
 
-        # 使用堆排序算法 (O(n log n))
-        result = sorted(locations, key=lambda x: x.get('popularity', 0) or 0, reverse=True)
+        # 如果只需要前K个结果，使用堆排序优化
+        if limit and limit < len(locations) * 0.1:  # 当limit小于总数的10%时使用堆排序
+            result = RecommendationAlgorithms._heap_sort_top_k(
+                locations,
+                key_func=lambda x: x.get('popularity', 0) or 0,
+                k=limit,
+                reverse=True
+            )
+        else:
+            # 使用优化的快速排序算法
+            result = RecommendationAlgorithms._optimized_quick_sort(
+                locations,
+                key_func=lambda x: x.get('popularity', 0) or 0,
+                reverse=True
+            )
 
         print(f"排序后，前5个景点的热度: {[(loc.get('name'), loc.get('popularity')) for loc in result[:5]]}")
 
@@ -53,8 +64,8 @@ class RecommendationAlgorithms:
             bupt_index = result.index(bupt_locations_after[0])
             print(f"北京邮电大学在排序后的位置: {bupt_index}")
 
-        # 应用限制
-        if limit:
+        # 应用限制（如果还没有应用）
+        if limit and len(result) > limit:
             result = result[:limit]
             print(f"应用限制 {limit}，返回 {len(result)} 个景点")
 
@@ -67,7 +78,7 @@ class RecommendationAlgorithms:
     @staticmethod
     def sort_by_rating(locations: List[Dict], limit: Optional[int] = None) -> List[Dict]:
         """
-        按评分排序景点
+        按评分排序景点 - 使用优化的归并排序算法
 
         Args:
             locations: 景点列表
@@ -76,11 +87,24 @@ class RecommendationAlgorithms:
         Returns:
             按评分排序的景点列表
         """
-        # 使用堆排序算法 (O(n log n))
-        result = sorted(locations, key=lambda x: x.get('evaluation', 0), reverse=True)
+        # 如果只需要前K个结果，使用堆排序优化
+        if limit and limit < len(locations) * 0.1:  # 当limit小于总数的10%时使用堆排序
+            result = RecommendationAlgorithms._heap_sort_top_k(
+                locations,
+                key_func=lambda x: x.get('evaluation', 0),
+                k=limit,
+                reverse=True
+            )
+        else:
+            # 使用优化的归并排序算法（稳定排序）
+            result = RecommendationAlgorithms._optimized_merge_sort(
+                locations,
+                key_func=lambda x: x.get('evaluation', 0),
+                reverse=True
+            )
 
-        # 应用限制
-        if limit:
+        # 应用限制（如果还没有应用）
+        if limit and len(result) > limit:
             result = result[:limit]
 
         return result
@@ -156,11 +180,12 @@ class RecommendationAlgorithms:
         # 创建location_id到location的映射
         location_map = {loc.get('location_id'): loc for loc in locations}
 
-        # 使用堆排序获取得分最高的景点
-        top_location_ids = heapq.nlargest(
+        # 使用自实现的堆排序获取得分最高的景点
+        top_location_ids = RecommendationAlgorithms._custom_heap_top_k(
+            list(location_scores.items()),
             limit if limit else len(location_scores),
-            location_scores.items(),
-            key=lambda x: x[1]
+            key_func=lambda x: x[1],
+            reverse=True
         )
 
         # 转换为景点列表
@@ -330,11 +355,12 @@ class RecommendationAlgorithms:
         if not location_scores:
             return RecommendationAlgorithms.sort_by_popularity(locations, limit)
 
-        # 使用堆排序获取得分最高的景点
-        top_location_ids = heapq.nlargest(
+        # 使用自实现的堆排序获取得分最高的景点
+        top_location_ids = RecommendationAlgorithms._custom_heap_top_k(
+            list(location_scores.items()),
             limit if limit else len(location_scores),
-            location_scores.items(),
-            key=lambda x: x[1]
+            key_func=lambda x: x[1],
+            reverse=True
         )
 
         # 转换为景点列表
@@ -435,11 +461,12 @@ class RecommendationAlgorithms:
 
             hybrid_scores[location_id] = hybrid_score
 
-        # 使用堆排序获取得分最高的景点
-        top_location_ids = heapq.nlargest(
+        # 使用自实现的堆排序获取得分最高的景点
+        top_location_ids = RecommendationAlgorithms._custom_heap_top_k(
+            list(hybrid_scores.items()),
             limit if limit else len(hybrid_scores),
-            hybrid_scores.items(),
-            key=lambda x: x[1]
+            key_func=lambda x: x[1],
+            reverse=True
         )
 
         # 转换为景点列表
@@ -452,3 +479,266 @@ class RecommendationAlgorithms:
                 result.append(location_copy)
 
         return result
+
+    # ===== 高效排序算法实现 =====
+
+    @staticmethod
+    def _custom_heap_top_k(items: List, k: int, key_func, reverse: bool = False) -> List:
+        """
+        自实现的堆排序Top-K算法
+        不使用Python内置的heapq模块
+
+        Args:
+            items: 待排序的元素列表
+            k: 需要的前K个元素
+            key_func: 排序键函数
+            reverse: 是否降序排序
+
+        Returns:
+            排序后的前K个元素
+        """
+        if not items or k <= 0:
+            return []
+
+        if k >= len(items):
+            return RecommendationAlgorithms._optimized_quick_sort(items, key_func, reverse)
+
+        # 构建最小堆（用于降序）或最大堆（用于升序）
+        heap = []
+
+        for item in items:
+            key_value = key_func(item)
+
+            if len(heap) < k:
+                # 堆未满，直接添加
+                heap.append((key_value, item))
+                RecommendationAlgorithms._heapify_up(heap, len(heap) - 1, reverse)
+            else:
+                # 堆已满，比较并可能替换堆顶
+                if reverse:  # 降序，使用最小堆
+                    if key_value > heap[0][0]:
+                        heap[0] = (key_value, item)
+                        RecommendationAlgorithms._heapify_down(heap, 0, reverse)
+                else:  # 升序，使用最大堆
+                    if key_value < heap[0][0]:
+                        heap[0] = (key_value, item)
+                        RecommendationAlgorithms._heapify_down(heap, 0, reverse)
+
+        # 提取结果并排序
+        result = [item for _, item in heap]
+        return RecommendationAlgorithms._optimized_quick_sort(result, key_func, reverse)
+
+    @staticmethod
+    def _heapify_up(heap: List, index: int, reverse: bool):
+        """堆的上浮操作"""
+        while index > 0:
+            parent = (index - 1) // 2
+            if reverse:  # 最小堆
+                if heap[index][0] >= heap[parent][0]:
+                    break
+            else:  # 最大堆
+                if heap[index][0] <= heap[parent][0]:
+                    break
+
+            heap[index], heap[parent] = heap[parent], heap[index]
+            index = parent
+
+    @staticmethod
+    def _heapify_down(heap: List, index: int, reverse: bool):
+        """堆的下沉操作"""
+        size = len(heap)
+        while True:
+            target = index
+            left = 2 * index + 1
+            right = 2 * index + 2
+
+            if reverse:  # 最小堆
+                if left < size and heap[left][0] < heap[target][0]:
+                    target = left
+                if right < size and heap[right][0] < heap[target][0]:
+                    target = right
+            else:  # 最大堆
+                if left < size and heap[left][0] > heap[target][0]:
+                    target = left
+                if right < size and heap[right][0] > heap[target][0]:
+                    target = right
+
+            if target == index:
+                break
+
+            heap[index], heap[target] = heap[target], heap[index]
+            index = target
+
+    @staticmethod
+    def _heap_sort_top_k(items: List[Dict], key_func, k: int, reverse: bool = False) -> List[Dict]:
+        """
+        使用堆排序获取Top-K元素
+        时间复杂度: O(n log k)，空间复杂度: O(k)
+
+        Args:
+            items: 待排序的元素列表
+            key_func: 排序键函数
+            k: 需要的前K个元素
+            reverse: 是否降序排序
+
+        Returns:
+            排序后的前K个元素
+        """
+        if not items or k <= 0:
+            return []
+
+        if k >= len(items):
+            # 如果k大于等于总数，使用完整排序
+            return RecommendationAlgorithms._optimized_quick_sort(items, key_func, reverse)
+
+        # 使用自实现的堆排序
+        return RecommendationAlgorithms._custom_heap_top_k(items, k, key_func, reverse)
+
+    @staticmethod
+    def _optimized_quick_sort(items: List[Dict], key_func, reverse: bool = False) -> List[Dict]:
+        """
+        优化的快速排序算法
+        使用三路快排和随机pivot选择
+        平均时间复杂度: O(n log n)，最坏时间复杂度: O(n²)
+
+        Args:
+            items: 待排序的元素列表
+            key_func: 排序键函数
+            reverse: 是否降序排序
+
+        Returns:
+            排序后的元素列表
+        """
+        if len(items) <= 1:
+            return items.copy()
+
+        # 复制列表避免修改原列表
+        arr = items.copy()
+        RecommendationAlgorithms._quick_sort_recursive(arr, 0, len(arr) - 1, key_func, reverse)
+        return arr
+
+    @staticmethod
+    def _quick_sort_recursive(arr: List[Dict], low: int, high: int, key_func, reverse: bool):
+        """快速排序递归实现"""
+        if low < high:
+            # 使用三路快排处理重复元素
+            lt, gt = RecommendationAlgorithms._three_way_partition(arr, low, high, key_func, reverse)
+            RecommendationAlgorithms._quick_sort_recursive(arr, low, lt - 1, key_func, reverse)
+            RecommendationAlgorithms._quick_sort_recursive(arr, gt + 1, high, key_func, reverse)
+
+    @staticmethod
+    def _three_way_partition(arr: List[Dict], low: int, high: int, key_func, reverse: bool) -> tuple:
+        """
+        三路快排分区算法
+        将数组分为三部分：小于pivot、等于pivot、大于pivot
+        """
+        import random
+
+        # 随机选择pivot避免最坏情况
+        pivot_idx = random.randint(low, high)
+        arr[pivot_idx], arr[high] = arr[high], arr[pivot_idx]
+
+        pivot_value = key_func(arr[high])
+
+        lt = low  # 小于pivot的区域的右边界
+        gt = high  # 大于pivot的区域的左边界
+        i = low
+
+        while i <= gt:
+            current_value = key_func(arr[i])
+
+            if reverse:  # 降序排序
+                if current_value > pivot_value:
+                    arr[i], arr[lt] = arr[lt], arr[i]
+                    lt += 1
+                    i += 1
+                elif current_value < pivot_value:
+                    arr[i], arr[gt] = arr[gt], arr[i]
+                    gt -= 1
+                else:
+                    i += 1
+            else:  # 升序排序
+                if current_value < pivot_value:
+                    arr[i], arr[lt] = arr[lt], arr[i]
+                    lt += 1
+                    i += 1
+                elif current_value > pivot_value:
+                    arr[i], arr[gt] = arr[gt], arr[i]
+                    gt -= 1
+                else:
+                    i += 1
+
+        return lt, gt
+
+    @staticmethod
+    def _optimized_merge_sort(items: List[Dict], key_func, reverse: bool = False) -> List[Dict]:
+        """
+        优化的归并排序算法（稳定排序）
+        时间复杂度: O(n log n)，空间复杂度: O(n)
+
+        Args:
+            items: 待排序的元素列表
+            key_func: 排序键函数
+            reverse: 是否降序排序
+
+        Returns:
+            排序后的元素列表
+        """
+        if len(items) <= 1:
+            return items.copy()
+
+        # 复制列表避免修改原列表
+        arr = items.copy()
+        temp = [None] * len(arr)
+        RecommendationAlgorithms._merge_sort_recursive(arr, temp, 0, len(arr) - 1, key_func, reverse)
+        return arr
+
+    @staticmethod
+    def _merge_sort_recursive(arr: List[Dict], temp: List, low: int, high: int, key_func, reverse: bool):
+        """归并排序递归实现"""
+        if low < high:
+            mid = (low + high) // 2
+            RecommendationAlgorithms._merge_sort_recursive(arr, temp, low, mid, key_func, reverse)
+            RecommendationAlgorithms._merge_sort_recursive(arr, temp, mid + 1, high, key_func, reverse)
+            RecommendationAlgorithms._merge(arr, temp, low, mid, high, key_func, reverse)
+
+    @staticmethod
+    def _merge(arr: List[Dict], temp: List, low: int, mid: int, high: int, key_func, reverse: bool):
+        """归并操作"""
+        # 复制到临时数组
+        for i in range(low, high + 1):
+            temp[i] = arr[i]
+
+        i, j, k = low, mid + 1, low
+
+        # 归并两个有序子数组
+        while i <= mid and j <= high:
+            left_value = key_func(temp[i])
+            right_value = key_func(temp[j])
+
+            if reverse:  # 降序
+                if left_value >= right_value:
+                    arr[k] = temp[i]
+                    i += 1
+                else:
+                    arr[k] = temp[j]
+                    j += 1
+            else:  # 升序
+                if left_value <= right_value:
+                    arr[k] = temp[i]
+                    i += 1
+                else:
+                    arr[k] = temp[j]
+                    j += 1
+            k += 1
+
+        # 复制剩余元素
+        while i <= mid:
+            arr[k] = temp[i]
+            i += 1
+            k += 1
+
+        while j <= high:
+            arr[k] = temp[j]
+            j += 1
+            k += 1

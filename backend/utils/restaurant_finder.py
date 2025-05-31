@@ -15,9 +15,35 @@ class RestaurantFinder:
     """餐馆查找工具类"""
 
     @staticmethod
+    def hash_based_exact_match(restaurants: List[Restaurant], field: str, value: Any) -> List[Restaurant]:
+        """
+        基于哈希表的精准查找餐馆（更高效的查找算法）
+        时间复杂度: O(1)平均，O(n)最坏
+
+        Args:
+            restaurants: 餐馆列表
+            field: 查找字段，例如 'name', 'cuisine_type'
+            value: 查找值
+
+        Returns:
+            匹配的餐馆列表
+        """
+        # 构建哈希表
+        hash_map = {}
+        for restaurant in restaurants:
+            if hasattr(restaurant, field):
+                field_value = getattr(restaurant, field)
+                if field_value not in hash_map:
+                    hash_map[field_value] = []
+                hash_map[field_value].append(restaurant)
+
+        # O(1)查找
+        return hash_map.get(value, [])
+
+    @staticmethod
     def exact_match(restaurants: List[Restaurant], field: str, value: Any) -> List[Restaurant]:
         """
-        精准查找餐馆
+        精准查找餐馆（保留原方法作为备用）
 
         Args:
             restaurants: 餐馆列表
@@ -284,5 +310,151 @@ class RestaurantFinder:
                 continue
 
             result.append(restaurant)
+
+        return result
+
+    # ===== 高效查找算法实现 =====
+
+    @staticmethod
+    def kmp_search(text: str, pattern: str) -> bool:
+        """
+        使用KMP算法进行字符串匹配（比Boyer-Moore更稳定）
+        时间复杂度: O(n + m)，空间复杂度: O(m)
+
+        Args:
+            text: 待搜索的文本
+            pattern: 搜索模式
+
+        Returns:
+            是否匹配成功
+        """
+        if not pattern:
+            return True
+        if not text:
+            return False
+
+        # 转换为小写进行不区分大小写的匹配
+        text = text.lower()
+        pattern = pattern.lower()
+
+        # 构建部分匹配表（失效函数）
+        lps = RestaurantFinder._compute_lps(pattern)
+
+        i = j = 0  # i是text的索引，j是pattern的索引
+
+        while i < len(text):
+            if pattern[j] == text[i]:
+                i += 1
+                j += 1
+
+            if j == len(pattern):
+                return True  # 找到匹配
+            elif i < len(text) and pattern[j] != text[i]:
+                if j != 0:
+                    j = lps[j - 1]
+                else:
+                    i += 1
+
+        return False
+
+    @staticmethod
+    def _compute_lps(pattern: str) -> List[int]:
+        """
+        计算KMP算法的部分匹配表（LPS数组）
+
+        Args:
+            pattern: 模式字符串
+
+        Returns:
+            LPS数组
+        """
+        m = len(pattern)
+        lps = [0] * m
+        length = 0  # 最长相等前后缀的长度
+        i = 1
+
+        while i < m:
+            if pattern[i] == pattern[length]:
+                length += 1
+                lps[i] = length
+                i += 1
+            else:
+                if length != 0:
+                    length = lps[length - 1]
+                else:
+                    lps[i] = 0
+                    i += 1
+
+        return lps
+
+    @staticmethod
+    def multi_field_hash_search(restaurants: List[Restaurant], search_criteria: dict) -> List[Restaurant]:
+        """
+        多字段哈希查找（支持多个条件同时查找）
+
+        Args:
+            restaurants: 餐馆列表
+            search_criteria: 查找条件字典，例如 {'cuisine_type': '川菜', 'price_range': '中等'}
+
+        Returns:
+            匹配所有条件的餐馆列表
+        """
+        if not search_criteria:
+            return restaurants
+
+        # 构建多字段索引
+        indices = {}
+        for field in search_criteria.keys():
+            indices[field] = {}
+            for restaurant in restaurants:
+                if hasattr(restaurant, field):
+                    value = getattr(restaurant, field)
+                    if value not in indices[field]:
+                        indices[field][value] = set()
+                    indices[field][value].add(restaurant)
+
+        # 找到满足所有条件的餐馆
+        result_sets = []
+        for field, value in search_criteria.items():
+            if field in indices and value in indices[field]:
+                result_sets.append(indices[field][value])
+            else:
+                return []  # 如果任何条件都没有匹配，返回空列表
+
+        # 计算交集
+        if result_sets:
+            result = result_sets[0]
+            for s in result_sets[1:]:
+                result = result.intersection(s)
+            return list(result)
+
+        return []
+
+    @staticmethod
+    def spatial_hash_search(restaurants: List[Restaurant], center_x: float, center_y: float,
+                           radius: float) -> List[Restaurant]:
+        """
+        基于空间哈希的地理位置查找
+
+        Args:
+            restaurants: 餐馆列表
+            center_x: 中心点X坐标
+            center_y: 中心点Y坐标
+            radius: 搜索半径
+
+        Returns:
+            在指定范围内的餐馆列表
+        """
+        result = []
+        radius_squared = radius * radius
+
+        for restaurant in restaurants:
+            if hasattr(restaurant, 'x') and hasattr(restaurant, 'y'):
+                dx = restaurant.x - center_x
+                dy = restaurant.y - center_y
+                distance_squared = dx * dx + dy * dy
+
+                if distance_squared <= radius_squared:
+                    result.append(restaurant)
 
         return result

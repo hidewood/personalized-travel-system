@@ -178,24 +178,38 @@ def get_collaborative_recommendations():
     """
     try:
         data = request.get_json()
+        print(f"协同过滤推荐请求数据: {data}")
 
         if not data or 'user_id' not in data:
+            print("错误: 缺少user_id参数")
             return error('缺少user_id参数')
 
         user_id = data['user_id']
         limit = data.get('limit', 10)
+        print(f"用户ID: {user_id}, 限制数量: {limit}")
+
+        # 验证用户ID是否为有效数字
+        try:
+            user_id = int(user_id)
+            print(f"用户ID转换为整数: {user_id}")
+        except (ValueError, TypeError):
+            print(f"错误: 无效的用户ID: {user_id}")
+            return error('无效的用户ID')
 
         # 获取数据管理器
         data_manager = DataManager()
 
         # 获取所有景点
         locations = data_manager.get_all_locations()
+        print(f"获取到 {len(locations)} 个景点")
 
         # 获取用户浏览历史
         user_history = data_manager.get_user_browse_history(user_id)
+        print(f"用户 {user_id} 的浏览历史: {len(user_history)} 个景点")
 
         # 获取所有用户的浏览历史
         all_users_history = data_manager.get_all_users_browse_history()
+        print(f"所有用户浏览历史: {len(all_users_history)} 个用户")
 
         # 使用协同过滤算法
         start_time = time.time()
@@ -203,6 +217,7 @@ def get_collaborative_recommendations():
             locations, user_history, all_users_history, limit
         )
         elapsed_time = time.time() - start_time
+        print(f"协同过滤推荐完成，返回 {len(recommendations)} 个推荐，耗时 {elapsed_time:.2f} 秒")
 
         return success({
             'recommendations': recommendations,
@@ -211,6 +226,7 @@ def get_collaborative_recommendations():
     except Exception as e:
         import traceback
         traceback.print_exc()
+        print(f"协同过滤推荐异常: {str(e)}")
         return error(f'获取协同过滤推荐时出错: {str(e)}')
 
 @advanced_recommend_bp.route('/content', methods=['POST'])

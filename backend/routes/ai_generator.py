@@ -11,18 +11,20 @@ from models.article import Article
 from services.ai_service import AIService
 from models.restaurant import Restaurant
 # from services.diary_animation_service import DiaryAnimationService  # 需要安装cv2等库
-from services.simple_diary_animation_service import SimpleDiaryAnimationService
+# from services.simple_diary_animation_service import SimpleDiaryAnimationService  # 已删除
 
 # 导入AI配置和服务
 try:
     from config.ai_config import AIConfig
     from services.doubao_service import create_doubao_service
+    from services.simple_slideshow_service import SimpleSlideshowService
     AI_SERVICES_AVAILABLE = True
 except ImportError as e:
     print(f"AI服务导入失败: {e}")
     AI_SERVICES_AVAILABLE = False
     AIConfig = None
     create_doubao_service = None
+    SimpleSlideshowService = None
 
 ai_bp = Blueprint('ai', __name__)
 
@@ -584,6 +586,102 @@ def generate_location_description():
 
 
 
+@ai_bp.route('/generate_enhanced_animation', methods=['POST'])
+def generate_enhanced_animation():
+    """
+    生成增强版AIGC旅游动画 - 支持豆包文生图、图生视频、文生视频、背景音乐、水印去除
+    """
+    try:
+        print("收到请求: POST /api/ai/generate_enhanced_animation")
+        data = request.get_json()
+        print(f"JSON数据: {data}")
+
+        if not data:
+            return error('No data provided')
+
+        article_id = data.get('article_id')
+        if not article_id:
+            return error('No article_id provided')
+
+        # 验证文章是否存在
+        article = Article.query.get(article_id)
+        if not article:
+            return error('Article not found')
+
+        # 获取增强选项
+        options = {
+            'use_doubao_text_to_image': data.get('use_doubao_text_to_image', False),
+            'use_doubao_image_to_video': data.get('use_doubao_image_to_video', False),
+            'use_doubao_text_to_video': data.get('use_doubao_text_to_video', False),
+            'background_music': data.get('background_music'),
+            'remove_watermark': data.get('remove_watermark', False),
+            'animation_style': data.get('animation_style', '电影级'),
+            'duration': data.get('duration', '中等')
+        }
+
+        print(f"增强选项: {options}")
+
+        # 调用增强版AIGC服务
+        from services.enhanced_aigc_service import EnhancedAIGCService
+        enhanced_service = EnhancedAIGCService()
+
+        result = enhanced_service.generate_enhanced_animation(article, options)
+
+        if result.get('status') == 'success':
+            return success(result, 'Enhanced AIGC animation generated successfully')
+        else:
+            return error(result.get('error', 'Failed to generate enhanced animation'))
+
+    except Exception as e:
+        print(f"生成增强版AIGC动画时发生异常: {str(e)}")
+        import traceback
+        traceback.print_exc()
+        return error(f'Error generating enhanced animation: {str(e)}')
+
+@ai_bp.route('/get_available_music', methods=['GET'])
+def get_available_music():
+    """
+    获取可用的背景音乐列表，包含时长和文件大小信息
+    """
+    try:
+        from services.enhanced_aigc_service import EnhancedAIGCService
+        enhanced_service = EnhancedAIGCService()
+
+        music_files = enhanced_service.get_available_music()
+
+        # 为每个音乐文件添加格式化的显示信息
+        for music in music_files:
+            # 格式化时长显示
+            duration = music.get('duration', 0)
+            if duration > 0:
+                minutes = int(duration // 60)
+                seconds = int(duration % 60)
+                music['duration_formatted'] = f"{minutes}:{seconds:02d}" if minutes > 0 else f"{seconds}秒"
+            else:
+                music['duration_formatted'] = "未知"
+
+            # 格式化文件大小显示
+            size = music.get('size', 0)
+            if size > 0:
+                if size >= 1024 * 1024:  # MB
+                    music['size_formatted'] = f"{size / (1024 * 1024):.1f}MB"
+                elif size >= 1024:  # KB
+                    music['size_formatted'] = f"{size / 1024:.1f}KB"
+                else:  # B
+                    music['size_formatted'] = f"{size}B"
+            else:
+                music['size_formatted'] = "未知"
+
+        return success({
+            'music_files': music_files,
+            'count': len(music_files),
+            'message': f'发现 {len(music_files)} 个可用的背景音乐文件'
+        }, 'Available music retrieved successfully')
+
+    except Exception as e:
+        print(f"获取可用音乐失败: {str(e)}")
+        return error(f'Error getting available music: {str(e)}')
+
 @ai_bp.route('/generate_travel_animation', methods=['POST'])
 def generate_travel_animation_aigc():
     """
@@ -925,29 +1023,10 @@ def generate_diary_storyboard():
             return error('Article not found')
 
         try:
-            # 使用简化版动画生成服务生成故事板
-            simple_service = SimpleDiaryAnimationService()
+            # 注意：此功能已被新的AIGC轮播动画功能替代
+            return error('This feature has been replaced by the new AIGC slideshow animation. Please use /api/ai/generate_unified_aigc instead.')
 
-            # 提取文章内容
-            content_data = simple_service._extract_article_content(article)
-            if not content_data:
-                return error('Failed to extract article content')
 
-            # 生成动画脚本
-            animation_script = simple_service._generate_animation_script(content_data, style)
-
-            return success({
-                'storyboard': animation_script,
-                'content_summary': {
-                    'title': content_data['title'],
-                    'location': content_data['location'],
-                    'images_count': len(content_data['images']),
-                    'videos_count': len(content_data['videos']),
-                    'content_length': len(content_data['content'])
-                },
-                'article_id': article_id,
-                'style': style
-            }, 'Diary storyboard generated successfully')
 
         except Exception as e:
             print(f"Storyboard generation failed: {str(e)}")
@@ -1061,18 +1140,10 @@ def generate_simple_diary_animation():
             return error(f'Invalid style. Valid styles: {", ".join(valid_styles)}')
 
         try:
-            # 使用简化版动画生成服务
-            simple_service = SimpleDiaryAnimationService()
-            animation_config = simple_service.generate_diary_animation_config(article_id, style)
+            # 注意：此功能已被新的AIGC轮播动画功能替代
+            return error('This feature has been replaced by the new AIGC slideshow animation. Please use /api/ai/generate_unified_aigc instead.')
 
-            if animation_config:
-                return success({
-                    'animation_config': animation_config,
-                    'preview_available': True,
-                    'message': 'Simple diary animation config generated successfully'
-                }, 'Simple diary animation config generated successfully')
-            else:
-                return error('Failed to generate simple diary animation config')
+
 
         except Exception as e:
             print(f"Simple diary animation generation failed: {str(e)}")
@@ -1106,16 +1177,10 @@ def preview_diary_animation():
             return error('Article not found')
 
         try:
-            # 生成HTML预览
-            simple_service = SimpleDiaryAnimationService()
-            preview_url = simple_service.generate_html_preview(article_id, style)
+            # 注意：此功能已被新的AIGC轮播动画功能替代
+            return error('This feature has been replaced by the new AIGC slideshow animation. Please use /api/ai/generate_unified_aigc instead.')
 
-            if preview_url:
-                # 重定向到预览页面
-                from flask import redirect
-                return redirect(preview_url)
-            else:
-                return error('Failed to generate preview')
+
 
         except Exception as e:
             print(f"Preview generation failed: {str(e)}")
@@ -1147,35 +1212,10 @@ def get_diary_animation_info():
         if not article:
             return error('Article not found')
 
-        # 分析文章内容
-        simple_service = SimpleDiaryAnimationService()
-        content_data = simple_service._extract_article_content(article)
+        # 注意：此功能已被新的AIGC轮播动画功能替代
+        return error('This feature has been replaced by the new AIGC slideshow animation. Please use /api/ai/generate_unified_aigc instead.')
 
-        if not content_data:
-            return error('Failed to extract article content')
 
-        # 返回分析结果
-        return success({
-            'article_info': {
-                'article_id': article_id,
-                'title': content_data['title'],
-                'location': content_data['location'],
-                'content_length': len(content_data['content']),
-                'created_at': content_data['created_at'].isoformat() if content_data['created_at'] else None
-            },
-            'media_analysis': {
-                'images_count': len(content_data['images']),
-                'videos_count': len(content_data['videos']),
-                'images': content_data['images'],
-                'videos': content_data['videos']
-            },
-            'animation_potential': {
-                'can_generate': len(content_data['images']) > 0 or len(content_data['videos']) > 0,
-                'estimated_duration': len(content_data['images']) * 4 + len(content_data['videos']) * 6 + 10,
-                'recommended_style': 'cinematic' if len(content_data['images']) >= 3 else 'slideshow'
-            },
-            'available_styles': ['cinematic', 'slideshow', 'storytelling']
-        }, 'Diary animation info retrieved successfully')
 
     except Exception as e:
         import traceback
@@ -1795,6 +1835,25 @@ def generate_article_summary():
 
         print(f"找到文章: {article.title}")
 
+        # 解压文章内容
+        try:
+            from services.article_service import ArticleService
+            import json
+
+            article_service = ArticleService()
+            if article.huffman_codes:
+                huffman_codes = json.loads(article.huffman_codes)
+                content = article_service.decompress_text(article.content, huffman_codes)
+            else:
+                # 如果没有压缩编码，直接使用内容
+                content = article.content if isinstance(article.content, str) else article.content.decode('utf-8', errors='ignore')
+
+            print(f"文章内容解压成功，长度: {len(content)}")
+        except Exception as e:
+            print(f"文章内容解压失败: {e}")
+            # 如果解压失败，尝试直接使用内容
+            content = str(article.content) if article.content else ""
+
         # 构建提示词
         style_prompts = {
             '简洁': '请用简洁明了的语言',
@@ -1809,8 +1868,8 @@ def generate_article_summary():
         {style_prompt}为以下旅游日记生成一个{max_length}字以内的摘要：
 
         标题：{article.title}
-        地点：{article.location or article.location_name or '未知地点'}
-        内容：{article.content}
+        地点：{article.location or '未知地点'}
+        内容：{content[:2000]}
 
         要求：
         1. 摘要长度控制在{max_length}字以内
@@ -1848,8 +1907,7 @@ def generate_article_summary():
 
         except Exception as ai_error:
             print(f"AI生成失败，使用备用方案: {str(ai_error)}")
-            # 备用方案：简单截取文章开头
-            content = article.content or ''
+            # 备用方案：简单截取文章开头（使用已解压的内容）
             if len(content) > max_length:
                 summary = content[:max_length-3] + '...'
             else:
@@ -2184,5 +2242,378 @@ def generate_fallback_images(prompt, size, style, count):
     except Exception as e:
         print(f"备用图片生成失败: {str(e)}")
         return error(f'Error generating fallback images: {str(e)}')
+
+
+@ai_bp.route('/generate_aigc_animation', methods=['POST'])
+def generate_aigc_animation():
+    """
+    生成AIGC动画 - 简化版本
+    整合文生图、文生视频、图生视频功能
+    """
+    try:
+        print("🎬 收到AIGC动画生成请求")
+        data = request.get_json()
+        print(f"📋 请求数据: {data}")
+
+        if not data:
+            return error('No data provided')
+
+        article_id = data.get('article_id')
+        if not article_id:
+            return error('No article_id provided')
+
+        # 检查文章是否存在
+        article = Article.query.get(article_id)
+        if not article:
+            return error('Article not found')
+
+        # 检查AI服务是否可用
+        if not AI_SERVICES_AVAILABLE or not SimpleSlideshowService:
+            print("⚠️ AI服务不可用，使用回退方案")
+            return generate_fallback_aigc_animation(article_id, data)
+
+        try:
+            # 创建简单轮播视频服务实例
+            slideshow_service = SimpleSlideshowService()
+
+            # 生成选项
+            options = {
+                'animation_style': data.get('animation_style', '温馨'),
+                'background_music': data.get('background_music', 'default.mp3'),
+                'image_count': data.get('image_count', 6)  # 增加到6张AI图片
+            }
+
+            print(f"🎯 生成选项: {options}")
+
+            # 调用轮播视频服务生成动画
+            result = slideshow_service.generate_slideshow_video(article_id, options)
+
+            if result.get('success'):
+                print("✅ 轮播视频生成成功")
+
+                # 更新文章的AIGC动画URL
+                video_result = result.get('video_result')
+                if video_result and video_result.get('video_url'):
+                    try:
+                        from datetime import datetime
+                        article.aigc_animation_url = video_result.get('video_url')
+                        article.aigc_animation_created_at = datetime.utcnow()
+                        db.session.commit()
+                        print(f"✅ 已更新文章 {article_id} 的AIGC动画URL: {article.aigc_animation_url}")
+                    except Exception as e:
+                        print(f"⚠️ 更新文章AIGC动画URL失败: {e}")
+                        db.session.rollback()
+
+                return success({
+                    'video_result': result.get('video_result'),
+                    'ai_images': result.get('ai_images'),
+                    'user_media': result.get('user_media'),
+                    'content_analysis': result.get('content_analysis'),
+                    'creation_info': result.get('creation_info')
+                }, 'Slideshow video generated successfully')
+            else:
+                print(f"❌ 轮播视频生成失败: {result.get('error')}")
+                return error(result.get('error', 'Slideshow video generation failed'))
+
+        except Exception as e:
+            print(f"❌ 轮播视频服务调用失败: {e}")
+            import traceback
+            traceback.print_exc()
+            return generate_fallback_aigc_animation(article_id, data)
+
+    except Exception as e:
+        print(f"❌ AIGC动画生成异常: {e}")
+        import traceback
+        traceback.print_exc()
+        return error(f'Error generating AIGC animation: {str(e)}')
+
+
+def generate_fallback_aigc_animation(article_id, data):
+    """
+    AIGC动画生成回退方案
+    """
+    try:
+        print("🔄 使用AIGC动画生成回退方案")
+
+        # 获取文章
+        article = Article.query.get(article_id)
+        if not article:
+            return error('Article not found')
+
+        # 生成基础动画脚本
+        animation_script = {
+            'title': f'{article.title} - AIGC动画',
+            'scenes': [
+                {
+                    'id': 1,
+                    'title': '开场',
+                    'description': f'展示{article.title}的美丽景色',
+                    'duration': 3,
+                    'camera_angle': '推进镜头'
+                },
+                {
+                    'id': 2,
+                    'title': '主要内容',
+                    'description': '展现旅游过程中的精彩瞬间',
+                    'duration': 4,
+                    'camera_angle': '平移镜头'
+                },
+                {
+                    'id': 3,
+                    'title': '结尾',
+                    'description': '总结旅游体验和感受',
+                    'duration': 3,
+                    'camera_angle': '拉远镜头'
+                }
+            ]
+        }
+
+        # 生成占位媒体
+        generated_media = {
+            'images': [
+                {
+                    'scene_id': 1,
+                    'scene_title': '开场',
+                    'url': 'https://source.unsplash.com/1024x768/?travel,landscape&random=1',
+                    'type': 'placeholder',
+                    'platform': 'demo'
+                },
+                {
+                    'scene_id': 2,
+                    'scene_title': '主要内容',
+                    'url': 'https://source.unsplash.com/1024x768/?travel,culture&random=2',
+                    'type': 'placeholder',
+                    'platform': 'demo'
+                },
+                {
+                    'scene_id': 3,
+                    'scene_title': '结尾',
+                    'url': 'https://source.unsplash.com/1024x768/?travel,sunset&random=3',
+                    'type': 'placeholder',
+                    'platform': 'demo'
+                }
+            ],
+            'videos': []
+        }
+
+        # 生成动画结果
+        animation = {
+            'status': 'completed',
+            'main_video': {
+                'url': '/static/animations/sample_animation.mp4',
+                'status': 'completed',
+                'duration': 10
+            },
+            'preview_url': '/static/animations/sample_animation.mp4'
+        }
+
+        return success({
+            'animation_script': animation_script,
+            'generated_media': generated_media,
+            'animation': animation,
+            'content_analysis': {
+                'keywords': ['旅游', '风景', '文化'],
+                'sentiment': '积极',
+                'themes': ['探索', '发现', '体验']
+            },
+            'creation_info': {
+                'created_at': time.time(),
+                'article_id': article_id,
+                'ai_features_used': ['演示模式'],
+                'note': 'Generated using fallback method due to AI service unavailability'
+            }
+        }, 'AIGC animation generated successfully (fallback method)')
+
+    except Exception as e:
+        print(f"❌ 回退方案失败: {e}")
+        return error(f'Fallback AIGC animation generation failed: {str(e)}')
+
+
+@ai_bp.route('/generate_unified_aigc', methods=['POST'])
+def generate_unified_aigc():
+    """
+    统一AIGC动画生成API
+    整合文生图、文生视频、图生视频功能
+    """
+    try:
+        print("🎬 收到统一AIGC动画生成请求")
+        data = request.get_json()
+        print(f"📋 请求数据: {data}")
+
+        if not data:
+            return error('No data provided')
+
+        article_id = data.get('article_id')
+        if not article_id:
+            return error('No article_id provided')
+
+        # 检查文章是否存在
+        article = Article.query.get(article_id)
+        if not article:
+            return error('Article not found')
+
+        # 检查AI服务是否可用
+        if not AI_SERVICES_AVAILABLE or not SimpleSlideshowService:
+            print("⚠️ AI服务不可用，使用回退方案")
+            return generate_fallback_aigc_animation(article_id, data)
+
+        try:
+            # 创建简单轮播视频服务实例
+            slideshow_service = SimpleSlideshowService()
+
+            # 生成选项
+            options = {
+                'animation_style': data.get('animation_style', '温馨'),
+                'duration': data.get('duration', '中等'),
+                'focus_elements': data.get('focus_elements', '风景,情感'),
+                'background_music': data.get('background_music', 'default.mp3'),
+                'image_count': data.get('image_count', 6)  # 增加到6张AI图片
+            }
+
+            print(f"🎯 生成选项: {options}")
+
+            # 调用轮播视频服务生成动画
+            result = slideshow_service.generate_slideshow_video(article_id, options)
+
+            if result.get('success'):
+                print("✅ 轮播视频生成成功")
+
+                # 更新文章的AIGC动画URL
+                video_result = result.get('video_result')
+                if video_result and video_result.get('video_url'):
+                    try:
+                        from datetime import datetime
+                        article.aigc_animation_url = video_result.get('video_url')
+                        article.aigc_animation_created_at = datetime.utcnow()
+                        db.session.commit()
+                        print(f"✅ 已更新文章 {article_id} 的AIGC动画URL: {article.aigc_animation_url}")
+                    except Exception as e:
+                        print(f"⚠️ 更新文章AIGC动画URL失败: {e}")
+                        db.session.rollback()
+
+                return success({
+                    'video_result': result.get('video_result'),
+                    'ai_images': result.get('ai_images'),
+                    'user_media': result.get('user_media'),
+                    'content_analysis': result.get('content_analysis'),
+                    'creation_info': result.get('creation_info')
+                }, 'Slideshow video generated successfully')
+            else:
+                print(f"❌ 轮播视频生成失败: {result.get('error')}")
+                return error(result.get('error', 'Slideshow video generation failed'))
+
+        except Exception as e:
+            print(f"❌ 轮播视频服务调用失败: {e}")
+            import traceback
+            traceback.print_exc()
+            return generate_fallback_aigc_animation(article_id, data)
+
+    except Exception as e:
+        print(f"❌ 轮播视频生成异常: {e}")
+        import traceback
+        traceback.print_exc()
+        return error(f'Error generating slideshow video: {str(e)}')
+
+
+def generate_unified_aigc_fallback(article_id, data):
+    """
+    统一AIGC动画生成回退方案
+    """
+    try:
+        print("🔄 使用统一AIGC动画生成回退方案")
+
+        # 获取文章
+        article = Article.query.get(article_id)
+        if not article:
+            return error('Article not found')
+
+        # 生成AI图片占位数据
+        ai_images = [
+            {
+                'id': 1,
+                'url': 'https://source.unsplash.com/1920x1080/?travel,landscape&random=1',
+                'local_path': None,
+                'prompt': f'展示{article.title}的美丽景色，温馨氛围，高质量摄影',
+                'type': 'placeholder',
+                'platform': 'demo'
+            },
+            {
+                'id': 2,
+                'url': 'https://source.unsplash.com/1920x1080/?travel,culture&random=2',
+                'local_path': None,
+                'prompt': f'展现{article.title}的文化特色，温馨氛围，高质量摄影',
+                'type': 'placeholder',
+                'platform': 'demo'
+            },
+            {
+                'id': 3,
+                'url': 'https://source.unsplash.com/1920x1080/?travel,sunset&random=3',
+                'local_path': None,
+                'prompt': f'总结{article.title}的体验感受，温馨氛围，高质量摄影',
+                'type': 'placeholder',
+                'platform': 'demo'
+            }
+        ]
+
+        # 模拟用户媒体数据
+        user_media = {
+            'images': [],
+            'videos': []
+        }
+
+        # 生成轮播视频结果
+        slideshow_video = {
+            'success': True,
+            'video_path': '/uploads/animations/demo_slideshow.mp4',
+            'video_url': '/uploads/animations/demo_slideshow.mp4',
+            'duration': 15,  # 3张图片 * 3秒 + 6秒缓冲
+            'media_count': 3,
+            'ai_images_count': 3,
+            'user_images_count': 0,
+            'user_videos_count': 0
+        }
+
+        return success({
+            'video_result': slideshow_video,
+            'ai_images': ai_images,
+            'user_media': user_media,
+            'content_analysis': {
+                'title': article.title,
+                'keywords': ['旅游', '风景', '文化'],
+                'location': article.location or '未知地点',
+                'created_at': article.created_at.isoformat() if article.created_at else None
+            },
+            'creation_info': {
+                'created_at': time.time(),
+                'article_id': article_id,
+                'options': data,
+                'note': 'Generated using fallback method due to AI service unavailability'
+            }
+        }, 'Slideshow video generated successfully (fallback method)')
+
+    except Exception as e:
+        print(f"❌ 统一AIGC回退方案失败: {e}")
+        return error(f'Unified AIGC fallback generation failed: {str(e)}')
+
+
+@ai_bp.route('/check_video_status/<task_id>', methods=['GET'])
+def check_video_status(task_id):
+    """
+    检查视频生成状态
+    """
+    try:
+        print(f"🔍 检查视频状态，任务ID: {task_id}")
+
+        # 注意：视频状态检查功能已删除，因为新的轮播视频是同步生成的
+        return error('Video status check is no longer supported. Videos are generated synchronously.')
+
+
+
+    except Exception as e:
+        print(f"❌ 视频状态检查请求异常: {e}")
+        import traceback
+        traceback.print_exc()
+        return error(f'Error processing video status request: {str(e)}')
+
 
 

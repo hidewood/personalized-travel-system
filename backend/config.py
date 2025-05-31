@@ -55,7 +55,8 @@ class Config:
     DOUBAO_SECRET_ACCESS_KEY = os.getenv('DOUBAO_SECRET_ACCESS_KEY') or 'TURNd1pUWTFNV1EyWlRObE5EQm1ObUkyTVdWbE9EZ3lPR0ZrT1dFeU16Zw=='
     DOUBAO_BASE_URL = os.getenv('DOUBAO_BASE_URL') or 'https://ark.cn-beijing.volces.com'
     DOUBAO_IMAGE_MODEL = os.getenv('DOUBAO_IMAGE_MODEL') or 'doubao-seedream-3-0-t2i-250415'
-    DOUBAO_VIDEO_MODEL = os.getenv('DOUBAO_VIDEO_MODEL') or 'doubao-seedance-1-0-lite-t2v-250428'
+    DOUBAO_VIDEO_MODEL_T2V = os.getenv('DOUBAO_VIDEO_MODEL_T2V') or 'doubao-seedance-1-0-lite-t2v-250428'
+    DOUBAO_VIDEO_MODEL_I2V = os.getenv('DOUBAO_VIDEO_MODEL_I2V') or 'doubao-seedance-1-0-lite-i2v-250428'
     DOUBAO_DEMO_MODE = os.getenv('DOUBAO_DEMO_MODE', 'False').lower() == 'true'
 
     # AI功能特定配置

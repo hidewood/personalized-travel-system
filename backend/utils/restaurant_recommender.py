@@ -12,7 +12,6 @@
 from collections import defaultdict
 import math
 from typing import List, Dict, Tuple, Any
-import heapq
 
 from models.restaurant import Restaurant
 from models.restaurant_favorite import RestaurantFavorite
@@ -228,9 +227,117 @@ class RestaurantRecommender:
         if not restaurant_scores:
             return []
 
-        # 使用堆排序获取得分最高的餐馆
-        top_restaurants = heapq.nlargest(
-            limit, restaurant_scores.items(), key=lambda x: x[1]
+        # 使用自实现的堆排序获取得分最高的餐馆
+        top_restaurants = RestaurantRecommender._custom_heap_top_k(
+            list(restaurant_scores.items()), limit, key_func=lambda x: x[1], reverse=True
         )
 
         return top_restaurants
+
+    @staticmethod
+    def _custom_heap_top_k(items: List, k: int, key_func, reverse: bool = False) -> List:
+        """
+        自实现的堆排序Top-K算法
+        不使用Python内置的heapq模块
+
+        Args:
+            items: 待排序的元素列表
+            k: 需要的前K个元素
+            key_func: 排序键函数
+            reverse: 是否降序排序
+
+        Returns:
+            排序后的前K个元素
+        """
+        if not items or k <= 0:
+            return []
+
+        if k >= len(items):
+            # 如果k大于等于总数，使用完整排序
+            return RestaurantRecommender._quick_sort(items, key_func, reverse)
+
+        # 构建最小堆（用于降序）或最大堆（用于升序）
+        heap = []
+
+        for item in items:
+            key_value = key_func(item)
+
+            if len(heap) < k:
+                # 堆未满，直接添加
+                heap.append((key_value, item))
+                RestaurantRecommender._heapify_up(heap, len(heap) - 1, reverse)
+            else:
+                # 堆已满，比较并可能替换堆顶
+                if reverse:  # 降序，使用最小堆
+                    if key_value > heap[0][0]:
+                        heap[0] = (key_value, item)
+                        RestaurantRecommender._heapify_down(heap, 0, reverse)
+                else:  # 升序，使用最大堆
+                    if key_value < heap[0][0]:
+                        heap[0] = (key_value, item)
+                        RestaurantRecommender._heapify_down(heap, 0, reverse)
+
+        # 提取结果并排序
+        result = [item for _, item in heap]
+        return RestaurantRecommender._quick_sort(result, key_func, reverse)
+
+    @staticmethod
+    def _quick_sort(items: List, key_func, reverse: bool = False) -> List:
+        """简单的快速排序实现"""
+        if len(items) <= 1:
+            return items.copy()
+
+        pivot = items[len(items) // 2]
+        pivot_key = key_func(pivot)
+
+        if reverse:
+            left = [x for x in items if key_func(x) > pivot_key]
+            middle = [x for x in items if key_func(x) == pivot_key]
+            right = [x for x in items if key_func(x) < pivot_key]
+        else:
+            left = [x for x in items if key_func(x) < pivot_key]
+            middle = [x for x in items if key_func(x) == pivot_key]
+            right = [x for x in items if key_func(x) > pivot_key]
+
+        return RestaurantRecommender._quick_sort(left, key_func, reverse) + middle + RestaurantRecommender._quick_sort(right, key_func, reverse)
+
+    @staticmethod
+    def _heapify_up(heap: List, index: int, reverse: bool):
+        """堆的上浮操作"""
+        while index > 0:
+            parent = (index - 1) // 2
+            if reverse:  # 最小堆
+                if heap[index][0] >= heap[parent][0]:
+                    break
+            else:  # 最大堆
+                if heap[index][0] <= heap[parent][0]:
+                    break
+
+            heap[index], heap[parent] = heap[parent], heap[index]
+            index = parent
+
+    @staticmethod
+    def _heapify_down(heap: List, index: int, reverse: bool):
+        """堆的下沉操作"""
+        size = len(heap)
+        while True:
+            target = index
+            left = 2 * index + 1
+            right = 2 * index + 2
+
+            if reverse:  # 最小堆
+                if left < size and heap[left][0] < heap[target][0]:
+                    target = left
+                if right < size and heap[right][0] < heap[target][0]:
+                    target = right
+            else:  # 最大堆
+                if left < size and heap[left][0] > heap[target][0]:
+                    target = left
+                if right < size and heap[right][0] > heap[target][0]:
+                    target = right
+
+            if target == index:
+                break
+
+            heap[index], heap[target] = heap[target], heap[index]
+            index = target

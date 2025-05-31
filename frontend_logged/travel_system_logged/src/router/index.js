@@ -133,6 +133,14 @@ const routes = [
     meta: {
       title: '用户信息调试'
     }
+  },
+  {
+    path: '/test-ai-page',
+    name: 'TestAIPage',
+    component: () => import('@/views/TestAIPage.vue'),
+    meta: {
+      title: 'AI功能测试页面'
+    }
   }
 ]
 

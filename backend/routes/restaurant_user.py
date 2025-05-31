@@ -188,11 +188,8 @@ def comment_restaurant():
         )
         db.session.add(comment)
 
-        # 更新餐馆评分
-        comments = RestaurantComment.query.filter_by(restaurant_id=restaurant_id).all()
-        total_rating = sum([c.rating for c in comments]) + rating
-        avg_rating = total_rating / (len(comments) + 1)
-        restaurant.evaluation = avg_rating
+        # 更新餐馆评分（使用综合评分计算）
+        update_restaurant_comprehensive_rating(restaurant_id)
 
         db.session.commit()
 
@@ -298,24 +295,45 @@ def rate_restaurant():
 @restaurant_user_bp.route('/rating/<int:restaurant_id>', methods=['GET'])
 def get_restaurant_rating(restaurant_id):
     """
-    获取餐馆评分
+    获取餐馆评分（综合RestaurantRating和RestaurantComment表中的评分）
     """
     try:
-        # 计算餐馆平均评分
-        avg_rating = db.session.query(func.avg(RestaurantRating.rating))\
+        # 从RestaurantRating表获取评分
+        rating_avg = db.session.query(func.avg(RestaurantRating.rating))\
             .filter(RestaurantRating.restaurant_id == restaurant_id)\
             .scalar()
-
-        # 计算评分人数
         rating_count = db.session.query(func.count(RestaurantRating.id))\
             .filter(RestaurantRating.restaurant_id == restaurant_id)\
+            .scalar() or 0
+
+        # 从RestaurantComment表获取评分
+        comment_avg = db.session.query(func.avg(RestaurantComment.rating))\
+            .filter(RestaurantComment.restaurant_id == restaurant_id)\
             .scalar()
+        comment_count = db.session.query(func.count(RestaurantComment.id))\
+            .filter(RestaurantComment.restaurant_id == restaurant_id)\
+            .scalar() or 0
+
+        # 计算综合平均评分
+        total_rating = 0
+        total_count = 0
+
+        if rating_avg and rating_count > 0:
+            total_rating += rating_avg * rating_count
+            total_count += rating_count
+
+        if comment_avg and comment_count > 0:
+            total_rating += comment_avg * comment_count
+            total_count += comment_count
+
+        average_rating = (total_rating / total_count) if total_count > 0 else 0
 
         # 获取用户评分（如果提供了用户ID）
         user_id = request.args.get('user_id', type=int)
         user_rating = None
 
         if user_id:
+            # 先检查RestaurantRating表
             user_rating_obj = RestaurantRating.query.filter_by(
                 user_id=user_id,
                 restaurant_id=restaurant_id
@@ -323,11 +341,20 @@ def get_restaurant_rating(restaurant_id):
 
             if user_rating_obj:
                 user_rating = user_rating_obj.rating
+            else:
+                # 如果没有，检查RestaurantComment表中最新的评分
+                user_comment = RestaurantComment.query.filter_by(
+                    user_id=user_id,
+                    restaurant_id=restaurant_id
+                ).order_by(RestaurantComment.created_at.desc()).first()
+
+                if user_comment:
+                    user_rating = user_comment.rating
 
         result = {
             'restaurant_id': restaurant_id,
-            'average_rating': float(avg_rating) if avg_rating else 0,
-            'rating_count': rating_count or 0,
+            'average_rating': round(float(average_rating), 1) if average_rating else 0,
+            'rating_count': total_count,
             'user_rating': user_rating
         }
 
@@ -339,7 +366,7 @@ def get_restaurant_rating(restaurant_id):
 
 def update_restaurant_average_rating(restaurant_id):
     """
-    更新餐馆平均评分
+    更新餐馆平均评分（仅使用RestaurantRating表）
 
     Args:
         restaurant_id: 餐馆ID
@@ -354,3 +381,51 @@ def update_restaurant_average_rating(restaurant_id):
     if restaurant and avg_rating:
         restaurant.evaluation = float(avg_rating)
         db.session.commit()
+
+
+def update_restaurant_comprehensive_rating(restaurant_id):
+    """
+    更新餐馆综合评分（综合RestaurantRating和RestaurantComment表中的评分）
+
+    Args:
+        restaurant_id: 餐馆ID
+    """
+    try:
+        # 从RestaurantRating表获取评分
+        rating_avg = db.session.query(func.avg(RestaurantRating.rating))\
+            .filter(RestaurantRating.restaurant_id == restaurant_id)\
+            .scalar()
+        rating_count = db.session.query(func.count(RestaurantRating.id))\
+            .filter(RestaurantRating.restaurant_id == restaurant_id)\
+            .scalar() or 0
+
+        # 从RestaurantComment表获取评分
+        comment_avg = db.session.query(func.avg(RestaurantComment.rating))\
+            .filter(RestaurantComment.restaurant_id == restaurant_id)\
+            .scalar()
+        comment_count = db.session.query(func.count(RestaurantComment.id))\
+            .filter(RestaurantComment.restaurant_id == restaurant_id)\
+            .scalar() or 0
+
+        # 计算综合平均评分
+        total_rating = 0
+        total_count = 0
+
+        if rating_avg and rating_count > 0:
+            total_rating += rating_avg * rating_count
+            total_count += rating_count
+
+        if comment_avg and comment_count > 0:
+            total_rating += comment_avg * comment_count
+            total_count += comment_count
+
+        average_rating = (total_rating / total_count) if total_count > 0 else 0
+
+        # 更新餐馆评分
+        restaurant = Restaurant.query.get(restaurant_id)
+        if restaurant:
+            restaurant.evaluation = round(float(average_rating), 1) if average_rating else 0
+            # 注意：这里不调用commit，由调用方决定何时提交
+
+    except Exception as e:
+        current_app.logger.error(f"更新餐馆综合评分出错: {str(e)}")
