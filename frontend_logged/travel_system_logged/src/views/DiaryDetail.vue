@@ -72,7 +72,7 @@
                 <el-icon><View /></el-icon> {{ diary.popularity || 0 }} 阅读
               </span>
               <span class="stat-item">
-                <el-icon :class="{ 'liked-icon': isLiked }"><ThumbUp /></el-icon> {{ likeCount || 0 }} 点赞
+                <el-icon :class="{ 'liked-icon': isLiked }"><Star /></el-icon> {{ likeCount || 0 }} 点赞
               </span>
               <span class="stat-item">
                 <el-icon :class="{ 'favorited-icon': isFavorited }"><Collection /></el-icon> {{ favoriteCount || 0 }} 收藏
@@ -307,6 +307,13 @@
               </div>
               <span class="action-text">{{ diary.popularity || 0 }} 浏览</span>
             </div>
+            <!-- AIGC动画按钮 -->
+            <div class="action-item aigc-action" @click="handleAIGCAnimation">
+              <div class="action-icon-wrapper aigc-icon-wrapper" :class="{ 'has-animation': diary.has_aigc_animation }">
+                <el-icon><VideoCamera /></el-icon>
+              </div>
+              <span class="action-text">{{ diary.has_aigc_animation ? '查看动画' : '生成动画' }}</span>
+            </div>
           </div>
 
           <div class="comments-section">
@@ -377,13 +384,75 @@
       </span>
     </template>
   </el-dialog>
+
+  <!-- AIGC动画查看对话框 -->
+  <el-dialog
+    v-model="aigcDialogVisible"
+    title="🎬 AIGC动画"
+    width="80%"
+    center
+    :before-close="handleAIGCDialogClose"
+  >
+    <div class="aigc-dialog-content">
+      <div class="aigc-video-info">
+        <h3>{{ diary.title }} - AI生成动画</h3>
+        <p class="aigc-info-text">
+          <el-icon><VideoCamera /></el-icon>
+          生成时间: {{ formatDate(diary.aigc_animation_created_at) }}
+        </p>
+      </div>
+
+      <div class="aigc-video-container">
+        <video
+          ref="aigcVideoRef"
+          :src="diary.aigc_animation_url"
+          controls
+          autoplay
+          class="aigc-video"
+          @loadstart="onVideoLoadStart"
+          @loadeddata="onVideoLoaded"
+          @error="onVideoError"
+        >
+          您的浏览器不支持视频播放
+        </video>
+
+        <!-- 加载状态 -->
+        <div v-if="videoLoading" class="video-loading">
+          <el-icon class="is-loading"><Loading /></el-icon>
+          <p>正在加载视频...</p>
+        </div>
+
+        <!-- 错误状态 -->
+        <div v-if="videoError" class="video-error">
+          <el-icon><Warning /></el-icon>
+          <p>视频加载失败</p>
+          <el-button @click="retryVideo" type="primary" size="small">重试</el-button>
+        </div>
+      </div>
+
+      <div class="aigc-actions">
+        <el-button @click="downloadAIGCVideo" type="primary">
+          <el-icon><Download /></el-icon>
+          下载视频
+        </el-button>
+        <el-button @click="shareAIGCVideo" type="success">
+          <el-icon><Share /></el-icon>
+          分享视频
+        </el-button>
+        <el-button @click="regenerateAIGC" type="warning">
+          <el-icon><Refresh /></el-icon>
+          重新生成
+        </el-button>
+      </div>
+    </div>
+  </el-dialog>
 </template>
 
 <script setup>
 import { ref, onMounted, watch, onBeforeUnmount, computed } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { ElMessage } from 'element-plus';
-import { ArrowLeft, View, ChatDotRound, Collection, StarFilled, PictureFilled, ThumbUp } from '@element-plus/icons-vue';
+import { ArrowLeft, View, ChatDotRound, Collection, StarFilled, PictureFilled, Star, VideoCamera, Download, Share, Refresh, Loading, Warning } from '@element-plus/icons-vue';
 import axios from 'axios';
 import { getCurrentUser } from '@/api/auth';
 import { article as articleApi } from '@/api/articles';
@@ -420,6 +489,12 @@ const likeCount = ref(0);
 const favoriteCount = ref(0);
 const ratingDialogVisible = ref(false);
 const userRating = ref(0);
+
+// AIGC动画相关状态
+const aigcDialogVisible = ref(false);
+const aigcVideoRef = ref(null);
+const videoLoading = ref(false);
+const videoError = ref(false);
 
 // 轮播图状态
 const currentImageIndex = ref(0);
@@ -1683,6 +1758,147 @@ const submitRating = async () => {
   }
 };
 
+// 处理AIGC动画
+const handleAIGCAnimation = async () => {
+  try {
+    if (!diary.value || !diary.value.article_id) {
+      ElMessage.warning('无法获取文章信息');
+      return;
+    }
+
+    // 检查是否已有AIGC动画
+    if (diary.value.has_aigc_animation && diary.value.aigc_animation_url) {
+      // 如果已有动画，显示动画查看对话框
+      showAIGCAnimationDialog();
+    } else {
+      // 如果没有动画，跳转到AIGC生成页面
+      router.push({
+        path: '/ai-generator',
+        query: {
+          tab: 'travel-animation',
+          articleId: diary.value.article_id
+        }
+      });
+    }
+  } catch (error) {
+    console.error('处理AIGC动画失败:', error);
+    ElMessage.error('操作失败，请稍后再试');
+  }
+};
+
+// 显示AIGC动画查看对话框
+const showAIGCAnimationDialog = () => {
+  if (diary.value.aigc_animation_url) {
+    // 重置视频状态
+    videoLoading.value = true;
+    videoError.value = false;
+
+    // 显示对话框
+    aigcDialogVisible.value = true;
+
+    ElMessage({
+      type: 'success',
+      message: '正在加载AIGC动画...',
+      duration: 1500
+    });
+  } else {
+    ElMessage.error('AIGC动画URL不存在');
+  }
+};
+
+// 视频加载开始
+const onVideoLoadStart = () => {
+  videoLoading.value = true;
+  videoError.value = false;
+};
+
+// 视频加载完成
+const onVideoLoaded = () => {
+  videoLoading.value = false;
+  videoError.value = false;
+};
+
+// 视频加载错误
+const onVideoError = () => {
+  videoLoading.value = false;
+  videoError.value = true;
+  ElMessage.error('视频加载失败，请检查网络连接');
+};
+
+// 重试加载视频
+const retryVideo = () => {
+  if (aigcVideoRef.value) {
+    videoLoading.value = true;
+    videoError.value = false;
+    aigcVideoRef.value.load();
+  }
+};
+
+// 关闭AIGC对话框
+const handleAIGCDialogClose = () => {
+  // 暂停视频播放
+  if (aigcVideoRef.value) {
+    aigcVideoRef.value.pause();
+  }
+  aigcDialogVisible.value = false;
+};
+
+// 下载AIGC视频
+const downloadAIGCVideo = () => {
+  if (diary.value.aigc_animation_url) {
+    const link = document.createElement('a');
+    link.href = diary.value.aigc_animation_url;
+    link.download = `${diary.value.title}_AIGC动画.mp4`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    ElMessage.success('开始下载视频');
+  }
+};
+
+// 分享AIGC视频
+const shareAIGCVideo = () => {
+  if (navigator.share && diary.value.aigc_animation_url) {
+    navigator.share({
+      title: `${diary.value.title} - AIGC动画`,
+      text: `查看这个精彩的AI生成旅游动画！`,
+      url: diary.value.aigc_animation_url
+    }).then(() => {
+      ElMessage.success('分享成功');
+    }).catch(() => {
+      // 如果原生分享失败，复制链接到剪贴板
+      copyToClipboard();
+    });
+  } else {
+    // 复制链接到剪贴板
+    copyToClipboard();
+  }
+};
+
+// 复制链接到剪贴板
+const copyToClipboard = () => {
+  if (diary.value.aigc_animation_url) {
+    navigator.clipboard.writeText(diary.value.aigc_animation_url).then(() => {
+      ElMessage.success('视频链接已复制到剪贴板');
+    }).catch(() => {
+      ElMessage.error('复制失败，请手动复制链接');
+    });
+  }
+};
+
+// 重新生成AIGC动画
+const regenerateAIGC = () => {
+  aigcDialogVisible.value = false;
+  // 跳转到AIGC生成页面
+  router.push({
+    path: '/ai-generator',
+    query: {
+      tab: 'travel-animation',
+      articleId: diary.value.article_id
+    }
+  });
+};
+
 // 获取当前用户信息
 const fetchCurrentUser = async () => {
   try {
@@ -2776,6 +2992,44 @@ onBeforeUnmount(() => {
   font-weight: 500;
 }
 
+/* AIGC动画按钮特殊样式 */
+.aigc-action {
+  position: relative;
+}
+
+.aigc-icon-wrapper {
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  color: white;
+  transition: all 0.3s ease;
+}
+
+.aigc-icon-wrapper.has-animation {
+  background: linear-gradient(135deg, #4CAF50 0%, #45a049 100%);
+  animation: pulse 2s infinite;
+}
+
+.aigc-action:hover .aigc-icon-wrapper {
+  background: linear-gradient(135deg, #5a6fd8 0%, #6a4190 100%);
+  transform: scale(1.1) rotate(5deg);
+}
+
+.aigc-action:hover .aigc-icon-wrapper.has-animation {
+  background: linear-gradient(135deg, #45a049 0%, #3d8b40 100%);
+  transform: scale(1.1) rotate(-5deg);
+}
+
+@keyframes pulse {
+  0% {
+    box-shadow: 0 0 0 0 rgba(76, 175, 80, 0.7);
+  }
+  70% {
+    box-shadow: 0 0 0 10px rgba(76, 175, 80, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(76, 175, 80, 0);
+  }
+}
+
 .comments-section {
   margin: 0;
   padding: 40px;
@@ -3170,5 +3424,102 @@ onBeforeUnmount(() => {
 .rating-button:hover {
   transform: translateY(-2px);
   box-shadow: 0 6px 15px rgba(255, 152, 0, 0.4);
+}
+
+/* AIGC动画对话框样式 */
+.aigc-dialog-content {
+  padding: 20px 0;
+}
+
+.aigc-video-info {
+  text-align: center;
+  margin-bottom: 20px;
+}
+
+.aigc-video-info h3 {
+  margin: 0 0 10px 0;
+  color: #303133;
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.aigc-info-text {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  color: #606266;
+  font-size: 14px;
+  margin: 0;
+}
+
+.aigc-video-container {
+  position: relative;
+  width: 100%;
+  max-width: 800px;
+  margin: 0 auto 20px auto;
+  background: #000;
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.aigc-video {
+  width: 100%;
+  height: auto;
+  max-height: 450px;
+  display: block;
+}
+
+.video-loading,
+.video-error {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  text-align: center;
+  color: white;
+  background: rgba(0, 0, 0, 0.7);
+  padding: 20px;
+  border-radius: 8px;
+}
+
+.video-loading .el-icon,
+.video-error .el-icon {
+  font-size: 32px;
+  margin-bottom: 10px;
+}
+
+.video-loading p,
+.video-error p {
+  margin: 0 0 10px 0;
+  font-size: 16px;
+}
+
+.aigc-actions {
+  display: flex;
+  justify-content: center;
+  gap: 15px;
+  flex-wrap: wrap;
+}
+
+.aigc-actions .el-button {
+  min-width: 120px;
+}
+
+/* 响应式设计 */
+@media (max-width: 768px) {
+  .aigc-video-container {
+    margin: 0 -20px 20px -20px;
+    border-radius: 0;
+  }
+
+  .aigc-actions {
+    flex-direction: column;
+    align-items: center;
+  }
+
+  .aigc-actions .el-button {
+    width: 200px;
+  }
 }
 </style>

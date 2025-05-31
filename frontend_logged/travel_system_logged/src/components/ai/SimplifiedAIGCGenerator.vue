@@ -244,6 +244,7 @@
 
 <script>
 import { ref, reactive, onMounted } from 'vue'
+import { useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { Download, Share, Refresh } from '@element-plus/icons-vue'
 import axios from 'axios'
@@ -256,6 +257,7 @@ export default {
     Refresh
   },
   setup() {
+    const route = useRoute()
     const formRef = ref()
     const loading = ref(false)
     const loadingText = ref('生成中...')
@@ -391,9 +393,22 @@ export default {
       error.value = ''
     }
 
+    // 检查URL参数并预选文章
+    const checkUrlParams = () => {
+      const articleId = route.query.articleId
+      if (articleId) {
+        form.articleId = parseInt(articleId, 10)
+        console.log('从URL参数预选文章ID:', form.articleId)
+      }
+    }
+
     onMounted(() => {
       fetchArticles()
       fetchMusic()
+      // 在获取文章列表后检查URL参数
+      setTimeout(() => {
+        checkUrlParams()
+      }, 500)
     })
 
     return {

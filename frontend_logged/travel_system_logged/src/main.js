@@ -19,7 +19,7 @@ axios.defaults.withCredentials = true // 允许跨域请求携带凭证
 
 window.process = { env: { NODE_ENV: 'development' } } // 添加环境变量模拟
 
-import { Plus, Message, Star, ThumbsUp } from '@element-plus/icons-vue'
+import { Plus, Message, Star, StarFilled } from '@element-plus/icons-vue'
 
 const app = createApp(App)
 
@@ -32,14 +32,14 @@ for (const [key, component] of Object.entries(ElementPlusIconsVue)) {
 app.component('IconPlus', Plus)
 app.component('IconMessage', Message)
 app.component('IconStar', Star)
-app.component('IconThumbsUp', ThumbsUp)
+app.component('IconStarFilled', StarFilled)
 
 // 调试信息
 console.log('已注册的图标组件:', {
   IconPlus: Plus,
   IconMessage: Message,
   IconStar: Star,
-  IconThumbsUp: ThumbsUp
+  IconStarFilled: StarFilled
 })
 
 app.use(ElementPlus)

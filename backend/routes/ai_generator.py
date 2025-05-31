@@ -2290,6 +2290,20 @@ def generate_aigc_animation():
 
             if result.get('success'):
                 print("✅ 轮播视频生成成功")
+
+                # 更新文章的AIGC动画URL
+                video_result = result.get('video_result')
+                if video_result and video_result.get('video_url'):
+                    try:
+                        from datetime import datetime
+                        article.aigc_animation_url = video_result.get('video_url')
+                        article.aigc_animation_created_at = datetime.utcnow()
+                        db.session.commit()
+                        print(f"✅ 已更新文章 {article_id} 的AIGC动画URL: {article.aigc_animation_url}")
+                    except Exception as e:
+                        print(f"⚠️ 更新文章AIGC动画URL失败: {e}")
+                        db.session.rollback()
+
                 return success({
                     'video_result': result.get('video_result'),
                     'ai_images': result.get('ai_images'),
@@ -2463,6 +2477,20 @@ def generate_unified_aigc():
 
             if result.get('success'):
                 print("✅ 轮播视频生成成功")
+
+                # 更新文章的AIGC动画URL
+                video_result = result.get('video_result')
+                if video_result and video_result.get('video_url'):
+                    try:
+                        from datetime import datetime
+                        article.aigc_animation_url = video_result.get('video_url')
+                        article.aigc_animation_created_at = datetime.utcnow()
+                        db.session.commit()
+                        print(f"✅ 已更新文章 {article_id} 的AIGC动画URL: {article.aigc_animation_url}")
+                    except Exception as e:
+                        print(f"⚠️ 更新文章AIGC动画URL失败: {e}")
+                        db.session.rollback()
+
                 return success({
                     'video_result': result.get('video_result'),
                     'ai_images': result.get('ai_images'),

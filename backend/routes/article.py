@@ -108,6 +108,10 @@ def get_articles():
                 'evaluation': article.evaluation,
                 **image_urls,
                 **video_urls,
+                # AIGC动画相关字段
+                'aigc_animation_url': article.aigc_animation_url,
+                'aigc_animation_created_at': article.aigc_animation_created_at.isoformat() if article.aigc_animation_created_at else None,
+                'has_aigc_animation': bool(article.aigc_animation_url),  # 便于前端判断
                 'created_at': article.created_at.isoformat() if article.created_at else None,
                 'updated_at': article.updated_at.isoformat() if article.updated_at else None,
                 'likes_count': likes_count,
@@ -593,6 +597,10 @@ def search_articles():
                 'evaluation': article.evaluation,
                 **image_urls,
                 **video_urls,
+                # AIGC动画相关字段
+                'aigc_animation_url': article.aigc_animation_url,
+                'aigc_animation_created_at': article.aigc_animation_created_at.isoformat() if article.aigc_animation_created_at else None,
+                'has_aigc_animation': bool(article.aigc_animation_url),  # 便于前端判断
                 'created_at': article.created_at.isoformat() if article.created_at else None,
                 'updated_at': article.updated_at.isoformat() if article.updated_at else None,
                 'likes_count': likes_count,
@@ -710,6 +718,10 @@ def get_user_articles(user_id):
                 'evaluation': article.evaluation,
                 **image_urls,
                 **video_urls,
+                # AIGC动画相关字段
+                'aigc_animation_url': article.aigc_animation_url,
+                'aigc_animation_created_at': article.aigc_animation_created_at.isoformat() if article.aigc_animation_created_at else None,
+                'has_aigc_animation': bool(article.aigc_animation_url),  # 便于前端判断
                 'created_at': article.created_at.isoformat() if article.created_at else None,
                 'updated_at': article.updated_at.isoformat() if article.updated_at else None,
                 'likes_count': likes_count,
@@ -871,6 +883,10 @@ def get_collaborative_article_recommendations():
                     'evaluation': article.evaluation,
                     **image_urls,
                     **video_urls,
+                    # AIGC动画相关字段
+                    'aigc_animation_url': article.aigc_animation_url,
+                    'aigc_animation_created_at': article.aigc_animation_created_at.isoformat() if article.aigc_animation_created_at else None,
+                    'has_aigc_animation': bool(article.aigc_animation_url),  # 便于前端判断
                     'created_at': article.created_at.isoformat() if article.created_at else None,
                     'updated_at': article.updated_at.isoformat() if article.updated_at else None,
                     'likes_count': likes_count,
@@ -974,6 +990,10 @@ def get_for_you_article_recommendations():
                     'evaluation': article.evaluation,
                     **image_urls,
                     **video_urls,
+                    # AIGC动画相关字段
+                    'aigc_animation_url': article.aigc_animation_url,
+                    'aigc_animation_created_at': article.aigc_animation_created_at.isoformat() if article.aigc_animation_created_at else None,
+                    'has_aigc_animation': bool(article.aigc_animation_url),  # 便于前端判断
                     'created_at': article.created_at.isoformat() if article.created_at else None,
                     'updated_at': article.updated_at.isoformat() if article.updated_at else None,
                     'likes_count': likes_count,

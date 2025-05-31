@@ -90,6 +90,8 @@ CREATE TABLE `articles` (
   `image_url_6` varchar(255) DEFAULT NULL,
   `video_url_2` varchar(255) DEFAULT NULL,
   `video_url_3` varchar(255) DEFAULT NULL,
+  `aigc_animation_url` varchar(500) DEFAULT NULL COMMENT 'AIGC生成的动画视频URL',
+  `aigc_animation_created_at` datetime DEFAULT NULL COMMENT 'AIGC动画生成时间',
   `created_at` datetime DEFAULT CURRENT_TIMESTAMP,
   `updated_at` datetime DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`article_id`),
