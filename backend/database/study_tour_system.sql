@@ -1105,7 +1105,7 @@ INSERT INTO `edges2` (`id`, `src_id`, `des_id`, `weight`, `crowding`, `is_car`) 
 INSERT INTO `edges2` (`id`, `src_id`, `des_id`, `weight`, `crowding`, `is_car`) VALUES (175, 20, 18, 148, 1, 1);
 INSERT INTO `edges2` (`id`, `src_id`, `des_id`, `weight`, `crowding`, `is_car`) VALUES (176, 18, 30, 50, 1, 1);
 INSERT INTO `edges2` (`id`, `src_id`, `des_id`, `weight`, `crowding`, `is_car`) VALUES (177, 30, 32, 228, 1, 2);
-INSERT INTO `edges2` (`id`, `src_id`, `des_id`, `weight`, `crowding`, `is_car`) VALUES (178, 32, 34, 443, 1, 2);
+INSERT INTO `edges2` (`id`, `src_id`, `des_id`, `weight`, `crowding`, `is_car`) VALUES (178, 30, 34, 443, 1, 2);
 INSERT INTO `edges2` (`id`, `src_id`, `des_id`, `weight`, `crowding`, `is_car`) VALUES (179, 34, 125, 137, 1, 2);
 INSERT INTO `edges2` (`id`, `src_id`, `des_id`, `weight`, `crowding`, `is_car`) VALUES (180, 125, 41, 247, 1, 2);
 INSERT INTO `edges2` (`id`, `src_id`, `des_id`, `weight`, `crowding`, `is_car`) VALUES (181, 41, 45, 270, 1, 2);
@@ -1128,6 +1128,7 @@ INSERT INTO `edges2` (`id`, `src_id`, `des_id`, `weight`, `crowding`, `is_car`) 
 INSERT INTO `edges2` (`id`, `src_id`, `des_id`, `weight`, `crowding`, `is_car`) VALUES (198, 10, 6, 40, 1, 0);
 INSERT INTO `edges2` (`id`, `src_id`, `des_id`, `weight`, `crowding`, `is_car`) VALUES (199, 60, 6, 80, 1, 0);
 INSERT INTO `edges2` (`id`, `src_id`, `des_id`, `weight`, `crowding`, `is_car`) VALUES (200, 8, 7, 85, 1, 0);
+INSERT INTO `edges2` (`id`, `src_id`, `des_id`, `weight`, `crowding`, `is_car`) VALUES (201, 32, 66, 294, 1, 2);
 COMMIT;
 
 SET FOREIGN_KEY_CHECKS = 1;

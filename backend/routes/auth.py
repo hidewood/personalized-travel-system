@@ -78,3 +78,23 @@ def login():
         'token': token
     }, 'Login successful')
 
+# 调试用：列出所有用户
+@auth_bp.route('/debug/users', methods=['GET'])
+def debug_list_users():
+    """调试用：列出所有用户"""
+    try:
+        users = User.query.all()
+        user_list = []
+        for user in users:
+            user_list.append({
+                'user_id': user.user_id,
+                'username': user.username,
+                'email': user.email
+            })
+        return success({
+            'users': user_list,
+            'count': len(user_list)
+        }, f'Found {len(user_list)} users')
+    except Exception as e:
+        return error(str(e))
+

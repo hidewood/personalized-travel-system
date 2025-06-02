@@ -94,20 +94,32 @@ def query_locations():
 
         # 构建查询词（优先使用name，其次keyword）
         query_text = name or keyword or ''
+        print(f"实际查询词: '{query_text}'")
 
         # 第一步：模糊搜索匹配
         matched_locations = []
         if query_text:
             matched_locations = LocationFinder.fuzzy_search_locations(all_locations, query_text, limit=None)
+            print(f"模糊搜索找到 {len(matched_locations)} 个匹配结果")
+
+            # 显示前5个匹配结果的详细信息
+            if matched_locations:
+                print("前5个匹配结果:")
+                for i, loc in enumerate(matched_locations[:5]):
+                    score = LocationFinder._calculate_relevance_score(loc, query_text)
+                    print(f"  {i+1}. {getattr(loc, 'name', 'N/A')} (评分: {score:.1f})")
         else:
             # 如果没有查询词，返回所有地点
             matched_locations = all_locations
+            print("无查询词，返回所有地点")
 
         # 第二步：类型过滤（使用自实现的过滤算法）
         if type_val and type_val.isdigit():
             type_filter = int(type_val)
             print(f"应用类型过滤: {type_filter}")
+            before_filter = len(matched_locations)
             matched_locations = LocationFinder._filter_by_type(matched_locations, type_filter)
+            print(f"类型过滤后: {before_filter} -> {len(matched_locations)}")
 
         # 第三步：排序（使用自实现的排序算法）
         if sort_order and sort_order.isdigit():
@@ -125,7 +137,7 @@ def query_locations():
 
         algorithm_time = time.time() - algorithm_start_time
         print(f"自实现算法耗时: {algorithm_time:.3f}秒")
-        print(f"匹配结果数量: {len(matched_locations)}")
+        print(f"最终结果数量: {len(matched_locations)}")
 
         # 转换为字典格式
         result = []

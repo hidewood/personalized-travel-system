@@ -17,65 +17,140 @@ class LocationFinder:
     @staticmethod
     def fuzzy_search_locations(locations: List, query: str, limit: int = 10) -> List:
         """
-        高效的地点模糊查找算法
-        
+        高效的地点模糊查找算法 - 优化版本，提高搜索精确度
+
         Args:
             locations: 地点对象列表
             query: 查询关键词
-            limit: 返回结果数量限制
-            
+            limit: 返回结果数量限制 (None表示不限制)
+
         Returns:
             匹配的地点列表，按相关性排序
         """
         if not query or not locations:
             # 如果没有查询词，返回热门地点
-            return LocationFinder._get_popular_locations(locations, limit)
-        
+            return LocationFinder._get_popular_locations(locations, limit or len(locations))
+
         query = query.strip().lower()
-        results = []
-        
-        # 1. 精确匹配 (哈希查找) - 最高优先级
-        exact_matches = LocationFinder._hash_exact_match(locations, query)
-        results.extend(exact_matches)
-        
-        # 2. 前缀匹配 (Trie树查找) - 高优先级
-        if len(results) < limit:
-            prefix_matches = LocationFinder._trie_prefix_match(locations, query)
-            # 去重
-            existing_ids = {loc.location_id for loc in results}
-            for match in prefix_matches:
-                if match.location_id not in existing_ids and len(results) < limit:
-                    results.append(match)
-                    existing_ids.add(match.location_id)
-        
-        # 3. KMP子字符串匹配 - 中等优先级
-        if len(results) < limit:
-            kmp_matches = LocationFinder._kmp_substring_match(locations, query)
-            existing_ids = {loc.location_id for loc in results}
-            for match in kmp_matches:
-                if match.location_id not in existing_ids and len(results) < limit:
-                    results.append(match)
-                    existing_ids.add(match.location_id)
-        
-        # 4. 模糊匹配 (Levenshtein距离) - 低优先级
-        if len(results) < limit:
-            fuzzy_matches = LocationFinder._levenshtein_fuzzy_match(locations, query, max_distance=2)
-            existing_ids = {loc.location_id for loc in results}
-            for match, distance in fuzzy_matches:
-                if match.location_id not in existing_ids and len(results) < limit:
-                    results.append(match)
-                    existing_ids.add(match.location_id)
-        
-        # 5. 分词搜索 - 兜底策略
-        if len(results) < limit:
-            token_matches = LocationFinder._token_based_search(locations, query)
-            existing_ids = {loc.location_id for loc in results}
-            for match in token_matches:
-                if match.location_id not in existing_ids and len(results) < limit:
-                    results.append(match)
-                    existing_ids.add(match.location_id)
-        
-        return results[:limit]
+
+        # 处理limit为None的情况
+        max_limit = limit if limit is not None else len(locations)
+
+        # 使用评分系统进行精确匹配
+        scored_results = []
+
+        for location in locations:
+            score = LocationFinder._calculate_relevance_score(location, query)
+            if score > 0:  # 只保留有相关性的结果
+                scored_results.append((location, score))
+
+        # 按评分降序排序
+        scored_results.sort(key=lambda x: x[1], reverse=True)
+
+        # 提取地点对象
+        results = [location for location, score in scored_results]
+
+        # 如果limit不为None，则限制返回数量
+        if limit is not None:
+            return results[:limit]
+        else:
+            return results
+
+    @staticmethod
+    def _calculate_relevance_score(location, query: str) -> float:
+        """
+        计算地点与查询词的相关性评分
+
+        Args:
+            location: 地点对象
+            query: 查询词
+
+        Returns:
+            相关性评分 (0-100)
+        """
+        score = 0.0
+        query_lower = query.lower()
+
+        # 获取地点名称和关键词
+        name = getattr(location, 'name', '') or ''
+        keyword = getattr(location, 'keyword', '') or ''
+        name_lower = name.lower()
+        keyword_lower = keyword.lower()
+
+        # 1. 精确匹配 - 最高分 (100分)
+        if name_lower == query_lower:
+            return 100.0
+
+        # 2. 关键词精确匹配 - 高分 (90分)
+        if keyword:
+            keywords = [kw.strip().lower() for kw in keyword.split(',')]
+            if query_lower in keywords:
+                return 90.0
+
+        # 3. 名称前缀匹配 - 高分 (80分)
+        if name_lower.startswith(query_lower):
+            return 80.0
+
+        # 4. 关键词前缀匹配 - 中高分 (70分)
+        if keyword:
+            keywords = [kw.strip().lower() for kw in keyword.split(',')]
+            for kw in keywords:
+                if kw.startswith(query_lower):
+                    return 70.0
+
+        # 5. 名称包含查询词 - 中分 (60分)
+        if query_lower in name_lower:
+            return 60.0
+
+        # 6. 关键词包含查询词 - 中分 (50分)
+        if query_lower in keyword_lower:
+            return 50.0
+
+        # 7. 只对长度>=2的查询词进行模糊匹配
+        if len(query_lower) >= 2:
+            # 计算编辑距离，但只对相似度高的进行匹配
+            name_distance = LocationFinder._levenshtein_distance(name_lower, query_lower)
+            max_allowed_distance = max(1, len(query_lower) // 3)  # 允许的最大编辑距离
+
+            if name_distance <= max_allowed_distance:
+                # 根据编辑距离计算分数 (10-40分)
+                similarity = 1 - (name_distance / len(query_lower))
+                score = max(score, similarity * 40)
+
+            # 检查关键词的编辑距离
+            if keyword:
+                keywords = [kw.strip().lower() for kw in keyword.split(',')]
+                for kw in keywords:
+                    if len(kw) >= 2:  # 只检查长度>=2的关键词
+                        kw_distance = LocationFinder._levenshtein_distance(kw, query_lower)
+                        if kw_distance <= max_allowed_distance:
+                            similarity = 1 - (kw_distance / max(len(query_lower), len(kw)))
+                            score = max(score, similarity * 30)
+
+        return score
+
+    @staticmethod
+    def _levenshtein_distance(s1: str, s2: str) -> int:
+        """
+        计算两个字符串的Levenshtein距离 - 简化版本
+        """
+        if len(s1) < len(s2):
+            return LocationFinder._levenshtein_distance(s2, s1)
+
+        if len(s2) == 0:
+            return len(s1)
+
+        previous_row = list(range(len(s2) + 1))
+        for i, c1 in enumerate(s1):
+            current_row = [i + 1]
+            for j, c2 in enumerate(s2):
+                insertions = previous_row[j + 1] + 1
+                deletions = current_row[j] + 1
+                substitutions = previous_row[j] + (c1 != c2)
+                current_row.append(min(insertions, deletions, substitutions))
+            previous_row = current_row
+
+        return previous_row[-1]
 
     @staticmethod
     def _get_popular_locations(locations: List, limit: int) -> List:

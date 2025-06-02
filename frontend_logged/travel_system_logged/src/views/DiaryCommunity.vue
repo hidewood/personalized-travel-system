@@ -1029,8 +1029,42 @@ const handlePostSubmit = () => {
     submitting.value = true
 
     try {
-      // 获取当前用户ID
-      const userId = localStorage.getItem('userId') || 1
+      // 获取当前用户ID - 使用多种方式确保获取到正确的用户ID
+      let userId = null;
+
+      // 1. 尝试从userInfo获取
+      const userInfo = JSON.parse(localStorage.getItem('userInfo') || '{}');
+      if (userInfo.user_id) {
+        userId = userInfo.user_id;
+      }
+
+      // 2. 尝试从currentUser获取
+      if (!userId) {
+        const currentUser = JSON.parse(localStorage.getItem('currentUser') || '{}');
+        userId = currentUser.user_id || currentUser.id;
+      }
+
+      // 3. 尝试从userId获取
+      if (!userId) {
+        userId = localStorage.getItem('userId');
+      }
+
+      // 4. 检查是否获取到有效的用户ID
+      if (!userId) {
+        ElMessage.error('请先登录后再发布游记');
+        submitting.value = false;
+        return;
+      }
+
+      // 确保用户ID是数字
+      userId = parseInt(userId, 10);
+      if (isNaN(userId)) {
+        ElMessage.error('用户信息异常，请重新登录');
+        submitting.value = false;
+        return;
+      }
+
+      console.log('发布游记使用的用户ID:', userId);
 
       // 准备文章数据
       const articleData = {
@@ -1647,7 +1681,7 @@ const updateHeat = (diary) => {
 
 // 地点建议相关函数
 const queryLocationSuggestions = async (queryString, callback) => {
-  console.log('🏞️ 地点自动补全查询:', queryString);
+  console.log('queryLocationSuggestions 被调用，查询字符串:', queryString);
 
   if (!queryString || queryString.trim().length < 1) {
     console.log('查询字符串为空，返回空数组');
@@ -1656,8 +1690,8 @@ const queryLocationSuggestions = async (queryString, callback) => {
   }
 
   try {
-    console.log('🔍 使用自实现地点查找算法');
-    const startTime = performance.now();
+    console.log('准备调用API，URL:', `http://localhost:5000/api/locations/query`);
+    console.log('请求参数:', { name: queryString, sortOrder: '0' });
 
     // 调用后端API获取地点建议
     const response = await axios.get(`http://localhost:5000/api/locations/query`, {
@@ -1667,10 +1701,8 @@ const queryLocationSuggestions = async (queryString, callback) => {
       }
     });
 
-    const endTime = performance.now();
-    const searchTime = (endTime - startTime).toFixed(2);
-
-    console.log('📊 API响应时间:', searchTime + 'ms');
+    console.log('API响应:', response);
+    console.log('响应数据:', response.data);
 
     if (response.data && Array.isArray(response.data)) {
       // 转换数据格式，添加value字段供el-autocomplete使用
@@ -1682,17 +1714,14 @@ const queryLocationSuggestions = async (queryString, callback) => {
         location_id: location.location_id
       }));
 
-      console.log(`✅ 自实现算法查找完成: 找到 ${suggestions.length} 个地点，耗时 ${searchTime}ms`);
-      console.log('🎯 查找流程: 模糊搜索 → 类型过滤 → 快速排序');
-      console.log('🔧 核心算法: 哈希匹配 + Trie前缀 + KMP子串 + Levenshtein距离 + 分词搜索');
-
+      console.log('转换后的建议数据:', suggestions);
       callback(suggestions);
     } else {
-      console.log('❌ 响应数据格式不正确或为空');
+      console.log('响应数据格式不正确或为空');
       callback([]);
     }
   } catch (error) {
-    console.error('❌ 获取地点建议失败:', error);
+    console.error('获取地点建议失败:', error);
     console.error('错误详情:', error.response);
     callback([]);
   }

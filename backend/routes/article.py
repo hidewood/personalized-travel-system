@@ -158,11 +158,31 @@ def add_article():
             if not user_id or not title or not content or not location:
                 return error('Missing required fields')
 
+            # 转换user_id为整数
+            print(f"表单提交 - 原始user_id: {user_id} (类型: {type(user_id)})")
+            try:
+                user_id = int(user_id)
+                print(f"表单提交 - 转换后user_id: {user_id}")
+            except (ValueError, TypeError):
+                print(f"表单提交 - user_id转换失败: {user_id}")
+                return error('Invalid user_id format')
+
+            # 检查用户是否存在
+            from models.user import User
+            print(f"表单提交 - 查询用户ID: {user_id}")
+            user = User.query.get(user_id)
+            if not user:
+                # 列出所有存在的用户ID
+                all_users = User.query.all()
+                existing_user_ids = [u.user_id for u in all_users]
+                print(f"表单提交 - 用户ID {user_id} 不存在。现有用户ID: {existing_user_ids}")
+                return error(f'User not found. Available user IDs: {existing_user_ids}')
+
             # 初始化服务
             service = ArticleService()
 
             # 添加文章
-            article_id = service.add_article(int(user_id), title, content, location, tags_list)
+            article_id = service.add_article(user_id, title, content, location, tags_list)
 
             if not article_id:
                 return error('Failed to add article')
@@ -282,6 +302,26 @@ def add_article():
             if not user_id or not title or not content or not location:
                 return error('Missing required fields')
 
+            # 转换user_id为整数
+            print(f"原始user_id: {user_id} (类型: {type(user_id)})")
+            try:
+                user_id = int(user_id)
+                print(f"转换后user_id: {user_id}")
+            except (ValueError, TypeError):
+                print(f"user_id转换失败: {user_id}")
+                return error('Invalid user_id format')
+
+            # 检查用户是否存在
+            from models.user import User
+            print(f"查询用户ID: {user_id}")
+            user = User.query.get(user_id)
+            if not user:
+                # 列出所有存在的用户ID
+                all_users = User.query.all()
+                existing_user_ids = [u.user_id for u in all_users]
+                print(f"用户ID {user_id} 不存在。现有用户ID: {existing_user_ids}")
+                return error(f'User not found. Available user IDs: {existing_user_ids}')
+
             # 初始化服务
             service = ArticleService()
 
@@ -329,7 +369,10 @@ def add_article():
 
     except Exception as e:
         db.session.rollback()
-        return error(str(e))
+        print(f"Error adding article: {e}")
+        import traceback
+        traceback.print_exc()
+        return error(f'Error adding article: {str(e)}')
 
 @article_bp.route('/<int:article_id>', methods=['GET'])
 def get_article(article_id):
