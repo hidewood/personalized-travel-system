@@ -96,6 +96,32 @@
                 <el-icon><i class="el-icon-document"></i></el-icon>
               </div>
               <h2 class="content-title">{{ isEditMode ? '编辑日记' : '日记内容' }}</h2>
+              <!-- 全文检索按钮 - 只在查看模式显示 -->
+              <div v-if="!isEditMode" class="content-search">
+                <el-input
+                  v-model="searchKeyword"
+                  placeholder="搜索内容..."
+                  size="small"
+                  clearable
+                  @input="handleContentSearch"
+                  @clear="clearContentSearch"
+                  class="search-input"
+                >
+                  <template #prefix>
+                    <el-icon><Search /></el-icon>
+                  </template>
+                </el-input>
+                <el-button
+                  v-if="searchKeyword"
+                  @click="clearContentSearch"
+                  size="small"
+                  type="info"
+                  plain
+                  class="clear-search-btn"
+                >
+                  清除标记
+                </el-button>
+              </div>
               <!-- 编辑模式控制按钮 -->
               <div v-if="isEditMode" class="edit-controls">
                 <el-button @click="cancelEdit" size="small">取消</el-button>
@@ -113,7 +139,7 @@
                   <span>{{ formatDate(diary.created_at) }}</span>
                 </div>
                 <div class="content-divider"></div>
-                <div class="content" v-html="diary.content"></div>
+                <div class="content" v-html="highlightedContent" ref="contentRef"></div>
                 <div class="content-tags" v-if="diary.tags && diary.tags.length">
                   <div class="tag-icon">
                     <el-icon><i class="el-icon-collection-tag"></i></el-icon>
@@ -516,7 +542,7 @@
 import { ref, onMounted, watch, onBeforeUnmount, computed } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { ElMessage } from 'element-plus';
-import { ArrowLeft, View, ChatDotRound, Collection, StarFilled, PictureFilled, Star, VideoCamera, Download, Share, Refresh, Loading, Warning, Edit } from '@element-plus/icons-vue';
+import { ArrowLeft, View, ChatDotRound, Collection, StarFilled, PictureFilled, Star, VideoCamera, Download, Share, Refresh, Loading, Warning, Edit, Search } from '@element-plus/icons-vue';
 import axios from 'axios';
 import { getCurrentUser } from '@/api/auth';
 import { article as articleApi } from '@/api/articles';
@@ -574,6 +600,10 @@ const editLoading = ref(false);
 const inputVisible = ref(false);
 const inputValue = ref('');
 const inputRef = ref(null);
+
+// 全文检索相关状态
+const searchKeyword = ref('');
+const contentRef = ref(null);
 
 // 轮播图状态
 const currentImageIndex = ref(0);
@@ -693,6 +723,25 @@ const allVideos = computed(() => {
   if (diary.value.video_url_3) videos.push(diary.value.video_url_3);
 
   return videos.filter(url => url && url.trim() !== '');
+});
+
+// 计算属性：高亮显示的内容
+const highlightedContent = computed(() => {
+  if (!diary.value || !diary.value.content) return '';
+
+  // 如果没有搜索关键词，返回原始内容
+  if (!searchKeyword.value || !searchKeyword.value.trim()) {
+    return diary.value.content;
+  }
+
+  const keyword = searchKeyword.value.trim();
+  const content = diary.value.content;
+
+  // 使用正则表达式进行全局不区分大小写的搜索和替换
+  const regex = new RegExp(`(${keyword.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})`, 'gi');
+
+  // 高亮匹配的文本
+  return content.replace(regex, '<mark class="search-highlight">$1</mark>');
 });
 
 // 轮播图控制函数
@@ -2096,6 +2145,41 @@ const handleInputConfirm = () => {
   }
   inputVisible.value = false;
   inputValue.value = '';
+};
+
+// 全文检索相关方法
+const handleContentSearch = (keyword) => {
+  if (!keyword || !keyword.trim()) {
+    clearContentSearch();
+    return;
+  }
+
+  // 搜索关键词已经通过v-model绑定到searchKeyword
+  // highlightedContent计算属性会自动更新
+  console.log('搜索关键词:', keyword);
+
+  // 滚动到第一个匹配项
+  setTimeout(() => {
+    scrollToFirstMatch();
+  }, 100);
+};
+
+const clearContentSearch = () => {
+  searchKeyword.value = '';
+  console.log('清除搜索标记');
+};
+
+const scrollToFirstMatch = () => {
+  if (!contentRef.value) return;
+
+  const firstHighlight = contentRef.value.querySelector('.search-highlight');
+  if (firstHighlight) {
+    firstHighlight.scrollIntoView({
+      behavior: 'smooth',
+      block: 'center'
+    });
+    console.log('滚动到第一个匹配项');
+  }
 };
 
 // 获取当前用户信息
@@ -3898,6 +3982,66 @@ onBeforeUnmount(() => {
 
   .diary-edit-form .el-form-item__content {
     margin-left: 0 !important;
+  }
+}
+
+/* 全文检索样式 */
+.content-search {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-left: auto;
+}
+
+.search-input {
+  width: 200px;
+}
+
+.clear-search-btn {
+  white-space: nowrap;
+}
+
+.search-highlight {
+  background: linear-gradient(135deg, #FFE082, #FFC107);
+  color: #E65100;
+  padding: 2px 4px;
+  border-radius: 3px;
+  font-weight: 600;
+  box-shadow: 0 1px 3px rgba(255, 193, 7, 0.3);
+  animation: highlight-pulse 2s ease-in-out;
+}
+
+@keyframes highlight-pulse {
+  0% {
+    background: linear-gradient(135deg, #FFE082, #FFC107);
+    transform: scale(1);
+  }
+  50% {
+    background: linear-gradient(135deg, #FFC107, #FF8F00);
+    transform: scale(1.05);
+  }
+  100% {
+    background: linear-gradient(135deg, #FFE082, #FFC107);
+    transform: scale(1);
+  }
+}
+
+/* 响应式搜索样式 */
+@media (max-width: 768px) {
+  .content-header {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 15px;
+  }
+
+  .content-search {
+    width: 100%;
+    margin-left: 0;
+  }
+
+  .search-input {
+    flex: 1;
+    width: auto;
   }
 }
 </style>

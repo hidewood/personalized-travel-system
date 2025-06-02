@@ -519,12 +519,27 @@ const fetchRestaurantComments = async () => {
 
     // 由于我们修改了axios拦截器，response现在直接是后端返回的数据
     if (response && response.code === 0 && response.data) {
-      if (foodData.value) {
-        foodData.value.reviews = response.data;
+      // 确保foodData存在，如果不存在则初始化
+      if (!foodData.value) {
+        foodData.value = {};
       }
+      foodData.value.reviews = response.data;
+      console.log('成功获取餐馆评论:', response.data.length, '条评论');
+    } else {
+      console.log('获取餐馆评论失败或无评论数据');
+      // 确保reviews字段存在，即使是空数组
+      if (!foodData.value) {
+        foodData.value = {};
+      }
+      foodData.value.reviews = [];
     }
   } catch (error) {
     console.error('获取餐馆评论出错:', error);
+    // 出错时也要确保reviews字段存在
+    if (!foodData.value) {
+      foodData.value = {};
+    }
+    foodData.value.reviews = [];
   }
 };
 
@@ -558,13 +573,24 @@ const fetchRestaurantRating = async () => {
 // 这样可以避免重复增加浏览量
 
 // 页面加载时获取数据
-onMounted(() => {
+onMounted(async () => {
   // 滚动到页面顶部
   window.scrollTo(0, 0);
 
-  fetchFoodDetail(); // 这个API调用已经会增加浏览量
-  fetchRestaurantComments();
-  fetchRestaurantRating(); // 获取餐馆评分
+  try {
+    // 先获取基本信息
+    await fetchFoodDetail(); // 这个API调用已经会增加浏览量
+
+    // 然后并行获取评论和评分数据
+    await Promise.all([
+      fetchRestaurantComments(),
+      fetchRestaurantRating()
+    ]);
+
+    console.log('所有数据加载完成');
+  } catch (error) {
+    console.error('页面数据加载失败:', error);
+  }
   // 移除了increaseViewCount()调用，避免重复增加浏览量
 });
 </script>

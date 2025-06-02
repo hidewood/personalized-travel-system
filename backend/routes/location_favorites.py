@@ -42,7 +42,16 @@ def add_favorite():
         favorite = LocationFavorite(user_id=user_id, location_id=location_id)
         db.session.add(favorite)
         db.session.commit()
-        
+
+        # 强制刷新推荐数据缓存
+        try:
+            from utils.data_manager import DataManager
+            data_manager = DataManager()
+            data_manager.refresh_data(force=True)
+            print(f"用户 {user_id} 收藏景点 {location_id} 后，已强制刷新推荐数据")
+        except Exception as refresh_error:
+            print(f"刷新推荐数据失败: {refresh_error}")
+
         return success({}, 'Location added to favorites')
     except Exception as e:
         db.session.rollback()
@@ -72,7 +81,16 @@ def remove_favorite():
         # 移除收藏
         db.session.delete(favorite)
         db.session.commit()
-        
+
+        # 强制刷新推荐数据缓存
+        try:
+            from utils.data_manager import DataManager
+            data_manager = DataManager()
+            data_manager.refresh_data(force=True)
+            print(f"用户 {user_id} 取消收藏景点 {location_id} 后，已强制刷新推荐数据")
+        except Exception as refresh_error:
+            print(f"刷新推荐数据失败: {refresh_error}")
+
         return success({}, 'Location removed from favorites')
     except Exception as e:
         db.session.rollback()

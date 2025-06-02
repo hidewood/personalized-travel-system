@@ -1,10 +1,10 @@
 from utils.database import db
 import datetime
-from utils.time_helper import get_china_now, format_time_for_api, ensure_timezone
+from utils.time_helper import get_china_now, format_time_for_api, ensure_timezone, get_utc_now as get_utc_now_helper
 
 def get_utc_now():
     """Get current UTC time in a timezone-aware format"""
-    return datetime.datetime.now(datetime.timezone.utc)
+    return get_utc_now_helper()
 
 class Article(db.Model):
     """

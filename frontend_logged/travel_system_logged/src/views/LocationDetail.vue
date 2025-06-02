@@ -251,10 +251,36 @@ const updateBrowseCount = async () => {
       return;
     }
 
-    // 直接使用硬编码的用户ID进行测试
-    // 这是一个临时解决方案，用于测试浏览计数功能
-    let userId = 1; // 假设用户ID为1
-    console.log('更新浏览计数 - 使用硬编码的用户ID:', userId);
+    // 获取当前用户ID
+    let userId = null;
+
+    // 1. 从currentUser获取
+    if (currentUser.value) {
+      userId = currentUser.value.user_id || currentUser.value.id;
+    }
+
+    // 2. 从localStorage获取
+    if (!userId) {
+      userId = localStorage.getItem('userId');
+    }
+
+    // 3. 从localStorage获取用户信息
+    if (!userId) {
+      const userStr = localStorage.getItem('currentUser');
+      if (userStr) {
+        try {
+          const user = JSON.parse(userStr);
+          userId = user.user_id || user.id;
+        } catch (e) {
+          console.error('解析用户信息失败:', e);
+        }
+      }
+    }
+
+    if (!userId) {
+      console.warn('无法更新浏览计数：用户ID不存在');
+      return;
+    }
 
     console.log('正在更新浏览计数:', {
       location_id: location.value.location_id,
@@ -262,16 +288,17 @@ const updateBrowseCount = async () => {
     });
 
     const response = await updateLocationBrowseCount(location.value.location_id, {
-      user_id: userId
+      user_id: parseInt(userId)
     });
 
     console.log('浏览计数更新响应:', response);
 
     // 更新本地显示的人气值
-    if (response && response.data) {
+    if (response && response.data && response.data.code === 0) {
       console.log('浏览计数已更新');
-      // 可以选择更新本地显示的人气值
+      // 立即更新本地显示的人气值
       location.value.popularity = (location.value.popularity || 0) + 1;
+      console.log('本地人气值已更新为:', location.value.popularity);
     }
   } catch (error) {
     console.error('更新浏览计数失败:', error);

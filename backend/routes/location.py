@@ -254,6 +254,15 @@ def update_browse_count(location_id=None):
 
         db.session.commit()
 
+        # 强制刷新推荐数据缓存
+        try:
+            from utils.data_manager import DataManager
+            data_manager = DataManager()
+            data_manager.refresh_data(force=True)
+            print(f"景点 {location_id} 浏览计数更新后，已强制刷新推荐数据")
+        except Exception as refresh_error:
+            print(f"刷新推荐数据失败: {refresh_error}")
+
         return success({}, 'Browse count updated successfully')
     except Exception as e:
         db.session.rollback()

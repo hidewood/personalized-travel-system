@@ -116,7 +116,7 @@
               <p class="place-address">{{ item.address }}</p>
               <div class="rating-section">
                 <span class="rating-value">⭐ {{ item.rating ?? item.evaluation }}</span>
-                <span class="rating-count">({{ item.reviews ?? item.popularity }})</span>
+                <span class="rating-count">({{ item.popularity }} 人气)</span>
               </div>
 
               <!-- 推荐原因 (仅在个性化推荐时显示) -->
@@ -727,6 +727,15 @@ const viewDetail = async (locationId) => {
         try {
           const response = await updateLocationBrowseCount(locationId, { user_id: userId });
           console.log(`已更新地点 ${locationId} 的浏览计数:`, response);
+
+          // 更新本地显示的热度值
+          const locationIndex = allAttractions.value.findIndex(item => item.location_id === locationId);
+          if (locationIndex !== -1) {
+            // 增加人气值
+            const oldPopularity = allAttractions.value[locationIndex].popularity || 0;
+            allAttractions.value[locationIndex].popularity = oldPopularity + 1;
+            console.log(`已更新本地景点 ${locationId} 的热度显示: ${oldPopularity} -> ${allAttractions.value[locationIndex].popularity}`);
+          }
         } catch (error) {
           console.error('更新浏览计数失败:', error);
           // 不影响用户体验，静默失败
@@ -813,10 +822,12 @@ onMounted(async () => {
   fetchRecommendations();
 });
 
-// 当页面被激活时重新获取数据（从详情页返回时）
-onActivated(() => {
-  console.log('RecommendAdvise 页面被激活，重新获取数据');
-  fetchRecommendations();
+// 组件激活时执行（从其他页面返回时）
+onActivated(async () => {
+  console.log('推荐页面被激活，刷新数据');
+
+  // 刷新推荐数据以反映最新的热度变化
+  await fetchRecommendations();
 });
 
 </script>

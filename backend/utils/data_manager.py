@@ -17,7 +17,7 @@ class DataManager:
 
     _instance = None
     _last_refresh_time = 0
-    _refresh_interval = 300  # 5分钟刷新一次
+    _refresh_interval = 60  # 1分钟刷新一次，更快响应用户行为变化
 
     def __new__(cls):
         """单例模式"""
@@ -170,3 +170,42 @@ class DataManager:
         # 确保数据是最新的
         self.refresh_data()
         return self._user_browse_history.copy()
+
+    def get_user_favorites(self, user_id: int) -> List[int]:
+        """
+        获取用户收藏的景点列表
+
+        Args:
+            user_id: 用户ID
+
+        Returns:
+            用户收藏的景点ID列表
+        """
+        try:
+            from models.favorite import Favorite
+            favorites = Favorite.query.filter_by(user_id=user_id).all()
+            return [fav.location_id for fav in favorites if fav.location_id is not None]
+        except Exception as e:
+            print(f"获取用户收藏数据失败: {e}")
+            return []
+
+    def get_all_users_favorites(self) -> Dict[int, List[int]]:
+        """
+        获取所有用户的收藏数据
+
+        Returns:
+            所有用户的收藏数据 {user_id: [location_id1, location_id2, ...]}
+        """
+        try:
+            from models.favorite import Favorite
+            favorites = Favorite.query.all()
+            user_favorites = {}
+            for fav in favorites:
+                if fav.location_id is not None:  # 只考虑景点收藏
+                    if fav.user_id not in user_favorites:
+                        user_favorites[fav.user_id] = []
+                    user_favorites[fav.user_id].append(fav.location_id)
+            return user_favorites
+        except Exception as e:
+            print(f"获取所有用户收藏数据失败: {e}")
+            return {}

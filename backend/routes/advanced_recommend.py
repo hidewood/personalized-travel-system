@@ -357,13 +357,19 @@ def get_for_you_recommendations():
             # 获取用户浏览历史
             user_history = data_manager.get_user_browse_history(user_id)
 
+            # 获取用户收藏数据
+            user_favorites = data_manager.get_user_favorites(user_id)
+
             # 获取所有用户的浏览历史
             all_users_history = data_manager.get_all_users_browse_history()
 
-            # 使用混合推荐算法
+            # 获取所有用户的收藏数据
+            all_users_favorites = data_manager.get_all_users_favorites()
+
+            # 使用增强的混合推荐算法（考虑收藏数据）
             start_time = time.time()
-            recommendations = RecommendationAlgorithms.hybrid_recommendation(
-                locations, user_history, all_users_history, limit=30
+            recommendations = RecommendationAlgorithms.enhanced_hybrid_recommendation(
+                locations, user_history, user_favorites, all_users_history, all_users_favorites, limit=30
             )
             elapsed_time = time.time() - start_time
 

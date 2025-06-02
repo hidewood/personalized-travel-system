@@ -480,6 +480,175 @@ class RecommendationAlgorithms:
 
         return result
 
+    @staticmethod
+    def enhanced_hybrid_recommendation(locations: List[Dict], user_history: Dict[int, int],
+                                     user_favorites: List[int], all_users_history: Dict[int, Dict[int, int]],
+                                     all_users_favorites: Dict[int, List[int]],
+                                     weights: Dict[str, float] = None,
+                                     limit: Optional[int] = None) -> List[Dict]:
+        """
+        增强的混合推荐算法（考虑收藏数据）
+
+        Args:
+            locations: 景点列表
+            user_history: 用户浏览历史 {location_id: count}
+            user_favorites: 用户收藏的景点ID列表
+            all_users_history: 所有用户的浏览历史 {user_id: {location_id: count}}
+            all_users_favorites: 所有用户的收藏数据 {user_id: [location_id1, location_id2, ...]}
+            weights: 各个推荐方法的权重
+            limit: 返回结果数量限制
+
+        Returns:
+            推荐的景点列表
+        """
+        # 设置默认权重
+        if weights is None:
+            weights = {
+                'collaborative': 1.0,
+                'content': 1.0,
+                'popularity': 0.5,
+                'favorites': 1.5  # 收藏权重更高
+            }
+
+        # 如果用户没有任何行为数据，返回热门景点
+        if not user_history and not user_favorites:
+            return RecommendationAlgorithms.sort_by_popularity(locations, limit)
+
+        # 用户已浏览和收藏的景点ID集合
+        user_locations = set(user_history.keys()) | set(user_favorites)
+
+        # 构建景点映射
+        location_map = {loc['location_id']: loc for loc in locations}
+
+        # 1. 协同过滤推荐（基于浏览历史）
+        collaborative_scores = {}
+        if user_history:
+            collaborative_scores = RecommendationAlgorithms._collaborative_filtering_scores(
+                user_history, all_users_history, location_map
+            )
+
+        # 2. 基于收藏的协同过滤推荐
+        favorites_collaborative_scores = {}
+        if user_favorites:
+            favorites_collaborative_scores = RecommendationAlgorithms._favorites_collaborative_filtering_scores(
+                user_favorites, all_users_favorites, location_map
+            )
+
+        # 3. 内容过滤推荐
+        content_scores = {}
+        if user_history or user_favorites:
+            # 合并用户偏好数据
+            combined_preferences = user_history.copy()
+            for fav_id in user_favorites:
+                combined_preferences[fav_id] = combined_preferences.get(fav_id, 0) + 3  # 收藏权重为3
+
+            content_scores = RecommendationAlgorithms._content_filtering_scores(
+                combined_preferences, location_map
+            )
+
+        # 4. 热度推荐
+        popular_scores = RecommendationAlgorithms._popularity_scores(location_map)
+
+        # 计算混合得分
+        hybrid_scores = defaultdict(float)
+
+        # 获取所有景点ID
+        all_location_ids = set()
+        all_location_ids.update(collaborative_scores.keys())
+        all_location_ids.update(favorites_collaborative_scores.keys())
+        all_location_ids.update(content_scores.keys())
+        all_location_ids.update(popular_scores.keys())
+
+        # 跳过用户已浏览和收藏的景点
+        all_location_ids = all_location_ids - user_locations
+
+        for location_id in all_location_ids:
+            # 获取各个方法的得分（默认为0）
+            collaborative_score = collaborative_scores.get(location_id, 0) * weights['collaborative']
+            favorites_score = favorites_collaborative_scores.get(location_id, 0) * weights['favorites']
+            content_score = content_scores.get(location_id, 0) * weights['content']
+            popularity_score = popular_scores.get(location_id, 0) * weights['popularity']
+
+            # 计算加权和
+            total_weight = sum(weights.values())
+            hybrid_score = (collaborative_score + favorites_score + content_score + popularity_score) / total_weight
+
+            hybrid_scores[location_id] = hybrid_score
+
+        # 使用自实现的堆排序获取得分最高的景点
+        top_location_ids = RecommendationAlgorithms._custom_heap_top_k(
+            list(hybrid_scores.items()),
+            limit if limit else len(hybrid_scores),
+            key_func=lambda x: x[1],
+            reverse=True
+        )
+
+        # 转换为景点列表
+        result = []
+        for location_id, score in top_location_ids:
+            location = location_map.get(location_id)
+            if location:
+                location_copy = location.copy()
+                location_copy['enhanced_hybrid_score'] = score
+                result.append(location_copy)
+
+        return result
+
+    @staticmethod
+    def _favorites_collaborative_filtering_scores(user_favorites: List[int],
+                                                all_users_favorites: Dict[int, List[int]],
+                                                location_map: Dict[int, Dict]) -> Dict[int, float]:
+        """
+        基于收藏数据的协同过滤评分
+
+        Args:
+            user_favorites: 用户收藏的景点ID列表
+            all_users_favorites: 所有用户的收藏数据
+            location_map: 景点映射
+
+        Returns:
+            景点ID到评分的映射
+        """
+        if not user_favorites or not all_users_favorites:
+            return {}
+
+        user_favorites_set = set(user_favorites)
+        scores = defaultdict(float)
+
+        # 计算与其他用户的相似度
+        for other_user_id, other_favorites in all_users_favorites.items():
+            if not other_favorites:
+                continue
+
+            other_favorites_set = set(other_favorites)
+
+            # 计算Jaccard相似度
+            intersection = user_favorites_set & other_favorites_set
+            union = user_favorites_set | other_favorites_set
+
+            if len(union) == 0:
+                continue
+
+            similarity = len(intersection) / len(union)
+
+            # 如果相似度太低，跳过
+            if similarity < 0.1:
+                continue
+
+            # 为相似用户收藏但当前用户未收藏的景点加分
+            for location_id in other_favorites:
+                if location_id not in user_favorites_set and location_id in location_map:
+                    scores[location_id] += similarity
+
+        # 归一化得分
+        if scores:
+            max_score = max(scores.values())
+            if max_score > 0:
+                for location_id in scores:
+                    scores[location_id] /= max_score
+
+        return dict(scores)
+
     # ===== 高效排序算法实现 =====
 
     @staticmethod

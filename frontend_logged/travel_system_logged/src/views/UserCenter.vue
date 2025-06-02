@@ -66,6 +66,19 @@
                           <span class="post-date">{{ formatDate(diary.createTime) }}</span>
                         </div>
                       </div>
+                      <!-- 删除按钮 - 只在我的日记标签页显示 -->
+                      <div v-if="activeTab === 'diaries'" class="diary-actions">
+                        <el-button
+                          type="danger"
+                          size="small"
+                          circle
+                          @click="deleteDiary(diary)"
+                          class="delete-btn"
+                          title="删除日记"
+                        >
+                          <el-icon><Delete /></el-icon>
+                        </el-button>
+                      </div>
                     </div>
 
                     <div class="diary-content">
@@ -699,6 +712,58 @@ const handleViewClick = (diary) => {
   // 添加来源参数，便于返回按钮识别
   router.push(`/diary/detail/${diary.id}?from=user-center`)
 }
+
+// 删除日记
+const deleteDiary = async (diary) => {
+  try {
+    // 确认删除
+    await ElMessageBox.confirm(
+      `确定要删除日记《${diary.title}》吗？此操作不可恢复。`,
+      '删除确认',
+      {
+        confirmButtonText: '确定删除',
+        cancelButtonText: '取消',
+        type: 'warning',
+        confirmButtonClass: 'el-button--danger'
+      }
+    );
+
+    // 执行删除
+    const response = await axios.delete(`http://localhost:5000/api/articles/${diary.id}`, {
+      data: {
+        user_id: userInfo.value.id
+      }
+    });
+
+    console.log('删除API响应:', response);
+
+    // 检查响应状态和数据
+    if (response.status === 200 && response.data) {
+      // 检查后端返回的成功标识
+      if (response.data.code === 0 || response.data.success === true || response.data.message === 'Article deleted successfully') {
+        ElMessage.success('日记删除成功');
+
+        // 从列表中移除已删除的日记
+        const index = diaryList.value.findIndex(item => item.id === diary.id);
+        if (index !== -1) {
+          diaryList.value.splice(index, 1);
+        }
+
+        // 重新获取日记列表以确保数据同步
+        await fetchUserDiaries();
+      } else {
+        ElMessage.error(response.data?.message || '删除失败');
+      }
+    } else {
+      ElMessage.error('删除请求失败');
+    }
+  } catch (error) {
+    if (error !== 'cancel') { // 用户取消删除不显示错误
+      console.error('删除日记失败:', error);
+      ElMessage.error('删除失败，请稍后再试');
+    }
+  }
+};
 
 // 获取地点名称 (保留以备将来使用)
 // const getLocationName = (locationId) => {
@@ -3835,6 +3900,54 @@ const handleLogout = async () => {
   line-height: 1.6;
   margin: 10px 0;
   font-size: 14px;
+}
+
+/* 日记删除按钮样式 */
+.diary-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+}
+
+.diary-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.delete-btn {
+  background: linear-gradient(135deg, #ff6b6b, #ee5a52);
+  border: none;
+  color: white;
+  width: 32px;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.3s ease;
+  box-shadow: 0 2px 8px rgba(255, 107, 107, 0.3);
+}
+
+.delete-btn:hover {
+  background: linear-gradient(135deg, #ff5252, #d32f2f);
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(255, 107, 107, 0.4);
+}
+
+.delete-btn:active {
+  transform: translateY(0);
+  box-shadow: 0 2px 6px rgba(255, 107, 107, 0.3);
+}
+
+/* 响应式设计 */
+@media (max-width: 768px) {
+  .diary-header {
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .diary-actions {
+    align-self: flex-end;
+  }
 }
 
 </style>
