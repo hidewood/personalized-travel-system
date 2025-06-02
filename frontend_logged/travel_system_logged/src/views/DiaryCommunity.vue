@@ -1647,7 +1647,7 @@ const updateHeat = (diary) => {
 
 // 地点建议相关函数
 const queryLocationSuggestions = async (queryString, callback) => {
-  console.log('queryLocationSuggestions 被调用，查询字符串:', queryString);
+  console.log('🏞️ 地点自动补全查询:', queryString);
 
   if (!queryString || queryString.trim().length < 1) {
     console.log('查询字符串为空，返回空数组');
@@ -1656,8 +1656,8 @@ const queryLocationSuggestions = async (queryString, callback) => {
   }
 
   try {
-    console.log('准备调用API，URL:', `http://localhost:5000/api/locations/query`);
-    console.log('请求参数:', { name: queryString, sortOrder: '0' });
+    console.log('🔍 使用自实现地点查找算法');
+    const startTime = performance.now();
 
     // 调用后端API获取地点建议
     const response = await axios.get(`http://localhost:5000/api/locations/query`, {
@@ -1667,8 +1667,10 @@ const queryLocationSuggestions = async (queryString, callback) => {
       }
     });
 
-    console.log('API响应:', response);
-    console.log('响应数据:', response.data);
+    const endTime = performance.now();
+    const searchTime = (endTime - startTime).toFixed(2);
+
+    console.log('📊 API响应时间:', searchTime + 'ms');
 
     if (response.data && Array.isArray(response.data)) {
       // 转换数据格式，添加value字段供el-autocomplete使用
@@ -1680,14 +1682,17 @@ const queryLocationSuggestions = async (queryString, callback) => {
         location_id: location.location_id
       }));
 
-      console.log('转换后的建议数据:', suggestions);
+      console.log(`✅ 自实现算法查找完成: 找到 ${suggestions.length} 个地点，耗时 ${searchTime}ms`);
+      console.log('🎯 查找流程: 模糊搜索 → 类型过滤 → 快速排序');
+      console.log('🔧 核心算法: 哈希匹配 + Trie前缀 + KMP子串 + Levenshtein距离 + 分词搜索');
+
       callback(suggestions);
     } else {
-      console.log('响应数据格式不正确或为空');
+      console.log('❌ 响应数据格式不正确或为空');
       callback([]);
     }
   } catch (error) {
-    console.error('获取地点建议失败:', error);
+    console.error('❌ 获取地点建议失败:', error);
     console.error('错误详情:', error.response);
     callback([]);
   }

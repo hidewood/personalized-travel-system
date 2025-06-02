@@ -182,8 +182,8 @@ class DataManager:
             用户收藏的景点ID列表
         """
         try:
-            from models.favorite import Favorite
-            favorites = Favorite.query.filter_by(user_id=user_id).all()
+            from models.location_favorite import LocationFavorite
+            favorites = LocationFavorite.query.filter_by(user_id=user_id).all()
             return [fav.location_id for fav in favorites if fav.location_id is not None]
         except Exception as e:
             print(f"获取用户收藏数据失败: {e}")
@@ -197,8 +197,8 @@ class DataManager:
             所有用户的收藏数据 {user_id: [location_id1, location_id2, ...]}
         """
         try:
-            from models.favorite import Favorite
-            favorites = Favorite.query.all()
+            from models.location_favorite import LocationFavorite
+            favorites = LocationFavorite.query.all()
             user_favorites = {}
             for fav in favorites:
                 if fav.location_id is not None:  # 只考虑景点收藏

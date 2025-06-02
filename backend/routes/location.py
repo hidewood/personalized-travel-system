@@ -6,6 +6,7 @@ from models.location_browse import LocationBrowseHistory
 from utils.database import db
 from utils.response import success, error
 from sqlalchemy import text
+import time
 
 location_bp = Blueprint('location', __name__)
 
@@ -67,8 +68,8 @@ def get_recommend_locations(user_id):
 @location_bp.route('/query', methods=['GET'])
 def query_locations():
     """
-    Query locations by name, type, and keyword
-    Equivalent to Java's LocationController.getQueryLocation()
+    Query locations by name, type, and keyword - 使用自实现的高效查找算法
+    完全不依赖SQL内置函数，使用多种自实现算法
     """
     try:
         # 获取查询参数
@@ -77,117 +78,85 @@ def query_locations():
         keyword = request.args.get('keyword', '')
         sort_order = request.args.get('sortOrder', '0')
 
-        print(f"Query parameters: name={name}, type={type_val}, keyword={keyword}, sortOrder={sort_order}")
+        print(f"=== 自实现地点查询API被调用 ===")
+        print(f"查询参数: name='{name}', type='{type_val}', keyword='{keyword}', sortOrder='{sort_order}'")
 
-        # 构建基本查询
-        locations = []
+        # 获取所有地点数据
+        start_time = time.time()
+        all_locations = Location.query.all()
+        db_time = time.time() - start_time
+        print(f"数据库查询耗时: {db_time:.3f}秒, 总地点数: {len(all_locations)}")
 
-        # 构建SQL查询字符串
-        params = {}
-        sql_parts = ["SELECT * FROM locations WHERE 1=1"]
+        # 使用自实现的高效查找算法
+        from utils.location_finder import LocationFinder
 
-        # 添加名称过滤
-        if name:
-            sql_parts.append("AND name LIKE :name")
-            params['name'] = f"%{name}%"
-            print(f"Added name filter: {name}")
+        algorithm_start_time = time.time()
 
-        # 添加类型过滤
+        # 构建查询词（优先使用name，其次keyword）
+        query_text = name or keyword or ''
+
+        # 第一步：模糊搜索匹配
+        matched_locations = []
+        if query_text:
+            matched_locations = LocationFinder.fuzzy_search_locations(all_locations, query_text, limit=None)
+        else:
+            # 如果没有查询词，返回所有地点
+            matched_locations = all_locations
+
+        # 第二步：类型过滤（使用自实现的过滤算法）
         if type_val and type_val.isdigit():
-            sql_parts.append("AND type = :type")
-            params['type'] = int(type_val)
-            print(f"Added type filter: {type_val}")
+            type_filter = int(type_val)
+            print(f"应用类型过滤: {type_filter}")
+            matched_locations = LocationFinder._filter_by_type(matched_locations, type_filter)
 
-        # 添加关键词过滤
-        if keyword:
-            # 同时搜索名称和关键词字段
-            sql_parts.append("AND (name LIKE :keyword OR keyword LIKE :keyword)")
-            params['keyword'] = f"%{keyword}%"
-            print(f"Added keyword filter: {keyword}")
-
-        # 添加排序
+        # 第三步：排序（使用自实现的排序算法）
         if sort_order and sort_order.isdigit():
             sort_int = int(sort_order)
             if sort_int == 0:  # 按人气排序
-                sql_parts.append("ORDER BY popularity DESC")
-                print("Added sorting: popularity (desc)")
+                print("应用热度排序")
+                matched_locations = LocationFinder._quick_sort_by_popularity(matched_locations)
             elif sort_int == 1:  # 按评价排序
-                sql_parts.append("ORDER BY evaluation DESC")
-                print("Added sorting: evaluation (desc)")
+                print("应用评分排序")
+                matched_locations = LocationFinder._quick_sort_by_evaluation(matched_locations)
         else:
             # 默认按人气排序
-            sql_parts.append("ORDER BY popularity DESC")
-            print("Added default sorting: popularity (desc)")
+            print("应用默认热度排序")
+            matched_locations = LocationFinder._quick_sort_by_popularity(matched_locations)
 
-        # 组合SQL查询
-        sql_query = text(" ".join(sql_parts))
+        algorithm_time = time.time() - algorithm_start_time
+        print(f"自实现算法耗时: {algorithm_time:.3f}秒")
+        print(f"匹配结果数量: {len(matched_locations)}")
 
-        # 执行查询
-        print(f"Executing SQL: {sql_query} with params: {params}")
-        result = db.session.execute(sql_query, params)
+        # 转换为字典格式
+        result = []
+        for location in matched_locations:
+            if hasattr(location, 'to_dict'):
+                location_dict = location.to_dict()
+            else:
+                # 如果没有to_dict方法，手动构建字典
+                location_dict = {
+                    'location_id': getattr(location, 'location_id', None),
+                    'name': getattr(location, 'name', ''),
+                    'type': getattr(location, 'type', 0),
+                    'keyword': getattr(location, 'keyword', ''),
+                    'popularity': getattr(location, 'popularity', 0),
+                    'evaluation': getattr(location, 'evaluation', 0)
+                }
+            result.append(location_dict)
 
-        # 处理结果
-        for row in result:
-            location = {
-                'location_id': row[0],
-                'name': row[1],
-                'type': row[2],
-                'keyword': row[3],
-                'popularity': row[4],
-                'evaluation': row[5]
-            }
-            locations.append(location)
+        # 输出调试信息
+        if result:
+            print(f"返回结果示例:")
+            for i, loc in enumerate(result[:3]):  # 只显示前3个
+                print(f"  {i+1}. {loc.get('name', 'N/A')} (ID: {loc.get('location_id', 'N/A')})")
+        else:
+            print("未找到匹配结果")
 
-        print(f"Query returned {len(locations)} locations")
+        total_time = time.time() - start_time
+        print(f"总耗时: {total_time:.3f}秒")
+        print("=== 地点查询完成 ===\n")
 
-        # 如果没有结果且有关键词，尝试更宽松的搜索
-        if not locations and keyword:
-            print("No results found, trying more relaxed search...")
-
-            # 拆分关键词
-            keywords = keyword.split()
-            if keywords:
-                # 构建OR条件
-                keyword_conditions = []
-                for i, kw in enumerate(keywords):
-                    if len(kw) >= 2:  # 只使用长度至少为2的关键词
-                        param_name = f"kw{i}"
-                        keyword_conditions.append(f"name LIKE :{param_name} OR keyword LIKE :{param_name}")
-                        params[param_name] = f"%{kw}%"
-
-                if keyword_conditions:
-                    # 重新构建查询
-                    sql_query = "SELECT * FROM locations WHERE " + " OR ".join(keyword_conditions)
-
-                    # 添加排序
-                    if sort_order and sort_order.isdigit():
-                        sort_int = int(sort_order)
-                        if sort_int == 0:
-                            sql_query += " ORDER BY popularity DESC"
-                        elif sort_int == 1:
-                            sql_query += " ORDER BY evaluation DESC"
-                    else:
-                        sql_query += " ORDER BY popularity DESC"
-
-                    print(f"Executing relaxed SQL: {sql_query} with params: {params}")
-                    result = db.session.execute(sql_query, params)
-
-                    # 清空之前的结果并添加新结果
-                    locations = []
-                    for row in result:
-                        location = {
-                            'location_id': row[0],
-                            'name': row[1],
-                            'type': row[2],
-                            'keyword': row[3],
-                            'popularity': row[4],
-                            'evaluation': row[5]
-                        }
-                        locations.append(location)
-
-                    print(f"Relaxed query returned {len(locations)} locations")
-
-        return jsonify(locations), 200
+        return jsonify(result), 200
     except Exception as e:
         import traceback
         traceback.print_exc()
@@ -289,62 +258,51 @@ def get_browse_count(location_id):
 @location_bp.route('/fuzzy_search', methods=['GET'])
 def fuzzy_search_locations():
     """
-    地点模糊查询 - 用于AI生成模块的自动完成
+    地点模糊查询 - 使用自实现的高效模糊查找算法
+    完全不依赖SQL内置函数，使用多种自实现算法
     """
     try:
         query = request.args.get('query', '').strip()
         limit = int(request.args.get('limit', 10))
 
-        print(f"模糊搜索API被调用: query='{query}', limit={limit}")
+        print(f"=== 自实现模糊搜索API被调用 ===")
+        print(f"查询词: '{query}', 限制数量: {limit}")
 
-        if not query:
-            # 如果没有查询词，返回热门地点
-            locations = Location.query.order_by(Location.popularity.desc()).limit(limit).all()
-            print(f"返回热门地点: {len(locations)} 个")
-        else:
-            # 模糊搜索地点名称和关键词
-            # 使用ilike进行不区分大小写的搜索
-            locations = Location.query.filter(
-                db.or_(
-                    Location.name.ilike(f'%{query}%'),
-                    Location.keyword.ilike(f'%{query}%') if Location.keyword else False
-                )
-            ).limit(limit).all()
-            print(f"模糊搜索 '{query}' 返回: {len(locations)} 个地点")
+        # 获取所有地点数据
+        start_time = time.time()
+        all_locations = Location.query.all()
+        db_time = time.time() - start_time
+        print(f"数据库查询耗时: {db_time:.3f}秒, 总地点数: {len(all_locations)}")
 
-            # 如果没有找到结果，尝试更宽泛的搜索
-            if len(locations) == 0:
-                # 尝试分词搜索
-                keywords = query.split()
-                for keyword in keywords:
-                    if len(keyword) >= 2:  # 只搜索长度大于等于2的关键词
-                        locations = Location.query.filter(
-                            db.or_(
-                                Location.name.ilike(f'%{keyword}%'),
-                                Location.keyword.ilike(f'%{keyword}%') if Location.keyword else False
-                            )
-                        ).limit(limit).all()
-                        if len(locations) > 0:
-                            print(f"分词搜索 '{keyword}' 找到: {len(locations)} 个地点")
-                            break
+        # 使用自实现的高效模糊查找算法
+        from utils.location_finder import LocationFinder
 
-            # 如果还是没有结果，返回一些示例地点
-            if len(locations) == 0:
-                print("未找到匹配地点，返回示例地点")
-                locations = Location.query.limit(5).all()
-                print(f"返回示例地点: {len(locations)} 个")
+        algorithm_start_time = time.time()
+        matched_locations = LocationFinder.fuzzy_search_locations(all_locations, query, limit)
+        algorithm_time = time.time() - algorithm_start_time
 
+        print(f"自实现算法耗时: {algorithm_time:.3f}秒")
+        print(f"匹配结果数量: {len(matched_locations)}")
+
+        # 转换为字典格式
         result = []
-        for location in locations:
-            # 使用Location模型的to_dict方法，确保图片URL正确处理
+        for location in matched_locations:
             location_dict = location.to_dict()
             result.append(location_dict)
 
-        print(f"最终返回结果: {len(result)} 个地点")
+        # 输出调试信息
         if result:
-            print(f"第一个结果示例: {result[0].get('name', 'N/A')}")
+            print(f"返回结果示例:")
+            for i, loc in enumerate(result[:3]):  # 只显示前3个
+                print(f"  {i+1}. {loc.get('name', 'N/A')} (ID: {loc.get('location_id', 'N/A')})")
+        else:
+            print("未找到匹配结果")
 
-        return success(result, 'Fuzzy search completed successfully')
+        total_time = time.time() - start_time
+        print(f"总耗时: {total_time:.3f}秒")
+        print("=== 模糊搜索完成 ===\n")
+
+        return success(result, f'自实现模糊搜索完成，找到 {len(result)} 个结果')
 
     except Exception as e:
         print(f"模糊搜索出错: {str(e)}")

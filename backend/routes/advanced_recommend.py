@@ -366,12 +366,43 @@ def get_for_you_recommendations():
             # 获取所有用户的收藏数据
             all_users_favorites = data_manager.get_all_users_favorites()
 
+            # 调试信息：打印用户行为数据
+            print(f"\n=== 为您推荐调试信息 ===")
+            print(f"用户ID: {user_id}")
+            print(f"用户浏览历史: {user_history}")
+            print(f"用户收藏景点: {user_favorites}")
+            print(f"总景点数量: {len(locations)}")
+            print(f"总用户数量: {len(all_users_history)}")
+            print(f"有收藏数据的用户数量: {len(all_users_favorites)}")
+
+            # 如果用户有收藏，分析收藏的景点特征
+            if user_favorites:
+                print(f"\n=== 用户收藏景点分析 ===")
+                location_map = {loc['location_id']: loc for loc in locations}
+                for fav_id in user_favorites:
+                    fav_location = location_map.get(fav_id)
+                    if fav_location:
+                        print(f"收藏景点: {fav_location.get('name')} (ID: {fav_id})")
+                        print(f"  - 类型: {fav_location.get('type')}")
+                        print(f"  - 关键词: {fav_location.get('keyword')}")
+                        print(f"  - 热度: {fav_location.get('popularity')}")
+
             # 使用增强的混合推荐算法（考虑收藏数据）
             start_time = time.time()
             recommendations = RecommendationAlgorithms.enhanced_hybrid_recommendation(
                 locations, user_history, user_favorites, all_users_history, all_users_favorites, limit=30
             )
             elapsed_time = time.time() - start_time
+
+            # 调试信息：打印推荐结果
+            print(f"\n=== 推荐结果分析 ===")
+            print(f"推荐景点数量: {len(recommendations)}")
+            for i, rec in enumerate(recommendations[:5]):  # 只打印前5个
+                print(f"推荐 {i+1}: {rec.get('name')} (ID: {rec.get('location_id')})")
+                print(f"  - 类型: {rec.get('type')}")
+                print(f"  - 关键词: {rec.get('keyword')}")
+                print(f"  - 推荐得分: {rec.get('enhanced_hybrid_score', 0):.4f}")
+            print(f"=== 调试信息结束 ===\n")
 
             return success({
                 'recommendations': recommendations,

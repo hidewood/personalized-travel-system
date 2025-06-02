@@ -28,6 +28,27 @@ except ImportError as e:
 
 ai_bp = Blueprint('ai', __name__)
 
+def quick_sort_restaurants(restaurants, key, reverse=False):
+    """
+    自实现的快速排序算法，不使用内置sort()函数
+    """
+    if len(restaurants) <= 1:
+        return restaurants
+
+    pivot = restaurants[len(restaurants) // 2]
+    pivot_key = key(pivot)
+
+    if reverse:
+        left = [r for r in restaurants if key(r) > pivot_key]
+        middle = [r for r in restaurants if key(r) == pivot_key]
+        right = [r for r in restaurants if key(r) < pivot_key]
+    else:
+        left = [r for r in restaurants if key(r) < pivot_key]
+        middle = [r for r in restaurants if key(r) == pivot_key]
+        right = [r for r in restaurants if key(r) > pivot_key]
+
+    return quick_sort_restaurants(left, key, reverse) + middle + quick_sort_restaurants(right, key, reverse)
+
 @ai_bp.route('/generate', methods=['POST'])
 def generate_animation():
     try:
@@ -1598,7 +1619,8 @@ def generate_food_recommendation():
 
         # 去重并按评分排序
         unique_restaurants = list({r.id: r for r in restaurants}.values())
-        unique_restaurants.sort(key=lambda x: x.evaluation or 0, reverse=True)
+        # 使用自实现的快速排序替代内置sort()
+        unique_restaurants = quick_sort_restaurants(unique_restaurants, key=lambda x: x.evaluation or 0, reverse=True)
         unique_restaurants = unique_restaurants[:limit]
 
         print(f"找到餐厅数量: {len(unique_restaurants)}")

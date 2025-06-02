@@ -7,7 +7,6 @@
 3. Top-K排序
 """
 
-import heapq
 from typing import List, Callable, Any
 import random
 from models.article import Article
@@ -84,34 +83,84 @@ class DiarySorter:
             # 如果k大于等于列表长度，直接使用完全排序
             return DiarySorter.quick_sort(diaries, key_func, reverse)
             
-        # 使用堆排序找出前K个元素
-        if reverse:
-            # 降序排序，使用最小堆找出最大的K个元素
-            heap = [(key_func(diary), i, diary) for i, diary in enumerate(diaries[:k])]
-            heapq.heapify(heap)
-            
-            # 遍历剩余元素
-            for i, diary in enumerate(diaries[k:], k):
-                key = key_func(diary)
-                if key > heap[0][0]:
-                    # 如果当前元素比堆顶元素大，替换堆顶元素
-                    heapq.heapreplace(heap, (key, i, diary))
-                    
-            # 从堆中取出元素，并按降序排列
-            result = [item[2] for item in sorted(heap, reverse=True)]
-        else:
-            # 升序排序，使用最大堆找出最小的K个元素
-            heap = [(- key_func(diary), i, diary) for i, diary in enumerate(diaries[:k])]
-            heapq.heapify(heap)
-            
-            # 遍历剩余元素
-            for i, diary in enumerate(diaries[k:], k):
-                key = - key_func(diary)
-                if key > heap[0][0]:
-                    # 如果当前元素比堆顶元素大，替换堆顶元素
-                    heapq.heapreplace(heap, (key, i, diary))
-                    
-            # 从堆中取出元素，并按升序排列
-            result = [item[2] for item in sorted(heap, key=lambda x: -x[0])]
+        # 使用自实现的堆排序找出前K个元素
+        return DiarySorter._custom_heap_top_k(diaries, k, key_func, reverse)
+
+    @staticmethod
+    def _custom_heap_top_k(diaries: List[Article], k: int, key_func, reverse: bool = False) -> List[Article]:
+        """
+        自实现的堆排序Top-K算法，不使用heapq模块
+        """
+        if not diaries or k <= 0:
+            return []
+
+        if k >= len(diaries):
+            return DiarySorter.quick_sort(diaries, key_func, reverse)
+
+        # 构建最小堆（用于降序）或最大堆（用于升序）
+        heap = []
+
+        for diary in diaries:
+            key_value = key_func(diary)
+
+            if len(heap) < k:
+                # 堆未满，直接添加
+                heap.append((key_value, diary))
+                DiarySorter._heapify_up(heap, len(heap) - 1, reverse)
+            else:
+                # 堆已满，比较并可能替换堆顶
+                if reverse:  # 降序，使用最小堆
+                    if key_value > heap[0][0]:
+                        heap[0] = (key_value, diary)
+                        DiarySorter._heapify_down(heap, 0, reverse)
+                else:  # 升序，使用最大堆
+                    if key_value < heap[0][0]:
+                        heap[0] = (key_value, diary)
+                        DiarySorter._heapify_down(heap, 0, reverse)
+
+        # 提取结果并排序
+        result = [diary for _, diary in heap]
+        return DiarySorter.quick_sort(result, key_func, reverse)
+
+    @staticmethod
+    def _heapify_up(heap: List, index: int, reverse: bool):
+        """堆的上浮操作"""
+        while index > 0:
+            parent = (index - 1) // 2
+            if reverse:  # 最小堆
+                if heap[index][0] >= heap[parent][0]:
+                    break
+            else:  # 最大堆
+                if heap[index][0] <= heap[parent][0]:
+                    break
+
+            heap[index], heap[parent] = heap[parent], heap[index]
+            index = parent
+
+    @staticmethod
+    def _heapify_down(heap: List, index: int, reverse: bool):
+        """堆的下沉操作"""
+        size = len(heap)
+        while True:
+            target = index
+            left = 2 * index + 1
+            right = 2 * index + 2
+
+            if reverse:  # 最小堆
+                if left < size and heap[left][0] < heap[target][0]:
+                    target = left
+                if right < size and heap[right][0] < heap[target][0]:
+                    target = right
+            else:  # 最大堆
+                if left < size and heap[left][0] > heap[target][0]:
+                    target = left
+                if right < size and heap[right][0] > heap[target][0]:
+                    target = right
+
+            if target == index:
+                break
+
+            heap[index], heap[target] = heap[target], heap[index]
+            index = target
             
         return result

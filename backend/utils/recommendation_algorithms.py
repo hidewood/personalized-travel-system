@@ -649,6 +649,183 @@ class RecommendationAlgorithms:
 
         return dict(scores)
 
+    @staticmethod
+    def _content_filtering_scores(user_preferences: Dict[int, int], location_map: Dict[int, Dict]) -> Dict[int, float]:
+        """
+        基于内容的过滤评分
+
+        Args:
+            user_preferences: 用户偏好数据 {location_id: weight}
+            location_map: 景点映射
+
+        Returns:
+            景点ID到评分的映射
+        """
+        if not user_preferences:
+            return {}
+
+        # 分析用户偏好
+        from collections import Counter
+        location_types = Counter()
+        keywords = Counter()
+
+        for location_id, weight in user_preferences.items():
+            location = location_map.get(location_id)
+            if location:
+                # 统计景点类型偏好
+                location_type = location.get('type')
+                if location_type is not None:
+                    location_types[location_type] += weight
+
+                # 统计关键词偏好
+                if location.get('keyword'):
+                    for keyword in location.get('keyword', '').split(','):
+                        keywords[keyword.strip()] += weight
+
+        # 获取最常见的类型和关键词
+        common_types = [t for t, _ in location_types.most_common()]
+        common_keywords = [k for k, _ in keywords.most_common(10)]
+
+        # 计算所有景点的内容匹配得分
+        scores = {}
+        user_location_ids = set(user_preferences.keys())
+
+        for location_id, location in location_map.items():
+            # 跳过用户已交互的景点
+            if location_id in user_location_ids:
+                continue
+
+            score = 0.0
+
+            # 类型匹配得分
+            location_type = location.get('type')
+            if location_type in common_types:
+                type_rank = common_types.index(location_type)
+                type_score = 1.0 / (type_rank + 1)  # 排名越高得分越高
+                score += type_score * 0.4  # 类型权重40%
+
+            # 关键词匹配得分
+            if location.get('keyword'):
+                location_keywords = [k.strip() for k in location.get('keyword', '').split(',')]
+                keyword_score = 0.0
+                for keyword in location_keywords:
+                    if keyword in common_keywords:
+                        keyword_rank = common_keywords.index(keyword)
+                        keyword_score += 1.0 / (keyword_rank + 1)
+                score += keyword_score * 0.6  # 关键词权重60%
+
+            # 添加少量热度因子
+            score += (location.get('popularity', 0) or 0) / 10000
+
+            if score > 0:
+                scores[location_id] = score
+
+        # 归一化得分
+        if scores:
+            max_score = max(scores.values())
+            if max_score > 0:
+                for location_id in scores:
+                    scores[location_id] /= max_score
+
+        return scores
+
+    @staticmethod
+    def _collaborative_filtering_scores(user_history: Dict[int, int],
+                                      all_users_history: Dict[int, Dict[int, int]],
+                                      location_map: Dict[int, Dict]) -> Dict[int, float]:
+        """
+        协同过滤评分
+
+        Args:
+            user_history: 用户浏览历史
+            all_users_history: 所有用户浏览历史
+            location_map: 景点映射
+
+        Returns:
+            景点ID到评分的映射
+        """
+        if not user_history or not all_users_history:
+            return {}
+
+        user_locations = set(user_history.keys())
+        scores = defaultdict(float)
+
+        # 计算与其他用户的相似度
+        for other_user_id, other_history in all_users_history.items():
+            if not other_history:
+                continue
+
+            # 计算余弦相似度
+            similarity = RecommendationAlgorithms._calculate_cosine_similarity(user_history, other_history)
+
+            # 如果相似度太低，跳过
+            if similarity < 0.1:
+                continue
+
+            # 为相似用户浏览但当前用户未浏览的景点加分
+            for location_id, count in other_history.items():
+                if location_id not in user_locations and location_id in location_map:
+                    scores[location_id] += similarity * count
+
+        # 归一化得分
+        if scores:
+            max_score = max(scores.values())
+            if max_score > 0:
+                for location_id in scores:
+                    scores[location_id] /= max_score
+
+        return dict(scores)
+
+    @staticmethod
+    def _popularity_scores(location_map: Dict[int, Dict]) -> Dict[int, float]:
+        """
+        热度评分
+
+        Args:
+            location_map: 景点映射
+
+        Returns:
+            景点ID到评分的映射
+        """
+        scores = {}
+        max_popularity = max((loc.get('popularity', 0) or 0) for loc in location_map.values()) if location_map else 1
+
+        for location_id, location in location_map.items():
+            popularity = location.get('popularity', 0) or 0
+            scores[location_id] = popularity / max_popularity if max_popularity > 0 else 0
+
+        return scores
+
+    @staticmethod
+    def _calculate_cosine_similarity(history1: Dict[int, int], history2: Dict[int, int]) -> float:
+        """
+        计算两个用户浏览历史的余弦相似度
+
+        Args:
+            history1: 用户1的浏览历史
+            history2: 用户2的浏览历史
+
+        Returns:
+            余弦相似度值 (0-1)
+        """
+        # 获取共同浏览的景点
+        common_locations = set(history1.keys()) & set(history2.keys())
+
+        if not common_locations:
+            return 0.0
+
+        # 计算向量的点积
+        dot_product = sum(history1[loc] * history2[loc] for loc in common_locations)
+
+        # 计算向量的模长
+        norm1 = sum(count ** 2 for count in history1.values()) ** 0.5
+        norm2 = sum(count ** 2 for count in history2.values()) ** 0.5
+
+        if norm1 == 0 or norm2 == 0:
+            return 0.0
+
+        return dot_product / (norm1 * norm2)
+
     # ===== 高效排序算法实现 =====
 
     @staticmethod

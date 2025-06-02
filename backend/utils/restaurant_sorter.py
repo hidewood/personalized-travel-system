@@ -282,9 +282,18 @@ class RestaurantSorter:
             RestaurantSorter._heapify_down_for_sort(heap, 0, i, reverse)
 
         if reverse:
-            result.reverse()  # 降序需要反转
+            # 自实现反转，不使用内置reverse()
+            result = RestaurantSorter._reverse_list(result)
 
         return result
+
+    @staticmethod
+    def _reverse_list(lst: List) -> List:
+        """自实现的列表反转函数"""
+        reversed_list = []
+        for i in range(len(lst) - 1, -1, -1):
+            reversed_list.append(lst[i])
+        return reversed_list
 
     @staticmethod
     def _heapify_down_for_sort(heap: List, index: int, heap_size: int, reverse: bool):
