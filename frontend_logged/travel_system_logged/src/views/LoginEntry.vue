@@ -2,8 +2,8 @@
   <div class="login-entry">
     <div class="login-container">
       <div class="login-header">
-        <img src="@/assets/logo.png" alt="系统图标" class="login-logo">
-        <h1 class="login-title">旅行助手</h1>
+        <img src="/favicon.png" alt="鸿雁智游图标" class="login-logo">
+        <h1 class="login-title">鸿雁智游</h1>
       </div>
       
       <div class="login-options">

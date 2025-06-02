@@ -7,8 +7,8 @@
         <!-- 添加点击事件的logo区域 -->
         <div class="header-title" @click="goToHome">
           <img
-            src="@/assets/New_Logo.png"
-            alt="系统图标"
+            src="/favicon.png"
+            alt="鸿雁智游图标"
             class="header-logo"
             @click.stop="goToHome"
           >
